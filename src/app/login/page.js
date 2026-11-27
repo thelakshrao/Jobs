@@ -21,7 +21,7 @@ import {
   browserPopupRedirectResolver,
   sendPasswordResetEmail,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, googleProvider, db } from "@/lib/firebase";
 
 const fadeUp = {
@@ -90,11 +90,21 @@ function LoginInner() {
       // merge:true + only touching lastLoginAt on the happy path means
       // this never clobbers an existing, fully-formed profile.
       try {
+        const userRef = doc(db, "users", user.uid);
+        const userSnap = await getDoc(userRef);
+        const existing = userSnap.exists() ? userSnap.data() : {};
+        const createdAt =
+          existing.createdAt ||
+          (user.metadata?.creationTime
+            ? new Date(user.metadata.creationTime).toISOString()
+            : new Date().toISOString());
+
         await setDoc(
-          doc(db, "users", user.uid),
+          userRef,
           {
-            name: user.displayName || "",
-            email: user.email || "",
+            name: user.displayName || existing.name || "",
+            email: user.email || existing.email || "",
+            createdAt,
             lastLoginAt: new Date().toISOString(),
           },
           { merge: true },
@@ -135,12 +145,22 @@ function LoginInner() {
         browserPopupRedirectResolver,
       );
       const user = result.user;
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
+      const existing = userSnap.exists() ? userSnap.data() : {};
+      const createdAt =
+        existing.createdAt ||
+        (user.metadata?.creationTime
+          ? new Date(user.metadata.creationTime).toISOString()
+          : new Date().toISOString());
+
       await setDoc(
-        doc(db, "users", user.uid),
+        userRef,
         {
-          name: user.displayName || "",
-          email: user.email || "",
-          phone: user.phoneNumber || "",
+          name: user.displayName || existing.name || "",
+          email: user.email || existing.email || "",
+          phone: user.phoneNumber || existing.phone || "",
+          createdAt,
           lastLoginAt: new Date().toISOString(),
         },
         { merge: true },

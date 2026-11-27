@@ -21,7 +21,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, googleProvider, db } from "@/lib/firebase";
 
 const fadeUp = {
@@ -128,13 +128,23 @@ const Signup = () => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
+      const existing = userSnap.exists() ? userSnap.data() : {};
+
+      const createdAt =
+        existing.createdAt ||
+        (user.metadata?.creationTime
+          ? new Date(user.metadata.creationTime).toISOString()
+          : new Date().toISOString());
+
       await setDoc(
-        doc(db, "users", user.uid),
+        userRef,
         {
-          name: user.displayName || "",
-          email: user.email || "",
-          phone: user.phoneNumber || "",
-          createdAt: new Date().toISOString(),
+          name: user.displayName || existing.name || "",
+          email: user.email || existing.email || "",
+          phone: user.phoneNumber || existing.phone || "",
+          createdAt,
         },
         { merge: true },
       );
