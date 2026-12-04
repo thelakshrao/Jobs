@@ -36,7 +36,7 @@ const candidateLinks = [
 const CuteRightRibbon = () => (
   <div
     aria-hidden="true"
-    className="pointer-events-none absolute -right-4 -bottom-12 z-0 hidden h-52 w-60 -rotate-12 opacity-90 sm:-right-3 sm:-bottom-14 sm:h-60 sm:w-68 min-[450px]:block"
+    className="pointer-events-none absolute -right-4 -bottom-12 z-0 hidden h-52 w-60 -rotate-12 opacity-90 sm:-right-3 sm:-bottom-14 sm:h-60 sm:w-68 min-[630px]:block"
   >
     <svg
       viewBox="0 0 340 280"
@@ -72,7 +72,12 @@ const Footer = () => {
         <CuteRightRibbon />
 
         <div className="relative z-10 px-5 py-12 sm:px-10 sm:py-14 lg:px-12">
-
+          {/*
+            Under 400px: one column
+            400px - 449px: two columns (Navigation | For Talent, Reach Us underneath)
+            450px - 1023px: three columns (Navigation | For Talent | Reach Us)
+            1024px and up: original four-column desktop layout
+          */}
           <div className="grid grid-cols-1 gap-x-4 gap-y-8 border-b border-black/12 pb-10 min-[400px]:grid-cols-2 min-[450px]:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] sm:gap-x-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)_minmax(0,0.75fr)_minmax(0,1.15fr)]">
             <div className="col-span-full space-y-4 lg:col-span-1">
               <Link href="/" className="inline-block">
