@@ -5,7 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
-import logoFull from "@/images/logo3.png";
+import logoFull from "@/images/mainlogo.png";
 import logoIcon from "@/images/logo.png";
 import { canAdd } from "@/lib/adminRoles";
 import {

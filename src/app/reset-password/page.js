@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import premiumImg from "@/images/premium.jpg";
-import logo3 from "@/images/logo3.png";
+import logo3 from "@/images/mainlogo.png";
 import {
   IoLockClosedOutline,
   IoEyeOffOutline,
