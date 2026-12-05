@@ -5,7 +5,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import emailjs from "@emailjs/browser";
-import empHero1 from "@/images/EMPhero1.jpg";
+import empHero1 from "@/images/emphero1.jpg";
 
 const EMAILJS_SERVICE_ID = "service_3giimhf";
 const EMAILJS_TEMPLATE_ID = "template_epgoa86";
@@ -20,14 +20,11 @@ const initialForm = {
     message: "",
 };
 
-/* text is a little smaller while the form sits beside the picture (700-1023px) */
 const inputClass =
     "w-full bg-[#F5F5EF] border border-transparent rounded-xl px-4 py-3 text-[13.5px] min-[700px]:px-3.5 min-[700px]:py-2.5 min-[700px]:text-[12.5px] lg:px-4 lg:py-3 lg:text-[13.5px] text-[#141414] placeholder:text-[#141414]/40 outline-none focus:bg-white focus:border-[#3B82F6] transition-all duration-200";
 const labelClass =
     "block text-[12.5px] min-[700px]:text-[12px] lg:text-[12.5px] font-semibold text-[#141414] mb-1.5";
 
-/* two columns when the form has the full width (640-699px) or lots of room
-   (1024px+); one column while it shares the row with the picture */
 const fieldRow =
     "grid grid-cols-1 sm:grid-cols-2 min-[700px]:grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 min-[700px]:gap-3.5 lg:gap-5";
 
