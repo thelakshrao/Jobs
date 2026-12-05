@@ -1,48 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-    IoCallOutline,
-    IoMailOutline,
-    IoLocationOutline,
-} from "react-icons/io5";
-import { FiArrowUpRight } from "react-icons/fi";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 import emailjs from "@emailjs/browser";
+import empHero1 from "@/images/EMPhero1.jpg";
 
 const EMAILJS_SERVICE_ID = "service_3giimhf";
 const EMAILJS_TEMPLATE_ID = "template_epgoa86";
 const EMAILJS_PUBLIC_KEY = "UHzBWCtmnhUoZASXL";
-
-const ADDRESS = "30 Eglinton Ave W, Mississauga, ON L5R 3E7, Canada";
-const MAPS_URL =
-    "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent(ADDRESS);
-const PHONE_DISPLAY = "+1 437-967-3178";
-const PHONE_HREF = "tel:+14379673178";
-const INFO_EMAIL = "info@thejobsabroad.com";
-const SUPPORT_EMAIL = "support@thejobsabroad.com";
-
-const CONTACT_ITEMS = [
-    {
-        icon: <IoCallOutline size={18} />,
-        label: "Query",
-        lines: [{ text: PHONE_DISPLAY, href: PHONE_HREF }],
-    },
-    {
-        icon: <IoMailOutline size={18} />,
-        label: "Email",
-        lines: [
-            { text: INFO_EMAIL, href: `mailto:${INFO_EMAIL}` },
-            { text: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
-        ],
-    },
-    {
-        icon: <IoLocationOutline size={18} />,
-        label: "Address",
-        lines: [{ text: ADDRESS, href: MAPS_URL, external: true }],
-    },
-];
 
 const initialForm = {
     from_name: "",
@@ -53,10 +20,16 @@ const initialForm = {
     message: "",
 };
 
+/* text is a little smaller while the form sits beside the picture (700-1023px) */
 const inputClass =
-    "w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 outline-none focus:ring-2 focus:ring-[#004AAC] focus:border-[#004AAC] transition-all text-xs sm:text-sm shadow-sm";
+    "w-full bg-[#F5F5EF] border border-transparent rounded-xl px-4 py-3 text-[13.5px] min-[700px]:px-3.5 min-[700px]:py-2.5 min-[700px]:text-[12.5px] lg:px-4 lg:py-3 lg:text-[13.5px] text-[#141414] placeholder:text-[#141414]/40 outline-none focus:bg-white focus:border-[#3B82F6] transition-all duration-200";
 const labelClass =
-    "text-[9px] sm:text-[10px] font-bold text-[#0A0E17] uppercase tracking-wider";
+    "block text-[12.5px] min-[700px]:text-[12px] lg:text-[12.5px] font-semibold text-[#141414] mb-1.5";
+
+/* two columns when the form has the full width (640-699px) or lots of room
+   (1024px+); one column while it shares the row with the picture */
+const fieldRow =
+    "grid grid-cols-1 sm:grid-cols-2 min-[700px]:grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 min-[700px]:gap-3.5 lg:gap-5";
 
 export default function EmployerContact() {
     const [formData, setFormData] = useState(initialForm);
@@ -93,7 +66,7 @@ export default function EmployerContact() {
                         ? `Website — For Employers page · Company: ${company}`
                         : "Website — For Employers page",
                 },
-                EMAILJS_PUBLIC_KEY,
+                EMAILJS_PUBLIC_KEY
             );
             setStatus("success");
             setFormData(initialForm);
@@ -104,201 +77,204 @@ export default function EmployerContact() {
     };
 
     return (
-        <section id="contact" className="bg-white font-sans">
-            <hr className="border-gray-200" />
+        <section
+            id="contact"
+            className="relative w-full bg-[#F5F5EF] text-[#141414] py-8 md:py-12 px-5 sm:px-10 md:px-14"
+            style={{ fontFamily: "'Sora', sans-serif" }}
+        >
+            <link
+                href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap"
+                rel="stylesheet"
+            />
 
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-8 lg:gap-12 items-center">
+            <div className="max-w-6xl mx-auto">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-7 md:mb-8">
+                    <motion.h2
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.3 }}
+                        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                        className="text-[clamp(36px,5.5vw,60px)] leading-[1.05] font-bold tracking-tight text-[#141414] m-0"
+                    >
+                        Contact{" "}
+                        <span className="italic font-normal text-[#3B82F6]">Us</span>
+                    </motion.h2>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 24 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-60px" }}
-                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    className="space-y-5"
-                >
-                    <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-[#004AAC] flex items-center justify-center text-white">
-                            <span className="text-[8px]">★</span>
-                        </div>
-                        <p className="text-[#004AAC] font-bold text-[10px] sm:text-xs uppercase tracking-widest">
-                            Employer Support
-                        </p>
-                    </div>
+                    <motion.p
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.3 }}
+                        transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                        className="text-[13.5px] sm:text-[14.5px] leading-relaxed text-[#141414]/65 max-w-sm md:text-right m-0"
+                    >
+                        Tell us about your hiring needs or urgent staffing goals, and our
+                        team will connect with you within 24 hours.
+                    </motion.p>
+                </div>
 
-                    <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-[#0A0E17] leading-[1.15]">
-                        Need help with <span className="text-[#004AAC]">hiring?</span>
-                    </h2>
-
-                    <p className="text-gray-500 text-sm sm:text-base max-w-md leading-relaxed">
-                        Questions about posting a job, plans or finding the right talent?
-                        Our team will get back to you shortly.
-                    </p>
-
-                    <div className="space-y-4 pt-1">
-                        {CONTACT_ITEMS.map((item) => (
-                            <div key={item.label} className="flex items-start gap-3">
-                                <div className="w-9 h-9 shrink-0 rounded-full bg-[#EAF1FC] flex items-center justify-center text-[#004AAC]">
-                                    {item.icon}
+                {/* below 700px: stacked. 700px and up: form on the left, picture on the right */}
+                <div className="grid grid-cols-1 min-[700px]:grid-cols-12 gap-5 min-[700px]:gap-4 lg:gap-6 items-stretch">
+                    <motion.div
+                        initial={{ opacity: 0, y: 26 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                        className="min-[700px]:col-span-8 bg-white rounded-[28px] min-[700px]:rounded-3xl lg:rounded-[28px] p-6 sm:p-8 min-[700px]:p-5 lg:p-9 border border-black/[0.06] shadow-[0_6px_28px_rgba(0,0,0,0.03)]"
+                    >
+                        <form
+                            onSubmit={handleSubmit}
+                            className="space-y-4 sm:space-y-5 min-[700px]:space-y-3.5 lg:space-y-5"
+                        >
+                            <div className={fieldRow}>
+                                <div>
+                                    <label className={labelClass}>Name</label>
+                                    <input
+                                        type="text"
+                                        name="from_name"
+                                        placeholder="Your full name"
+                                        value={formData.from_name}
+                                        onChange={handleChange}
+                                        required
+                                        className={inputClass}
+                                    />
                                 </div>
                                 <div>
-                                    <p className="font-bold text-[#0A0E17] text-sm">
-                                        {item.label}
-                                    </p>
-                                    {item.lines.map((line) => (
-                                        <a
-                                            key={line.text}
-                                            href={line.href}
-                                            {...(line.external
-                                                ? { target: "_blank", rel: "noopener noreferrer" }
-                                                : {})}
-                                            className="block max-w-xs text-gray-500 font-medium text-xs sm:text-sm hover:text-[#004AAC] hover:underline transition-colors"
-                                        >
-                                            {line.text}
-                                        </a>
-                                    ))}
+                                    <label className={labelClass}>Email</label>
+                                    <input
+                                        type="email"
+                                        name="from_email"
+                                        placeholder="you@company.com"
+                                        value={formData.from_email}
+                                        onChange={handleChange}
+                                        required
+                                        className={inputClass}
+                                    />
                                 </div>
                             </div>
-                        ))}
-                    </div>
-                </motion.div>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 24, scale: 0.98 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, margin: "-60px" }}
-                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                    className="bg-[#F2F3F5] p-5 sm:p-7 rounded-3xl border border-gray-200"
-                >
-                    <h3 className="text-lg sm:text-xl font-semibold text-[#0A0E17]">
-                        Get in Touch
-                    </h3>
-                    <p className="text-gray-400 text-xs sm:text-sm mt-1 mb-4">
-                        Fill out the form and we will reach out shortly.
-                    </p>
+                            <div className={fieldRow}>
+                                <div>
+                                    <label className={labelClass}>Phone Number</label>
+                                    <input
+                                        type="tel"
+                                        name="phone"
+                                        placeholder="+1 437 000 0000"
+                                        value={formData.phone}
+                                        onChange={handleChange}
+                                        className={inputClass}
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelClass}>Company Name</label>
+                                    <input
+                                        type="text"
+                                        name="company"
+                                        placeholder="Your company"
+                                        value={formData.company}
+                                        onChange={handleChange}
+                                        className={inputClass}
+                                    />
+                                </div>
+                            </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="space-y-1">
-                                <label className={labelClass}>Full Name *</label>
+                            <div>
+                                <label className={labelClass}>Subject</label>
                                 <input
                                     type="text"
-                                    name="from_name"
-                                    placeholder="Full Name"
-                                    value={formData.from_name}
+                                    name="subject"
+                                    placeholder="Urgent hiring, bulk staffing, or general query"
+                                    value={formData.subject}
                                     onChange={handleChange}
                                     required
                                     className={inputClass}
                                 />
                             </div>
-                            <div className="space-y-1">
-                                <label className={labelClass}>Work Email *</label>
-                                <input
-                                    type="email"
-                                    name="from_email"
-                                    placeholder="Email"
-                                    value={formData.from_email}
+
+                            <div>
+                                <label className={labelClass}>Message / Hiring Details</label>
+                                <textarea
+                                    rows="3"
+                                    name="message"
+                                    placeholder="Share the roles, team size, or timeline you are looking to hire for..."
+                                    value={formData.message}
                                     onChange={handleChange}
                                     required
-                                    className={inputClass}
+                                    className={`${inputClass} resize-none`}
                                 />
                             </div>
-                        </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="space-y-1">
-                                <label className={labelClass}>Company Name</label>
-                                <input
-                                    type="text"
-                                    name="company"
-                                    placeholder="Your company"
-                                    value={formData.company}
-                                    onChange={handleChange}
-                                    className={inputClass}
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <label className={labelClass}>Phone Number</label>
-                                <input
-                                    type="tel"
-                                    name="phone"
-                                    placeholder="+1 000 000 0000"
-                                    value={formData.phone}
-                                    onChange={handleChange}
-                                    className={inputClass}
-                                />
-                            </div>
-                        </div>
+                            <AnimatePresence>
+                                {status === "success" && (
+                                    <motion.p
+                                        key="success"
+                                        initial={{ opacity: 0, y: -6 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        transition={{ duration: 0.3 }}
+                                        className="text-emerald-600 text-[13px] font-medium m-0"
+                                    >
+                                        Message sent! Our hiring team will reach out shortly.
+                                    </motion.p>
+                                )}
+                                {status === "error" && (
+                                    <motion.p
+                                        key="error"
+                                        initial={{ opacity: 0, y: -6 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        transition={{ duration: 0.3 }}
+                                        className="text-red-500 text-[13px] font-medium m-0"
+                                    >
+                                        Something went wrong. Please try again.
+                                    </motion.p>
+                                )}
+                            </AnimatePresence>
 
-                        <div className="space-y-1">
-                            <label className={labelClass}>Subject *</label>
-                            <input
-                                type="text"
-                                name="subject"
-                                placeholder="What is this regarding?"
-                                value={formData.subject}
-                                onChange={handleChange}
-                                required
-                                className={inputClass}
-                            />
-                        </div>
-
-                        <div className="space-y-1">
-                            <label className={labelClass}>Your Message *</label>
-                            <textarea
-                                rows="3"
-                                name="message"
-                                placeholder="How can we help?"
-                                value={formData.message}
-                                onChange={handleChange}
-                                required
-                                className={`${inputClass} resize-none`}
-                            />
-                        </div>
-
-                        <AnimatePresence>
-                            {status === "success" && (
-                                <motion.p
-                                    key="success"
-                                    initial={{ opacity: 0, y: -6 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -6 }}
-                                    transition={{ duration: 0.3 }}
-                                    className="text-green-600 text-xs sm:text-sm font-medium"
+                            <div className="pt-1">
+                                <button
+                                    type="submit"
+                                    disabled={status === "sending"}
+                                    className="inline-flex items-center bg-transparent border-none p-0 cursor-pointer group disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                    ✅ Message sent! We'll get back to you soon.
-                                </motion.p>
-                            )}
-                            {status === "error" && (
-                                <motion.p
-                                    key="error"
-                                    initial={{ opacity: 0, y: -6 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -6 }}
-                                    transition={{ duration: 0.3 }}
-                                    className="text-red-500 text-xs sm:text-sm font-medium"
-                                >
-                                    ❌ Something went wrong. Please try again.
-                                </motion.p>
-                            )}
-                        </AnimatePresence>
+                                    <span className="px-7 py-3.5 min-[700px]:px-6 min-[700px]:py-3 min-[700px]:text-[12.5px] lg:px-7 lg:py-3.5 lg:text-[13.5px] rounded-full bg-[#3B82F6] group-hover:bg-[#141414] text-white text-[13.5px] font-semibold tracking-wide transition-colors duration-200">
+                                        {status === "sending" ? "Sending..." : "Send Message"}
+                                    </span>
+                                    <span className="-ml-1.5 w-11 h-11 min-[700px]:w-10 min-[700px]:h-10 lg:w-11 lg:h-11 rounded-full bg-[#3B82F6] group-hover:bg-[#141414] text-white flex items-center justify-center border-2 border-white transition-all duration-200">
+                                        <ArrowUpRight
+                                            size={17}
+                                            strokeWidth={2.3}
+                                            className="transition-transform duration-200 group-hover:rotate-45"
+                                        />
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
+                    </motion.div>
 
-                        <button
-                            type="submit"
-                            disabled={status === "sending"}
-                            className="w-full sm:w-auto bg-[#004AAC] text-white pl-6 pr-2 py-2 rounded-full flex items-center justify-between gap-6 group hover:bg-[#003785] transition-all shadow-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                        >
-                            <span className="font-bold text-xs sm:text-sm">
-                                {status === "sending" ? "Sending…" : "Send Message"}
+                    <motion.div
+                        initial={{ opacity: 0, y: 26 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.8, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                        className="min-[700px]:col-span-4 relative min-h-[300px] min-[700px]:min-h-full rounded-[28px] min-[700px]:rounded-3xl lg:rounded-[28px] overflow-hidden bg-[#141414] shadow-[0_8px_28px_rgba(0,0,0,0.06)]"
+                    >
+                        <Image
+                            src={empHero1}
+                            alt="Jobs Abroad Employer Support"
+                            fill
+                            sizes="(min-width: 1024px) 33vw, (min-width: 700px) 33vw, 100vw"
+                            className="object-cover object-center"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/35" />
+
+                        <div className="relative z-10 p-5 sm:p-6 min-[700px]:p-3.5 lg:p-6 flex justify-end">
+                            <span className="px-4 py-1.5 min-[700px]:px-3 min-[700px]:py-1 min-[700px]:text-[11px] lg:px-4 lg:py-1.5 lg:text-[12px] rounded-full border border-white/60 bg-black/20 backdrop-blur-md text-white text-[12px] font-medium tracking-wide">
+                                Your Hiring Partner
                             </span>
-                            <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center text-[#004AAC] group-hover:rotate-45 transition-transform">
-                                <FiArrowUpRight size={15} />
-                            </span>
-                        </button>
-                    </form>
-                </motion.div>
+                        </div>
+                    </motion.div>
+                </div>
             </div>
-
-            <hr className="border-gray-200" />
         </section>
     );
 }
