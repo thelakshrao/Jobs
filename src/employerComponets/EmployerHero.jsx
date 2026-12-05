@@ -7,7 +7,7 @@ import { auth } from "@/lib/firebase";
 import { getEmployerDestination } from "@/lib/employerRouting";
 import EmployerAuthModal from "@/employerComponets/EmployerAuthModal";
 import emphero from "@/images/emphero.jpg";
-import empHero1 from "@/images/EMPhero1.jpg";
+import empHero1 from "@/images/emphero1.jpg";
 
 const container = {
   hidden: {},
