@@ -126,15 +126,11 @@ const Contact = () => {
     }
   };
 
-  // Slightly smaller inputs between 700px and 1023px
   const inputClass =
-    "w-full rounded-xl border border-black/15 bg-[#F5F5EF] px-4 py-3 text-sm text-black outline-none placeholder:text-black/40 focus:border-[#0A84FF] focus:bg-white transition-colors min-[700px]:px-3 min-[700px]:py-2 min-[700px]:text-xs lg:px-4 lg:py-3 lg:text-sm";
+    "w-full rounded-xl border border-black/15 bg-[#FAFAF7] px-4 py-3 text-sm text-black outline-none placeholder:text-black/40 focus:border-[#0A84FF] focus:bg-white transition-colors min-[700px]:px-3 min-[700px]:py-2 min-[700px]:text-xs lg:px-4 lg:py-3 lg:text-sm";
 
   const labelClass =
     "text-[10px] font-bold uppercase tracking-wider text-black";
-
-  // Phone / email / address. Shown inside the left column on desktop (1024px+)
-  // and after the form on anything smaller.
   const contactInfo = (
     <motion.div
       custom={4}
@@ -207,7 +203,7 @@ const Contact = () => {
   return (
     <section
       id="contact"
-      className="relative overflow-hidden bg-[#F5F5EF] text-black"
+      className="relative overflow-hidden bg-[#FAFAF7] text-black"
     >
       <ContactRibbon />
 
@@ -257,7 +253,6 @@ const Contact = () => {
               </motion.p>
             </div>
 
-            {/* Centered and wider below 700px, left-aligned beside the form from 700px */}
             <motion.div
               custom={3}
               variants={fadeUp}
@@ -273,7 +268,6 @@ const Contact = () => {
               />
             </motion.div>
 
-            {/* Desktop only: contact details stay under the image */}
             <div className="hidden lg:block">{contactInfo}</div>
           </div>
 
@@ -433,7 +427,7 @@ const Contact = () => {
                 <span className="text-sm font-semibold min-[700px]:text-xs lg:text-sm">
                   {status === "sending" ? "Sending…" : "Send Message"}
                 </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F5EF] text-black transition-transform group-hover:rotate-45">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
                   <FiArrowUpRight size={15} />
                 </span>
               </motion.button>
@@ -441,7 +435,6 @@ const Contact = () => {
           </motion.div>
         </div>
 
-        {/* Below 1024px: contact details come after the form */}
         <div className="mt-8 lg:hidden">{contactInfo}</div>
       </div>
     </section>

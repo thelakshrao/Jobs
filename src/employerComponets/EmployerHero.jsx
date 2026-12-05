@@ -7,7 +7,7 @@ import { auth } from "@/lib/firebase";
 import { getEmployerDestination } from "@/lib/employerRouting";
 import EmployerAuthModal from "@/employerComponets/EmployerAuthModal";
 import emphero from "@/images/emphero.jpg";
-import empHero1 from "@/images/emphero1.jpg";
+import empHero1 from "@/images/EMPhero1.jpg";
 
 const container = {
   hidden: {},
@@ -58,7 +58,7 @@ export default function EmployerHero() {
 
   return (
     <section
-      className="relative w-full bg-[#F5F5EF] text-[#141414] pt-24 pb-8 md:pb-10 px-4 sm:px-8 md:px-14 overflow-hidden"
+      className="relative w-full bg-[#FAFAF7] text-[#141414] pt-24 pb-8 md:pb-10 px-4 sm:px-8 md:px-14 overflow-hidden"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link
@@ -72,7 +72,6 @@ export default function EmployerHero() {
         animate="visible"
         className="relative z-10 max-w-6xl mx-auto flex flex-col items-center"
       >
-        {/* ---------- headline block (smaller below 1024px) ---------- */}
         <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-9 md:mb-10 flex flex-col items-center">
           <motion.span
             variants={item}
@@ -139,15 +138,10 @@ export default function EmployerHero() {
           </motion.div>
         </div>
 
-        {/* ---------- cards ----------
-            1024px and up: image on the left, cards on the right (as before).
-            Below 1024px:  Quick Hire + All Roles side by side, then a short
-                           image, then a short Founder's Words card. */}
         <motion.div
           variants={item}
           className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 md:gap-5"
         >
-          {/* image */}
           <div className="order-2 lg:order-none lg:col-span-5 relative h-[200px] sm:h-[250px] md:h-[300px] lg:h-auto lg:min-h-[470px] rounded-2xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.06)] bg-[#141414]">
             <Image
               src={emphero}
@@ -165,11 +159,8 @@ export default function EmployerHero() {
             </div>
           </div>
 
-          {/* right column: a normal box on desktop, "dissolved" below 1024px
-              so its two children can be ordered around the image */}
           <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-5">
             <div className="order-1 lg:order-none grid grid-cols-12 gap-3 sm:gap-4 md:gap-5">
-              {/* Quick Hire */}
               <div className="col-span-7 relative rounded-2xl overflow-hidden p-4 sm:p-6 md:p-7 flex flex-col justify-between min-h-[205px] sm:min-h-[215px] bg-gradient-to-br from-[#3B82F6] via-[#5494f8] to-[#7fb0fa] text-white shadow-[0_8px_30px_rgba(59,130,246,0.22)]">
                 <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/15 blur-2xl pointer-events-none" />
 

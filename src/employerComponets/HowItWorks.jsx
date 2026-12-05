@@ -48,7 +48,7 @@ export default function HiringProcess() {
   return (
     <section
       id="how-it-works"
-      className="relative w-full bg-[#F5F5EF] text-[#141414] py-8 md:py-12 px-5 sm:px-10 md:px-14 overflow-hidden"
+      className="relative w-full bg-[#FAFAF7] text-[#141414] py-8 md:py-12 px-5 sm:px-10 md:px-14 overflow-hidden"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link

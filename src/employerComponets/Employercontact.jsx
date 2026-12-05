@@ -21,7 +21,7 @@ const initialForm = {
 };
 
 const inputClass =
-    "w-full bg-[#F5F5EF] border border-transparent rounded-xl px-4 py-3 text-[13.5px] min-[700px]:px-3.5 min-[700px]:py-2.5 min-[700px]:text-[12.5px] lg:px-4 lg:py-3 lg:text-[13.5px] text-[#141414] placeholder:text-[#141414]/40 outline-none focus:bg-white focus:border-[#3B82F6] transition-all duration-200";
+    "w-full bg-[#FAFAF7] border border-transparent rounded-xl px-4 py-3 text-[13.5px] min-[700px]:px-3.5 min-[700px]:py-2.5 min-[700px]:text-[12.5px] lg:px-4 lg:py-3 lg:text-[13.5px] text-[#141414] placeholder:text-[#141414]/40 outline-none focus:bg-white focus:border-[#3B82F6] transition-all duration-200";
 const labelClass =
     "block text-[12.5px] min-[700px]:text-[12px] lg:text-[12.5px] font-semibold text-[#141414] mb-1.5";
 
@@ -76,7 +76,7 @@ export default function EmployerContact() {
     return (
         <section
             id="contact"
-            className="relative w-full bg-[#F5F5EF] text-[#141414] py-8 md:py-12 px-5 sm:px-10 md:px-14"
+            className="relative w-full bg-[#FAFAF7] text-[#141414] py-8 md:py-12 px-5 sm:px-10 md:px-14"
             style={{ fontFamily: "'Sora', sans-serif" }}
         >
             <link

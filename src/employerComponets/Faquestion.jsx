@@ -89,7 +89,7 @@ function FaqCard({ faq, isOpen, onToggle, itemRef }) {
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ${isOpen
               ? "bg-[#3B82F6] text-white"
-              : "bg-[#F5F5EF] text-[#141414]/70"
+              : "bg-[#FAFAF7] text-[#141414]/70"
             }`}
         >
           <ChevronDown size={16} strokeWidth={2.5} />
@@ -222,7 +222,7 @@ export default function HowItWorksPage() {
   return (
     <section
       ref={sectionRef}
-      className="relative w-full h-[185vh] bg-[#F5F5EF] text-[#141414]"
+      className="relative w-full h-[185vh] bg-[#FAFAF7] text-[#141414]"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link

@@ -95,7 +95,7 @@ export default function Footer() {
 
   return (
     <footer
-      className="relative w-full bg-[#F5F5EF] px-3 pt-4 pb-6 text-black sm:px-6"
+      className="relative w-full bg-[#FAFAF7] px-3 pt-4 pb-6 text-black sm:px-6"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link
@@ -108,7 +108,7 @@ export default function Footer() {
         whileInView={{ y: 0, opacity: 1 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65, ease }}
-        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#F5F5EF]"
+        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FAFAF7]"
       >
         <CuteRightRibbon />
 
@@ -138,10 +138,10 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={handlePostJobClick}
-                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#F5F5EF] transition-colors hover:bg-[#3B82F6] border-none cursor-pointer"
+                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FAFAF7] transition-colors hover:bg-[#3B82F6] border-none cursor-pointer"
                 >
                   <span>Post a Job</span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F5F5EF] text-black transition-transform group-hover:rotate-45">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
                     <FiArrowUpRight size={13} />
                   </span>
                 </button>

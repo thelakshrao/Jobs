@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,48 +13,184 @@ import {
   onSnapshot,
   doc,
   getDoc,
-  updateDoc,
-  orderBy,
 } from "firebase/firestore";
-import logo from "@/images/logo.png";
+import mainlogo from "@/images/mainlogo.png";
 import {
-  IoBriefcaseOutline,
-  IoFolderOpenOutline,
   IoNotificationsOutline,
   IoChatbubbleOutline,
   IoPersonCircleOutline,
-  IoSettingsOutline,
   IoLogOutOutline,
-  IoHomeOutline,
-  IoBookmarkOutline,
   IoSearchOutline,
+  IoLocationOutline,
   IoMailOutline,
-  IoHelpCircleOutline,
+  IoChevronDown,
+  IoCloseCircle,
+  IoCashOutline,
+  IoFunnelOutline,
+  IoMenuOutline,
+  IoCloseOutline,
+  IoCheckmark,
+  IoBriefcaseOutline,
 } from "react-icons/io5";
 import HelpPanel from "@/employerComponets/HelpPanel";
 import useNewRecommendedJobs from "@/dashboardComponents/useNewRecommendedJobs";
-const navItems = [
-  { href: "/dashboard", icon: IoHomeOutline, label: "Home" },
-  { href: "/dashboard/profile", icon: IoPersonCircleOutline, label: "Profile" },
-  { href: "/dashboard/jobs", icon: IoBriefcaseOutline, label: "Jobs" },
+
+const FONT_STACK = "Arial, Helvetica, sans-serif";
+
+const primaryNavLinks = [
+  { href: "/dashboard", label: "Home" },
   {
-    href: "/dashboard/saved-jobs",
-    icon: IoBookmarkOutline,
-    label: "Saved / Applied",
+    href: "/dashboard/jobs",
+    label: "Jobs",
+    dropdown: [
+      { href: "/dashboard/jobs", label: "All Jobs" },
+      { href: "/dashboard/jobs/recommended", label: "Recommended jobs" },
+    ],
   },
-  { href: "/dashboard/projects", icon: IoFolderOpenOutline, label: "Projects" },
+  { href: "/dashboard/saved-jobs", label: "Saved / Applied" },
+  { href: "/dashboard/projects", label: "Projects" },
+];
+
+const DEFAULT_POPULAR_TAGS = [
+  "Software Developer",
+  "Full Stack Developer",
+  "Frontend Developer",
+  "Web Developer",
+  "React Developer",
+  "Backend Developer",
+];
+
+const ROLE_KEYWORDS_IN_TEXT = [
+  "Full Stack Developer",
+  "Software Engineer",
+  "Software Developer",
+  "Frontend Developer",
+  "Backend Developer",
+  "Web Developer",
+  "React Developer",
+  "Next.js",
+  "Node.js",
+  "Python Developer",
+  "Java Developer",
+  "UI/UX Designer",
+  "Data Analyst",
+];
+
+// Currencies shown in the small selector at the start of the salary bar
+const CURRENCIES = [
+  { code: "INR", name: "Indian Rupee" },
+  { code: "USD", name: "US Dollar" },
+  { code: "CAD", name: "Canadian Dollar" },
+  { code: "EUR", name: "Euro" },
+  { code: "GBP", name: "British Pound" },
+  { code: "AED", name: "UAE Dirham" },
+  { code: "AUD", name: "Australian Dollar" },
+  { code: "SGD", name: "Singapore Dollar" },
+  { code: "SAR", name: "Saudi Riyal" },
+  { code: "QAR", name: "Qatari Riyal" },
+  { code: "JPY", name: "Japanese Yen" },
+  { code: "KRW", name: "South Korean Won" },
+];
+
+function getSalaryUnit(curr) {
+  return curr === "INR" ? "LPA" : "/ mo";
+}
+
+function getSalaryRangesForCurrency(curr) {
+  if (curr === "INR") {
+    return [
+      "INR 3 - 6 LPA",
+      "INR 6 - 12 LPA",
+      "INR 12 - 24 LPA",
+      "INR 24+ LPA",
+    ];
+  }
+  if (curr === "JPY") {
+    return [
+      "JPY 300k - 500k / mo",
+      "JPY 500k - 800k / mo",
+      "JPY 800k - 1.2M / mo",
+      "JPY 1.2M+ / mo",
+    ];
+  }
+  if (curr === "KRW") {
+    return [
+      "KRW 3M - 5M / mo",
+      "KRW 5M - 8M / mo",
+      "KRW 8M - 12M / mo",
+      "KRW 12M+ / mo",
+    ];
+  }
+  return [
+    `${curr} 2k - 5k / mo`,
+    `${curr} 5k - 10k / mo`,
+    `${curr} 10k - 18k / mo`,
+    `${curr} 18k+ / mo`,
+  ];
+}
+
+const SORT_OPTIONS = ["Latest", "Highest Salary", "Most Relevant"];
+
+const ALLOWED_PLACE_TYPES = new Set([
+  "country",
+  "state",
+  "city",
+  "town",
+  "district",
+  "county",
+]);
+
+// Places whose names clash with tiny villages elsewhere.
+// Any result with one of these names but a different state is dropped.
+const PLACE_ALIASES = [
   {
-    href: "/dashboard/notifications",
-    icon: IoNotificationsOutline,
-    label: "Alerts",
+    names: ["gurgaon", "gurugram"],
+    state: "haryana",
+    label: "Gurugram, Haryana, India",
+    prefixes: ["gurug", "gurga"],
   },
-  { href: "/dashboard/messages", icon: IoChatbubbleOutline, label: "Messages" },
 ];
-// Options shown when you hover the Jobs icon (desktop sidebar)
-const jobsMenu = [
-  { href: "/dashboard/jobs", label: "Jobs" },
-  { href: "/dashboard/jobs/recommended", label: "Recommended jobs" },
-];
+
+function buildProfilePopularTags(userData) {
+  if (!userData) return DEFAULT_POPULAR_TAGS;
+
+  const collected = [];
+  const seen = new Set();
+
+  const addTag = (raw) => {
+    if (!raw || typeof raw !== "string") return;
+    const cleaned = raw.trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      collected.push(cleaned);
+    }
+  };
+
+  if (Array.isArray(userData.lookingForRoles)) {
+    userData.lookingForRoles.forEach(addTag);
+  }
+  if (userData.freelanceRole) {
+    addTag(userData.freelanceRole);
+  }
+
+  const combinedText = `${userData.bio || ""} ${userData.description || ""}`.toLowerCase();
+  if (combinedText.trim()) {
+    ROLE_KEYWORDS_IN_TEXT.forEach((kw) => {
+      if (combinedText.includes(kw.toLowerCase())) {
+        addTag(kw);
+      }
+    });
+  }
+
+  if (Array.isArray(userData.skills)) {
+    userData.skills.forEach(addTag);
+  }
+
+  return collected.length > 0 ? collected.slice(0, 8) : DEFAULT_POPULAR_TAGS;
+}
+
 function timeAgo(ts) {
   if (!ts) return "";
   const date = ts?.toDate ? ts.toDate() : new Date(ts);
@@ -63,8 +200,10 @@ function timeAgo(ts) {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
 }
+
 function AlertsPanel({ notifications, onClose, onNotifClick }) {
   const ref = useRef(null);
+
   useEffect(() => {
     const handler = (e) => {
       if (ref.current && !ref.current.contains(e.target)) onClose();
@@ -72,57 +211,66 @@ function AlertsPanel({ notifications, onClose, onNotifClick }) {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [onClose]);
+
   return (
     <div
       ref={ref}
-      className="absolute left-18 top-0 w-75 bg-white rounded-2xl shadow-2xl border border-gray-100 z-9999 overflow-hidden"
-      style={{ boxShadow: "0 8px 40px rgba(0,0,0,0.13)" }}
+      className="absolute right-0 top-11 w-80 bg-white rounded-xl border border-[#E5E5DF] z-50 overflow-hidden text-black font-normal"
+      style={{
+        boxShadow: "0 10px 32px rgba(0,0,0,0.10)",
+        fontFamily: FONT_STACK,
+      }}
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <span className="text-[14px] font-bold text-gray-900">Alerts</span>
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#FAFAF7]">
+        <span className="text-[13.5px] font-medium text-black">Alerts</span>
         {notifications.length > 0 && (
-          <span className="text-[11px] text-gray-400 font-medium">
+          <span className="text-[12px] text-[#4A4A48] font-normal">
             {notifications.length} unread
           </span>
         )}
       </div>
-      <div className="max-h-100 overflow-y-auto">
+
+      <div className="max-h-96 overflow-y-auto">
         {notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 gap-2">
-            <IoNotificationsOutline size={28} className="text-gray-200" />
-            <p className="text-[12px] text-gray-400">No new alerts</p>
+          <div className="flex flex-col items-center justify-center py-9 gap-2">
+            <IoNotificationsOutline size={24} className="text-[#4A4A48]" />
+            <p className="text-[13px] font-normal text-[#4A4A48]">
+              No new alerts
+            </p>
           </div>
         ) : (
           notifications.map((n) => (
             <button
               key={n.convId}
+              type="button"
               onClick={() => {
                 onNotifClick(n.convId);
                 onClose();
               }}
-              className="w-full flex items-start gap-3 px-4 py-3 hover:bg-[#EAF1FC] border-none bg-transparent cursor-pointer text-left border-b border-gray-50 transition-colors"
+              style={{ fontFamily: FONT_STACK }}
+              className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-[#FAFAF7] border-none bg-transparent cursor-pointer text-left border-b border-[#FAFAF7] transition-colors font-normal"
             >
-              <div className="w-8 h-8 rounded-full bg-[#D6E3F7] flex items-center justify-center shrink-0 mt-0.5">
-                <IoMailOutline size={15} className="text-[#004AAC]" />
+              <div className="w-8 h-8 rounded-full bg-[#3B82F6]/10 flex items-center justify-center shrink-0 mt-0.5">
+                <IoMailOutline size={15} className="text-[#3B82F6]" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold text-gray-900 truncate">
+                <p className="text-[13px] font-normal text-black truncate">
                   {n.senderName || "Employer"}
                   {n.company ? (
-                    <span className="text-[11px] font-normal text-emerald-600 ml-1">
+                    <span className="text-[12px] font-normal text-[#3B82F6] ml-1">
                       · {n.company}
                     </span>
                   ) : null}
                 </p>
-                <p className="text-[12px] text-gray-500 truncate mt-0.5">
+                <p className="text-[12px] font-normal text-[#4A4A48] truncate mt-0.5">
                   {n.lastMessage || "Sent you a message"}
                 </p>
-                <p className="text-[10px] text-gray-400 mt-0.5">
+                <p className="text-[11px] font-normal text-[#5A5A58] mt-0.5">
                   {timeAgo(n.lastMessageAt)}
                 </p>
               </div>
               {n.unread > 0 && (
-                <span className="shrink-0 min-w-4.5 h-4.5 px-1 rounded-full bg-[#004AAC] text-white text-[9px] font-bold flex items-center justify-center mt-0.5">
+                <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[#3B82F6] text-white text-[10px] font-normal flex items-center justify-center mt-0.5">
                   {n.unread > 9 ? "9+" : n.unread}
                 </span>
               )}
@@ -130,12 +278,13 @@ function AlertsPanel({ notifications, onClose, onNotifClick }) {
           ))
         )}
       </div>
+
       {notifications.length > 0 && (
-        <div className="px-4 py-2.5 border-t border-gray-100">
+        <div className="px-4 py-2 border-t border-[#FAFAF7] bg-[#FAFAF7]/50">
           <Link
             href="/dashboard/messages"
             onClick={onClose}
-            className="text-[12px] font-semibold text-[#004AAC] hover:text-[#003785]"
+            className="text-[12.5px] font-normal text-[#3B82F6] hover:underline"
           >
             View all messages →
           </Link>
@@ -144,24 +293,57 @@ function AlertsPanel({ notifications, onClose, onNotifClick }) {
     </div>
   );
 }
+
 export default function DashNavbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Dropdown & UI states
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [alertsRef, setAlertsRef] = useState(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [jobsMenuHidden, setJobsMenuHidden] = useState(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const [salaryMenuOpen, setSalaryMenuOpen] = useState(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+
+  // Profile-personalized popular tags
+  const [popularTags, setPopularTags] = useState(DEFAULT_POPULAR_TAGS);
+
+  // Alerts & Recommended Jobs states
   const [msgNotifs, setMsgNotifs] = useState([]);
   const [totalUnread, setTotalUnread] = useState(0);
-  const [helpOpen, setHelpOpen] = useState(false);
-  // Hides the Jobs hover menu right after a click, until the mouse leaves
-  const [jobsMenuHidden, setJobsMenuHidden] = useState(false);
-  // Number of recommended jobs the person has not seen yet
   const newRecCount = useNewRecommendedJobs(pathname);
   const senderCache = useRef({});
+
+  // Search & Filter states
+  const [keyword, setKeyword] = useState("");
+  const [location, setLocation] = useState("");
+  const [currency, setCurrency] = useState("INR");
+  const [salary, setSalary] = useState("");
+  const [customMin, setCustomMin] = useState("");
+  const [customMax, setCustomMax] = useState("");
+  const [sortBy, setSortBy] = useState("");
+  const [locationFocused, setLocationFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+
+  const locationRef = useRef(null);
+  const debounceRef = useRef(null);
+  const profileRef = useRef(null);
+  const salaryRef = useRef(null);
+  const sortRef = useRef(null);
+
+  const activeSalaryRanges = useMemo(
+    () => getSalaryRangesForCurrency(currency),
+    [currency]
+  );
+
+  // Firebase Auth listener: loads user profile for Popular Searches + live alerts
   useEffect(() => {
     let unsubConvs = null;
-    const unsub = auth.onAuthStateChanged((user) => {
+    const unsub = auth.onAuthStateChanged(async (user) => {
       if (unsubConvs) {
         unsubConvs();
         unsubConvs = null;
@@ -169,11 +351,22 @@ export default function DashNavbar() {
       if (!user) {
         setMsgNotifs([]);
         setTotalUnread(0);
+        setPopularTags(DEFAULT_POPULAR_TAGS);
         return;
       }
+
+      try {
+        const userDocSnap = await getDoc(doc(db, "users", user.uid));
+        if (userDocSnap.exists()) {
+          setPopularTags(buildProfilePopularTags(userDocSnap.data()));
+        }
+      } catch (err) {
+        console.error("Failed to fetch user profile tags:", err);
+      }
+
       const q = query(
         collection(db, "conversations"),
-        where("participants", "array-contains", user.uid),
+        where("participants", "array-contains", user.uid)
       );
       unsubConvs = onSnapshot(q, async (snap) => {
         const convs = snap.docs
@@ -181,10 +374,10 @@ export default function DashNavbar() {
           .filter(
             (c) =>
               c.participantRoles?.[user.uid] === "applicant" ||
-              !c.participantRoles,
+              !c.participantRoles
           );
         const unreadConvs = convs.filter(
-          (c) => (c.unreadCount?.[user.uid] || 0) > 0,
+          (c) => (c.unreadCount?.[user.uid] || 0) > 0
         );
         const notifs = await Promise.all(
           unreadConvs.map(async (c) => {
@@ -196,8 +389,11 @@ export default function DashNavbar() {
                   let compName = c.companyName || "";
                   if (!compName && c.companyId) {
                     try {
-                      const compSnap = await getDoc(doc(db, "companies", c.companyId));
-                      if (compSnap.exists()) compName = compSnap.data()?.company || "";
+                      const compSnap = await getDoc(
+                        doc(db, "companies", c.companyId)
+                      );
+                      if (compSnap.exists())
+                        compName = compSnap.data()?.company || "";
                     } catch { }
                   }
                   senderCache.current[otherUid] = {
@@ -222,7 +418,7 @@ export default function DashNavbar() {
                     };
                   }
                 }
-              } catch (e) {
+              } catch {
                 senderCache.current[otherUid] = {
                   name: "Employer",
                   company: "",
@@ -238,7 +434,7 @@ export default function DashNavbar() {
               lastMessageAt: c.lastMessageAt,
               unread: c.unreadCount?.[user.uid] || 0,
             };
-          }),
+          })
         );
         const validNotifs = notifs.filter(Boolean).sort((a, b) => {
           const aTime = a.lastMessageAt?.toDate?.() || new Date(0);
@@ -254,362 +450,908 @@ export default function DashNavbar() {
       unsub();
     };
   }, []);
+
+  // Global Location Autocomplete
+  // - excludes villages & numbered sub-blocks like "Gurgaon 21"
+  // - drops same-named places in the wrong state (e.g. Gurgaon, Uttar Pradesh)
+  const fetchSuggestions = useCallback((value) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setSuggestions([]);
+      return;
+    }
+
+    debounceRef.current = setTimeout(async () => {
+      setSuggestionsLoading(true);
+      try {
+        const lower = trimmed.toLowerCase();
+        const presetMatches = [];
+
+        if ("remote".startsWith(lower)) {
+          presetMatches.push({ label: "Remote", raw: "Remote" });
+        }
+        PLACE_ALIASES.forEach((alias) => {
+          if (alias.prefixes.some((p) => lower.startsWith(p))) {
+            presetMatches.push({ label: alias.label, raw: alias.label });
+          }
+        });
+
+        const res = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=10&lang=en`
+        );
+        const data = await res.json();
+
+        const formatted = (data.features || [])
+          .filter((f) => {
+            const p = f.properties || {};
+            if (/\d/.test(p.name || "")) return false;
+
+            // Reject wrong-state duplicates of well-known cities
+            const nameLower = (p.name || "").toLowerCase();
+            const stateLower = (p.state || "").toLowerCase();
+            const clash = PLACE_ALIASES.some(
+              (alias) =>
+                alias.names.includes(nameLower) && stateLower !== alias.state
+            );
+            if (clash) return false;
+
+            return (
+              ALLOWED_PLACE_TYPES.has(p.type) ||
+              ALLOWED_PLACE_TYPES.has(p.osm_value)
+            );
+          })
+          .map((f) => {
+            const p = f.properties || {};
+            if (p.type === "country") {
+              return { label: p.name || p.country, raw: p.name };
+            }
+            const parts = [
+              p.name || p.city || p.town || p.district,
+              p.state,
+              p.country,
+            ].filter(Boolean);
+            const dedupedParts = parts.filter(
+              (part, idx) =>
+                idx === 0 || part.toLowerCase() !== parts[idx - 1].toLowerCase()
+            );
+            return {
+              label: dedupedParts.join(", "),
+              raw: dedupedParts.join(", "),
+            };
+          });
+
+        const combined = [...presetMatches, ...formatted].filter(
+          (item) => item.label
+        );
+        const unique = [
+          ...new Map(
+            combined.map((s) => [s.label.toLowerCase(), s])
+          ).values(),
+        ];
+
+        setSuggestions(unique.slice(0, 7));
+      } catch {
+        setSuggestions([]);
+      } finally {
+        setSuggestionsLoading(false);
+      }
+    }, 280);
+  }, []);
+
+  useEffect(() => {
+    fetchSuggestions(location);
+  }, [location, fetchSuggestions]);
+
+  useEffect(() => {
+    if (!locationFocused) setSuggestions([]);
+  }, [locationFocused]);
+
+  // Outside click handlers for all dropdowns
+  useEffect(() => {
+    const handler = (e) => {
+      if (locationRef.current && !locationRef.current.contains(e.target)) {
+        setLocationFocused(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+      if (salaryRef.current && !salaryRef.current.contains(e.target)) {
+        setSalaryMenuOpen(false);
+        setCurrencyMenuOpen(false);
+      }
+      if (sortRef.current && !sortRef.current.contains(e.target)) {
+        setSortMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const handleSearch = (overrideParams = {}, shouldNavigate = true) => {
+    const qVal =
+      overrideParams.keyword !== undefined ? overrideParams.keyword : keyword;
+    const locVal =
+      overrideParams.location !== undefined
+        ? overrideParams.location
+        : location;
+    const salVal =
+      overrideParams.salary !== undefined ? overrideParams.salary : salary;
+    const curVal =
+      overrideParams.currency !== undefined
+        ? overrideParams.currency
+        : currency;
+    const sortVal =
+      overrideParams.sortBy !== undefined ? overrideParams.sortBy : sortBy;
+
+    window.dispatchEvent(
+      new CustomEvent("jobSearch", {
+        detail: {
+          title: qVal,
+          location: locVal,
+          salary: salVal,
+          currency: curVal,
+          sortBy: sortVal || "Latest",
+        },
+      })
+    );
+
+    if (!shouldNavigate) return;
+
+    const params = new URLSearchParams();
+    if (qVal) params.set("q", qVal);
+    if (locVal) params.set("location", locVal);
+    if (salVal) {
+      params.set("salary", salVal);
+      params.set("currency", curVal);
+    }
+    if (sortVal) params.set("sort", sortVal);
+    router.push(`/dashboard/jobs?${params.toString()}`);
+  };
+
+  const handleClearKeyword = (e) => {
+    e.stopPropagation();
+    setKeyword("");
+    handleSearch({ keyword: "" }, false);
+  };
+
+  const handleClearLocation = (e) => {
+    e.stopPropagation();
+    setLocation("");
+    setSuggestions([]);
+    setLocationFocused(false);
+    handleSearch({ location: "" }, false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      setLocationFocused(false);
+      handleSearch({}, true);
+    }
+  };
+
+  const selectSuggestion = (label) => {
+    setLocation(label);
+    setLocationFocused(false);
+    setSuggestions([]);
+    handleSearch({ location: label }, true);
+  };
+
+  const handleTagClick = (tag) => {
+    setKeyword(tag);
+    handleSearch({ keyword: tag }, true);
+  };
+
   const handleNotifClick = (convId) => {
     router.push(`/dashboard/messages?conv=${convId}`);
   };
+
   const handleLogout = async () => {
     await signOut(auth);
     window.location.href = "/login";
   };
-  const isActive = (href) =>
-    href === "/dashboard" ? pathname === "/dashboard" : pathname === href;
-  const toggleSearch = () => {
-    const next = !searchOpen;
-    setSearchOpen(next);
-    window.dispatchEvent(new CustomEvent("searchToggle", { detail: next }));
+
+  // Currency only changes the salary brackets; it never navigates.
+  const handleCurrencySelect = (code) => {
+    setCurrency(code);
+    setSalary("");
+    setCustomMin("");
+    setCustomMax("");
+    setCurrencyMenuOpen(false);
+    handleSearch({ currency: code, salary: "" }, false);
   };
+
+  const handleApplyCustomSalary = () => {
+    const min = customMin.trim();
+    const max = customMax.trim();
+    if (!min && !max) return;
+    const unit = getSalaryUnit(currency);
+    let label;
+    if (min && max) label = `${currency} ${min} - ${max} ${unit}`;
+    else if (min) label = `${currency} ${min}+ ${unit}`;
+    else label = `${currency} up to ${max} ${unit}`;
+    setSalary(label);
+    setSalaryMenuOpen(false);
+    handleSearch({ salary: label }, true);
+  };
+
+  const handleCustomKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleApplyCustomSalary();
+    }
+  };
+
+  const isNavActive = (href) => {
+    if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/dashboard/jobs")
+      return pathname.startsWith("/dashboard/jobs");
+    return pathname === href;
+  };
+
   return (
     <>
-      {settingsOpen && (
-        <div
-          className="fixed inset-0 z-30"
-          onClick={() => setSettingsOpen(false)}
-        />
-      )}
-      <aside
-        className="hidden md:flex sticky top-4 w-17 flex-col items-center py-5 z-40 h-[calc(100vh-2rem)]"
-        style={{
-          backgroundColor: "#ffffff",
-          borderRadius: "20px",
-          boxShadow: "0 4px 24px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.06)",
-        }}
+      <header
+        className="sticky top-0 z-50 w-full bg-white border-b border-[#E5E5DF] text-black"
+        style={{ fontFamily: FONT_STACK }}
       >
-        <Link
-          href="/dashboard"
-          className="mb-8 flex items-center justify-center"
-        >
-          <Image
-            src={logo}
-            alt="Jobs Abroad"
-            width={38}
-            height={38}
-            className="object-contain"
-          />
-        </Link>
-        <nav className="flex flex-col items-center gap-3 flex-1">
-          {navItems.map(({ href, icon: Icon, label }) => {
-            const isAlerts = label === "Alerts";
-            const isJobs = label === "Jobs";
-            const active = isJobs
-              ? pathname.startsWith("/dashboard/jobs")
-              : isActive(href);
-            return (
-              <div
-                key={href}
-                className={isJobs ? "relative group/jobs" : "relative"}
-                onMouseLeave={isJobs ? () => setJobsMenuHidden(false) : undefined}
-              >
-                {isAlerts ? (
-                  <button
-                    ref={(el) => {
-                      if (el && !alertsRef) setAlertsRef(el);
-                    }}
-                    onClick={() => setAlertsOpen((p) => !p)}
-                    className="group relative flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 border-none cursor-pointer"
-                    style={{
-                      backgroundColor:
-                        alertsOpen || active ? "#EAF1FC" : "transparent",
-                      color: alertsOpen || active ? "#004AAC" : "#0A0E17",
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!alertsOpen && !active) {
-                        e.currentTarget.style.backgroundColor = "#EAF1FC";
-                        e.currentTarget.style.color = "#004AAC";
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!alertsOpen && !active) {
-                        e.currentTarget.style.backgroundColor = "transparent";
-                        e.currentTarget.style.color = "#0A0E17";
-                      }
-                    }}
-                  >
-                    <Icon size={23} />
-                    {totalUnread > 0 && (
-                      <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center border-2 border-white">
-                        {totalUnread > 9 ? "9+" : totalUnread}
-                      </span>
-                    )}
-                    <span className="pointer-events-none absolute left-13 top-1/2 -translate-y-1/2 bg-gray-900 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
-                      {label}
-                    </span>
-                  </button>
-                ) : (
+        {/* TOP ROW: Compact height matching reference navbar */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+          <Link href="/dashboard" className="flex items-center shrink-0">
+            <Image
+              src={mainlogo}
+              alt="Logo"
+              height={32}
+              className="h-8 w-auto object-contain"
+              priority
+            />
+          </Link>
+
+          {/* Center Text-Only Navigation */}
+          <nav className="hidden lg:flex items-center gap-6">
+            {primaryNavLinks.map((item) => {
+              const active = isNavActive(item.href);
+              const hasDropdown = Boolean(item.dropdown);
+              const isJobs = item.href === "/dashboard/jobs";
+
+              return (
+                <div
+                  key={item.href}
+                  className={hasDropdown ? "relative group/nav" : "relative"}
+                  onMouseLeave={
+                    isJobs ? () => setJobsMenuHidden(false) : undefined
+                  }
+                >
                   <Link
-                    href={href}
+                    href={item.href}
                     onClick={isJobs ? () => setJobsMenuHidden(true) : undefined}
-                    className="group relative flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200"
-                    style={{
-                      backgroundColor: active ? "#EAF1FC" : "transparent",
-                      color: active ? "#004AAC" : "#0A0E17",
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!active) {
-                        e.currentTarget.style.backgroundColor = "#EAF1FC";
-                        e.currentTarget.style.color = "#004AAC";
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!active) {
-                        e.currentTarget.style.backgroundColor = "transparent";
-                        e.currentTarget.style.color = "#0A0E17";
-                      }
-                    }}
+                    style={{ fontFamily: FONT_STACK }}
+                    className={`flex items-center gap-1 text-[14px] py-1.5 transition-colors ${active
+                        ? "font-medium text-black"
+                        : "font-normal text-[#4A4A48] hover:text-black"
+                      }`}
                   >
-                    <Icon size={23} />
+                    <span>{item.label}</span>
                     {isJobs && newRecCount > 0 && (
-                      <span
-                        className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full border-2 border-white"
-                        style={{ backgroundColor: "#004AAC" }}
-                      />
-                    )}
-                    {!isJobs && (
-                      <span className="pointer-events-none absolute left-13 top-1/2 -translate-y-1/2 bg-gray-900 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
-                        {label}
+                      <span className="ml-1 px-1.5 py-0 rounded-full bg-[#3B82F6] text-white text-[10px] font-medium leading-4">
+                        {newRecCount > 9 ? "9+" : newRecCount}
                       </span>
+                    )}
+                    {hasDropdown && (
+                      <IoChevronDown className="w-3.5 h-3.5 text-[#4A4A48]" />
                     )}
                   </Link>
+
+                  {hasDropdown && !jobsMenuHidden && (
+                    <div className="hidden group-hover/nav:block group-focus-within/nav:block absolute left-0 top-full pt-1 z-50">
+                      <div
+                        className="bg-white rounded-xl p-1.5 min-w-48 border border-[#E5E5DF]"
+                        style={{
+                          boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                          fontFamily: FONT_STACK,
+                        }}
+                      >
+                        {item.dropdown.map((sub) => {
+                          const subActive = pathname === sub.href;
+                          return (
+                            <Link
+                              key={sub.href}
+                              href={sub.href}
+                              onClick={() => setJobsMenuHidden(true)}
+                              className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-[13px] transition-colors ${subActive
+                                  ? "bg-[#FAFAF7] font-medium text-[#3B82F6]"
+                                  : "font-normal text-[#333332] hover:bg-[#FAFAF7] hover:text-black"
+                                }`}
+                            >
+                              <span>{sub.label}</span>
+                              {sub.href === "/dashboard/jobs/recommended" &&
+                                newRecCount > 0 && (
+                                  <span className="min-w-4.5 h-4.5 px-1.5 rounded-full bg-[#3B82F6] text-white text-[10.5px] font-medium flex items-center justify-center">
+                                    {newRecCount > 9 ? "9+" : newRecCount}
+                                  </span>
+                                )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              style={{ fontFamily: FONT_STACK }}
+              className="text-[14px] font-normal text-[#4A4A48] hover:text-black bg-transparent border-none cursor-pointer transition-colors"
+            >
+              Help
+            </button>
+          </nav>
+
+          {/* Right Utility Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Alerts / Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Alerts"
+                onClick={() => setAlertsOpen((p) => !p)}
+                style={{ fontFamily: FONT_STACK }}
+                className={`relative w-9 h-9 rounded-[10px] border transition-colors flex items-center justify-center cursor-pointer ${alertsOpen
+                    ? "bg-[#FAFAF7] border-[#3B82F6] text-[#3B82F6]"
+                    : "bg-white border-[#E5E5DF] text-[#333332] hover:bg-[#FAFAF7] hover:text-black"
+                  }`}
+              >
+                <IoNotificationsOutline size={17} />
+                {totalUnread > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#3B82F6] text-white text-[9px] font-medium flex items-center justify-center border-2 border-white">
+                    {totalUnread > 9 ? "9+" : totalUnread}
+                  </span>
                 )}
-                {isJobs && !jobsMenuHidden && (
-                  <div className="hidden group-hover/jobs:block group-focus-within/jobs:block absolute left-full top-0 pl-2 z-50">
+              </button>
+
+              {alertsOpen && (
+                <AlertsPanel
+                  notifications={msgNotifs}
+                  onClose={() => setAlertsOpen(false)}
+                  onNotifClick={handleNotifClick}
+                />
+              )}
+            </div>
+
+            {/* Messages */}
+            <Link
+              href="/dashboard/messages"
+              aria-label="Messages"
+              className={`w-9 h-9 rounded-[10px] border transition-colors flex items-center justify-center ${pathname === "/dashboard/messages"
+                  ? "bg-[#FAFAF7] border-[#3B82F6] text-[#3B82F6]"
+                  : "bg-white border-[#E5E5DF] text-[#333332] hover:bg-[#FAFAF7] hover:text-black"
+                }`}
+            >
+              <IoChatbubbleOutline size={16} />
+            </Link>
+
+            {/* Boxed "For Employers" Card Button */}
+            <Link
+              href="/employer"
+              style={{ fontFamily: FONT_STACK }}
+              className="hidden sm:flex h-9 px-3.5 rounded-[10px] border border-[#E5E5DF] bg-white hover:bg-[#FAFAF7] text-[#333332] hover:text-black items-center gap-1.5 text-[13.5px] font-normal transition-colors whitespace-nowrap"
+            >
+              <IoBriefcaseOutline size={14} className="text-[#4A4A48]" />
+              <span>For Employers</span>
+            </Link>
+
+            {/* Profile & Logout Dropdown */}
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((p) => !p)}
+                style={{ fontFamily: FONT_STACK }}
+                className="h-9 pl-1.5 pr-2 rounded-[10px] border border-[#E5E5DF] bg-white hover:bg-[#FAFAF7] flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <div className="w-6 h-6 rounded-full bg-[#3B82F6] text-white flex items-center justify-center">
+                  <IoPersonCircleOutline size={18} />
+                </div>
+                <IoChevronDown className="w-3 h-3 text-[#4A4A48]" />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  className="absolute right-0 mt-1.5 w-46 rounded-xl bg-white border border-[#E5E5DF] py-1 z-50"
+                  style={{
+                    boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                    fontFamily: FONT_STACK,
+                  }}
+                >
+                  <Link
+                    href="/dashboard/profile"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="block px-3.5 py-2 text-[13px] text-[#333332] hover:bg-[#FAFAF7] hover:text-black transition-colors"
+                  >
+                    My Profile
+                  </Link>
+                  <Link
+                    href="/dashboard/saved-jobs"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="block px-3.5 py-2 text-[13px] text-[#333332] hover:bg-[#FAFAF7] hover:text-black transition-colors"
+                  >
+                    Saved / Applied
+                  </Link>
+                  <Link
+                    href="/dashboard/projects"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="block px-3.5 py-2 text-[13px] text-[#333332] hover:bg-[#FAFAF7] hover:text-black transition-colors"
+                  >
+                    Projects
+                  </Link>
+                  <div className="my-1 border-t border-[#FAFAF7]" />
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    style={{ fontFamily: FONT_STACK }}
+                    className="flex items-center gap-2 w-full px-3.5 py-2 text-[13px] font-normal text-red-600 hover:bg-red-50 border-none bg-transparent cursor-pointer text-left"
+                  >
+                    <IoLogOutOutline size={15} /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Menu Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((p) => !p)}
+              className="lg:hidden w-9 h-9 rounded-[10px] border border-[#E5E5DF] flex items-center justify-center text-[#333332] bg-white"
+            >
+              {mobileMenuOpen ? (
+                <IoCloseOutline size={20} />
+              ) : (
+                <IoMenuOutline size={20} />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Nav Drawer */}
+        {mobileMenuOpen && (
+          <div
+            className="lg:hidden border-t border-[#E5E5DF] bg-white px-4 py-2.5 space-y-1"
+            style={{ fontFamily: FONT_STACK }}
+          >
+            {primaryNavLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`block px-3 py-2 rounded-lg text-[13.5px] ${isNavActive(item.href)
+                    ? "bg-[#FAFAF7] font-medium text-[#3B82F6]"
+                    : "text-[#333332] hover:bg-[#FAFAF7]"
+                  }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setHelpOpen(true);
+              }}
+              style={{ fontFamily: FONT_STACK }}
+              className="w-full text-left px-3 py-2 rounded-lg text-[13.5px] text-[#333332] hover:bg-[#FAFAF7] bg-transparent border-none"
+            >
+              Help
+            </button>
+            <Link
+              href="/employer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2 rounded-lg border border-[#E5E5DF] text-center text-[13.5px] font-normal text-[#333332] hover:bg-[#FAFAF7] transition-colors"
+            >
+              For Employers
+            </Link>
+          </div>
+        )}
+
+        {/* SECOND ROW: Higher-Contrast Search & Filter Text/Placeholders */}
+        <div className="border-t border-[#FAFAF7] bg-white">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 space-y-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-2">
+              {/* Box 1: Search for Role (3 cols) */}
+              <div className="lg:col-span-3 h-10 px-3 rounded-[10px] border border-[#E5E5DF] focus-within:border-[#3B82F6] bg-white flex items-center gap-2 transition-colors">
+                <IoSearchOutline
+                  size={16}
+                  className="text-[#4A4A48] shrink-0"
+                />
+                <input
+                  type="text"
+                  placeholder="Search for role, skill, or keyword"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  style={{ fontFamily: FONT_STACK }}
+                  className="w-full bg-transparent outline-none text-[13.5px] text-black placeholder:text-[#4A4A48]"
+                />
+                {keyword && (
+                  <button
+                    type="button"
+                    onClick={handleClearKeyword}
+                    aria-label="Clear role search"
+                    className="text-[#4A4A48] hover:text-black bg-transparent border-none cursor-pointer flex items-center"
+                  >
+                    <IoCloseCircle size={15} />
+                  </button>
+                )}
+              </div>
+
+              {/* Box 2: Search for Global Location (3 cols) */}
+              <div
+                className="lg:col-span-3 relative h-10 px-3 rounded-[10px] border border-[#E5E5DF] focus-within:border-[#3B82F6] bg-white flex items-center gap-2 transition-colors"
+                ref={locationRef}
+              >
+                <IoLocationOutline
+                  size={16}
+                  className="text-[#4A4A48] shrink-0"
+                />
+                <input
+                  type="text"
+                  placeholder='City, state, or "remote"'
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  onFocus={() => setLocationFocused(true)}
+                  onKeyDown={handleKeyDown}
+                  style={{ fontFamily: FONT_STACK }}
+                  className="w-full bg-transparent outline-none text-[13.5px] text-black placeholder:text-[#4A4A48]"
+                />
+                {location && (
+                  <button
+                    type="button"
+                    onClick={handleClearLocation}
+                    aria-label="Clear location"
+                    className="text-[#4A4A48] hover:text-black bg-transparent border-none cursor-pointer flex items-center"
+                  >
+                    <IoCloseCircle size={15} />
+                  </button>
+                )}
+
+                {(suggestions.length > 0 || suggestionsLoading) &&
+                  locationFocused && (
                     <div
-                      className="bg-white rounded-xl p-1.5 min-w-48 border border-gray-100"
-                      style={{ boxShadow: "0 8px 40px rgba(0,0,0,0.13)" }}
+                      className="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-xl border border-[#E5E5DF] overflow-hidden z-50"
+                      style={{
+                        boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                        fontFamily: FONT_STACK,
+                      }}
                     >
-                      {jobsMenu.map((item) => {
-                        const itemActive = pathname === item.href;
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setJobsMenuHidden(true)}
-                            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors hover:bg-[#EAF1FC] hover:text-[#004AAC]"
-                            style={{
-                              backgroundColor: itemActive ? "#EAF1FC" : "transparent",
-                              color: itemActive ? "#004AAC" : "#0A0E17",
-                            }}
+                      {suggestionsLoading ? (
+                        <div className="px-3.5 py-2.5 text-[13px] text-[#4A4A48] flex items-center gap-2">
+                          <div className="w-3 h-3 border-2 border-[#4A4A48] border-t-transparent rounded-full animate-spin" />
+                          Searching…
+                        </div>
+                      ) : (
+                        suggestions.map((s) => (
+                          <button
+                            key={s.label}
+                            type="button"
+                            onMouseDown={() => selectSuggestion(s.label)}
+                            style={{ fontFamily: FONT_STACK }}
+                            className="flex items-center gap-2 w-full px-3.5 py-2 text-[13px] text-left text-black hover:bg-[#FAFAF7] transition-colors border-none bg-transparent cursor-pointer"
                           >
-                            {item.label}
-                            {item.href === "/dashboard/jobs/recommended" &&
-                              newRecCount > 0 && (
-                                <span
-                                  className="min-w-5 h-5 px-1.5 rounded-full text-white text-[11px] font-bold flex items-center justify-center"
-                                  style={{ backgroundColor: "#004AAC" }}
-                                >
-                                  {newRecCount > 9 ? "9+" : newRecCount}
-                                </span>
-                              )}
-                          </Link>
+                            <IoLocationOutline
+                              size={14}
+                              className="text-[#4A4A48] shrink-0"
+                            />
+                            <span className="truncate">{s.label}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+              </div>
+
+              {/* Box 3: Currency (1/6) + Salary Range (3 cols) */}
+              <div className="lg:col-span-3 relative" ref={salaryRef}>
+                <div
+                  className={`h-10 w-full rounded-[10px] border bg-white flex items-stretch transition-colors ${salaryMenuOpen || currencyMenuOpen
+                      ? "border-[#3B82F6]"
+                      : "border-[#E5E5DF] hover:border-neutral-300"
+                    }`}
+                >
+                  {/* Currency selector: ~1/6 of the bar */}
+                  <button
+                    type="button"
+                    aria-label="Select currency"
+                    onClick={() => {
+                      setCurrencyMenuOpen((p) => !p);
+                      setSalaryMenuOpen(false);
+                      setSortMenuOpen(false);
+                    }}
+                    style={{ fontFamily: FONT_STACK }}
+                    className="w-1/6 min-w-[70px] shrink-0 pl-2.5 pr-1.5 rounded-l-[10px] border-none bg-transparent hover:bg-[#FAFAF7] flex items-center justify-between gap-1 cursor-pointer text-[13px] text-black font-normal transition-colors"
+                  >
+                    <span>{currency}</span>
+                    <IoChevronDown
+                      className={`w-3 h-3 text-[#4A4A48] shrink-0 transition-transform ${currencyMenuOpen ? "rotate-180" : ""
+                        }`}
+                    />
+                  </button>
+
+                  <div className="w-px bg-[#E5E5DF] my-2" />
+
+                  {/* Salary range trigger */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSalaryMenuOpen((p) => !p);
+                      setCurrencyMenuOpen(false);
+                      setSortMenuOpen(false);
+                    }}
+                    style={{ fontFamily: FONT_STACK }}
+                    className="flex-1 min-w-0 px-3 rounded-r-[10px] border-none bg-transparent flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <IoCashOutline
+                        size={16}
+                        className="text-[#4A4A48] shrink-0"
+                      />
+                      <span
+                        className={`text-[13.5px] truncate ${salary
+                            ? "text-black font-normal"
+                            : "text-[#4A4A48]"
+                          }`}
+                      >
+                        {salary || "Salary range"}
+                      </span>
+                    </div>
+                    <IoChevronDown
+                      className={`w-3.5 h-3.5 text-[#4A4A48] shrink-0 transition-transform ${salaryMenuOpen ? "rotate-180" : ""
+                        }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Currency dropdown */}
+                {currencyMenuOpen && (
+                  <div
+                    className="absolute top-full left-0 w-56 mt-1.5 bg-white rounded-xl border border-[#E5E5DF] p-1 z-50"
+                    style={{
+                      boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                      fontFamily: FONT_STACK,
+                    }}
+                  >
+                    <div className="max-h-60 overflow-y-auto">
+                      {CURRENCIES.map((c) => {
+                        const selected = currency === c.code;
+                        return (
+                          <button
+                            key={c.code}
+                            type="button"
+                            onClick={() => handleCurrencySelect(c.code)}
+                            style={{ fontFamily: FONT_STACK }}
+                            className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[13px] text-left border-none cursor-pointer transition-colors ${selected
+                                ? "bg-[#FAFAF7] font-medium text-[#3B82F6]"
+                                : "bg-transparent text-black hover:bg-[#FAFAF7]"
+                              }`}
+                          >
+                            <span>
+                              {c.code}
+                              <span className="text-[#4A4A48] font-normal">
+                                {" "}
+                                · {c.name}
+                              </span>
+                            </span>
+                            {selected && (
+                              <IoCheckmark
+                                size={14}
+                                className="text-[#3B82F6] shrink-0"
+                              />
+                            )}
+                          </button>
                         );
                       })}
                     </div>
                   </div>
                 )}
-                {isAlerts && alertsOpen && (
-                  <AlertsPanel
-                    notifications={msgNotifs}
-                    onClose={() => setAlertsOpen(false)}
-                    onNotifClick={handleNotifClick}
-                  />
+
+                {/* Salary range dropdown */}
+                {salaryMenuOpen && (
+                  <div
+                    className="absolute top-full left-0 w-72 mt-1.5 bg-white rounded-xl border border-[#E5E5DF] p-1.5 z-50"
+                    style={{
+                      boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                      fontFamily: FONT_STACK,
+                    }}
+                  >
+                    <p className="px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-wide text-[#4A4A48]">
+                      {currency} salary range
+                    </p>
+                    {activeSalaryRanges.map((rangeLabel) => {
+                      const selected = salary === rangeLabel;
+                      return (
+                        <button
+                          key={rangeLabel}
+                          type="button"
+                          onClick={() => {
+                            setSalary(rangeLabel);
+                            setSalaryMenuOpen(false);
+                            handleSearch({ salary: rangeLabel }, true);
+                          }}
+                          style={{ fontFamily: FONT_STACK }}
+                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] text-left border-none cursor-pointer transition-colors ${selected
+                              ? "bg-[#FAFAF7] font-medium text-[#3B82F6]"
+                              : "bg-transparent text-black hover:bg-[#FAFAF7]"
+                            }`}
+                        >
+                          <span>{rangeLabel}</span>
+                          {selected && (
+                            <IoCheckmark size={14} className="text-[#3B82F6]" />
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    {/* Custom salary */}
+                    <div className="border-t border-[#FAFAF7] mt-1 pt-2 px-2 pb-1">
+                      <p className="px-0.5 pb-1 text-[10.5px] font-medium uppercase tracking-wide text-[#4A4A48]">
+                        Enter your own ({getSalaryUnit(currency)})
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0"
+                          inputMode="decimal"
+                          placeholder="Min"
+                          value={customMin}
+                          onChange={(e) => setCustomMin(e.target.value)}
+                          onKeyDown={handleCustomKeyDown}
+                          style={{ fontFamily: FONT_STACK }}
+                          className="w-full h-8 px-2 rounded-lg border border-[#E5E5DF] focus:border-[#3B82F6] outline-none text-[12.5px] text-black placeholder:text-[#4A4A48] bg-white"
+                        />
+                        <span className="text-[#4A4A48] text-[12.5px]">-</span>
+                        <input
+                          type="number"
+                          min="0"
+                          inputMode="decimal"
+                          placeholder="Max"
+                          value={customMax}
+                          onChange={(e) => setCustomMax(e.target.value)}
+                          onKeyDown={handleCustomKeyDown}
+                          style={{ fontFamily: FONT_STACK }}
+                          className="w-full h-8 px-2 rounded-lg border border-[#E5E5DF] focus:border-[#3B82F6] outline-none text-[12.5px] text-black placeholder:text-[#4A4A48] bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyCustomSalary}
+                          style={{ fontFamily: FONT_STACK }}
+                          className="h-8 px-2.5 rounded-lg bg-[#3B82F6] text-white text-[12.5px] font-normal border-none cursor-pointer hover:opacity-90 shrink-0"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    </div>
+
+                    {salary && (
+                      <div className="border-t border-[#FAFAF7] mt-1 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSalary("");
+                            setCustomMin("");
+                            setCustomMax("");
+                            setSalaryMenuOpen(false);
+                            handleSearch({ salary: "" }, false);
+                          }}
+                          style={{ fontFamily: FONT_STACK }}
+                          className="w-full px-2.5 py-1 text-left text-[12px] font-normal text-[#4A4A48] hover:text-black bg-transparent border-none cursor-pointer"
+                        >
+                          Clear salary
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-            );
-          })}
 
-          {/* Help */}
-          <button
-            onClick={() => setHelpOpen(true)}
-            className="group relative flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 border-none cursor-pointer"
-            style={{ backgroundColor: "transparent", color: "#0A0E17" }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "#EAF1FC";
-              e.currentTarget.style.color = "#004AAC";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "transparent";
-              e.currentTarget.style.color = "#0A0E17";
-            }}
-          >
-            <IoHelpCircleOutline size={23} />
-            <span className="pointer-events-none absolute left-13 top-1/2 -translate-y-1/2 bg-gray-900 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-md">
-              Help
-            </span>
-          </button>
-        </nav>
-        <div className="relative">
-          <button
-            onClick={() => setSettingsOpen((p) => !p)}
-            className="flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 border-none cursor-pointer"
-            style={{
-              backgroundColor: settingsOpen ? "#EAF1FC" : "transparent",
-              color: "#0A0E17",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "#EAF1FC";
-              e.currentTarget.style.color = "#004AAC";
-            }}
-            onMouseLeave={(e) => {
-              if (!settingsOpen) {
-                e.currentTarget.style.backgroundColor = "transparent";
-                e.currentTarget.style.color = "#0A0E17";
-              }
-            }}
-          >
-            <IoSettingsOutline size={23} />
-          </button>
-          {settingsOpen && (
-            <div
-              className="absolute bottom-0 left-14 bg-white rounded-xl p-1.5 min-w-35 z-50"
-              style={{
-                boxShadow:
-                  "0 4px 20px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.06)",
-              }}
-            >
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors border-none bg-transparent cursor-pointer"
-              >
-                <IoLogOutOutline size={17} /> Logout
-              </button>
-            </div>
-          )}
-        </div>
-      </aside>
-      <div
-        className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4"
-        style={{
-          height: "56px",
-          backgroundColor: "#ffffff",
-          boxShadow: "0 1px 8px rgba(0,0,0,0.08)",
-        }}
-      >
-        <Link href="/dashboard">
-          <Image
-            src={logo}
-            alt="Jobs Abroad"
-            width={32}
-            height={32}
-            className="object-contain"
-          />
-        </Link>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={toggleSearch}
-            className="flex items-center justify-center w-9 h-9 rounded-xl transition-all"
-            style={{
-              backgroundColor: searchOpen ? "#EAF1FC" : "transparent",
-              color: searchOpen ? "#004AAC" : "#0A0E17",
-            }}
-          >
-            <IoSearchOutline size={22} />
-          </button>
-          <button
-            onClick={() => setHelpOpen(true)}
-            className="flex items-center justify-center w-9 h-9 rounded-xl transition-all"
-            style={{ color: "#0A0E17" }}
-          >
-            <IoHelpCircleOutline size={22} />
-          </button>
-          <Link
-            href="/dashboard/notifications"
-            className="relative flex items-center justify-center w-9 h-9 rounded-xl"
-            style={{
-              color: isActive("/dashboard/notifications")
-                ? "#004AAC"
-                : "#0A0E17",
-            }}
-          >
-            <IoNotificationsOutline size={22} />
-            {totalUnread > 0 && (
-              <span className="absolute top-1 right-1 min-w-3.5 h-3.5 px-0.5 rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center border-2 border-white">
-                {totalUnread > 9 ? "9+" : totalUnread}
-              </span>
-            )}
-          </Link>
-          <Link
-            href="/dashboard/messages"
-            className="flex items-center justify-center w-9 h-9 rounded-xl"
-            style={{
-              color: isActive("/dashboard/messages") ? "#004AAC" : "#0A0E17",
-            }}
-          >
-            <IoChatbubbleOutline size={22} />
-          </Link>
-        </div>
-      </div>
-      <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40"
-        style={{
-          backgroundColor: "#ffffff",
-          boxShadow: "0 -1px 8px rgba(0,0,0,0.08)",
-        }}
-      >
-        <div
-          className="flex items-center justify-around px-2"
-          style={{ height: "60px" }}
-        >
-          {[
-            { href: "/dashboard", icon: IoHomeOutline, label: "Home" },
-            {
-              href: "/dashboard/profile",
-              icon: IoPersonCircleOutline,
-              label: "Profile",
-            },
-            {
-              href: "/dashboard/jobs",
-              icon: IoBriefcaseOutline,
-              label: "Jobs",
-            },
-            {
-              href: "/dashboard/saved-jobs",
-              icon: IoBookmarkOutline,
-              label: "Saved / Applied",
-            },
-            {
-              href: "/dashboard/projects",
-              icon: IoFolderOpenOutline,
-              label: "Projects",
-            },
-          ].map(({ href, icon: Icon, label }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition-all"
-              style={{ color: isActive(href) ? "#004AAC" : "#0A0E17" }}
-            >
-              <span className="relative">
-                <Icon size={22} />
-                {label === "Jobs" && newRecCount > 0 && (
-                  <span
-                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white"
-                    style={{ backgroundColor: "#004AAC" }}
+              {/* Box 4: Sort By Dropdown (3 cols) */}
+              <div className="lg:col-span-3 relative" ref={sortRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSortMenuOpen((p) => !p);
+                    setSalaryMenuOpen(false);
+                    setCurrencyMenuOpen(false);
+                  }}
+                  style={{ fontFamily: FONT_STACK }}
+                  className={`w-full h-10 px-3 rounded-[10px] border bg-white flex items-center justify-between gap-2 transition-colors cursor-pointer ${sortMenuOpen
+                      ? "border-[#3B82F6]"
+                      : "border-[#E5E5DF] hover:border-neutral-300"
+                    }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <IoFunnelOutline
+                      size={15}
+                      className="text-[#4A4A48] shrink-0"
+                    />
+                    <span
+                      className={`text-[13.5px] truncate ${sortBy
+                          ? "text-black font-normal"
+                          : "text-[#4A4A48]"
+                        }`}
+                    >
+                      {sortBy || "Sort results"}
+                    </span>
+                  </div>
+                  <IoChevronDown
+                    className={`w-3.5 h-3.5 text-[#4A4A48] shrink-0 transition-transform ${sortMenuOpen ? "rotate-180" : ""
+                      }`}
                   />
+                </button>
+
+                {sortMenuOpen && (
+                  <div
+                    className="absolute top-full right-0 w-48 mt-1.5 bg-white rounded-xl border border-[#E5E5DF] p-1 z-50"
+                    style={{
+                      boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                      fontFamily: FONT_STACK,
+                    }}
+                  >
+                    {SORT_OPTIONS.map((opt) => {
+                      const selected = sortBy === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            setSortBy(opt);
+                            setSortMenuOpen(false);
+                            handleSearch({ sortBy: opt }, true);
+                          }}
+                          style={{ fontFamily: FONT_STACK }}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] text-left border-none cursor-pointer transition-colors ${selected
+                              ? "bg-[#FAFAF7] font-medium text-[#3B82F6]"
+                              : "bg-transparent text-black hover:bg-[#FAFAF7]"
+                            }`}
+                        >
+                          <span>{opt}</span>
+                          {selected && (
+                            <IoCheckmark size={14} className="text-[#3B82F6]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
+              </div>
+            </div>
+
+            {/* Bottom Tag Strip: Personalized from User's Firebase Profile */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[12.5px] font-medium text-[#333332] mr-1">
+                Popular searches:
               </span>
-              <span className="text-xs font-semibold">{label}</span>
-            </Link>
-          ))}
+              {popularTags.map((tag) => {
+                const isSelected =
+                  keyword.trim().toLowerCase() === tag.toLowerCase();
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => handleTagClick(tag)}
+                    style={{ fontFamily: FONT_STACK }}
+                    className={`px-3 py-0.5 rounded-full text-[12px] transition-colors border border-transparent cursor-pointer ${isSelected
+                        ? "bg-[#3B82F6] text-white font-medium"
+                        : "bg-[#FAFAF7] text-[#333332] hover:bg-[#3B82F6]/15 hover:text-[#3B82F6]"
+                      }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-        <div className="flex justify-end px-4 pb-2">
-          <Link
-            href="/employer"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white"
-            style={{ backgroundColor: "#004AAC" }}
-          >
-            <IoBriefcaseOutline size={13} /> Post a Job
-          </Link>
-        </div>
-      </nav>
+      </header>
 
       <HelpPanel
         open={helpOpen}

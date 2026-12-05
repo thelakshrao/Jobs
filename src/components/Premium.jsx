@@ -38,11 +38,9 @@ const cards = [
   },
 ];
 
-/* Card size steps down on smaller screens, but the animation stays the same */
 const CARD_SIZE =
   "h-[300px] w-[250px] min-[400px]:h-[330px] min-[400px]:w-[280px] min-[500px]:h-[360px] min-[500px]:w-[310px] min-[800px]:h-[390px] min-[800px]:w-[340px]";
 
-/* ---------- ribbons ---------- */
 
 const TWO_CURL_PATH = `M -90 650
   C 70 520, 210 350, 175 205
@@ -52,18 +50,12 @@ const TWO_CURL_PATH = `M -90 650
   C 1435 465, 1415 155, 1285 175
   C 1165 195, 1245 445, 1520 555`;
 
-/* one curl; both ends run past the left and right edges */
 const ONE_CURL_PATH = `M -120 560
   C 20 500, 150 380, 170 250
   C 190 130, 90 120, 100 230
   C 110 330, 260 470, 400 440
   C 500 418, 560 380, 640 340`;
 
-/* The clipping box stays still. Only the inner layer fades and scales, and it
-   never scales below 1, so the ribbon always reaches both screen edges.
-   1024px and up: two curls, fills the screen
-   500-1023px:    two curls, fitted whole
-   below 500px:   one curl */
 const RibbonBackdrop = ({ opacity, scale }) => (
   <div
     aria-hidden="true"
@@ -148,22 +140,22 @@ function FanCardBody({ card }) {
   return (
     <div
       className={`flex h-full w-full flex-col justify-between rounded-[26px] p-5 min-[500px]:rounded-[32px] min-[500px]:p-7 min-[800px]:p-8 ${isDark
-          ? "border border-black bg-[#111111] text-[#F5F5EF]"
-          : "border border-[#0A84FF] bg-[#0A84FF] text-white"
+        ? "border border-black bg-[#111111] text-[#FAFAF7]"
+        : "border border-[#0A84FF] bg-[#0A84FF] text-white"
         }`}
     >
       <div className="flex items-center justify-between">
         <span
           className={`rounded-full px-3 py-1 text-[10px] font-semibold tracking-wider uppercase min-[500px]:px-3.5 min-[500px]:text-xs ${isDark
-              ? "border border-white/15 bg-white/10 text-[#F5F5EF]"
-              : "bg-white/20 text-white"
+            ? "border border-white/15 bg-white/10 text-[#FAFAF7]"
+            : "bg-white/20 text-white"
             }`}
         >
           {card.eyebrow}
         </span>
 
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-[#0A84FF] text-white" : "bg-[#F5F5EF] text-black"
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-[#0A84FF] text-white" : "bg-[#FAFAF7] text-black"
             }`}
         >
           {card.n}
@@ -172,13 +164,13 @@ function FanCardBody({ card }) {
 
       <div>
         <h3
-          className={`font-[family-name:var(--font-serif)] text-xl leading-tight min-[500px]:text-2xl min-[800px]:text-3xl ${isDark ? "text-[#F5F5EF]" : "text-white"
+          className={`font-[family-name:var(--font-serif)] text-xl leading-tight min-[500px]:text-2xl min-[800px]:text-3xl ${isDark ? "text-[#FAFAF7]" : "text-white"
             }`}
         >
           {card.title}
         </h3>
         <p
-          className={`mt-2 text-[12.5px] leading-snug min-[500px]:mt-3 min-[500px]:text-sm min-[500px]:leading-relaxed min-[800px]:text-[15px] ${isDark ? "text-[#F5F5EF]/80" : "text-white/90"
+          className={`mt-2 text-[12.5px] leading-snug min-[500px]:mt-3 min-[500px]:text-sm min-[500px]:leading-relaxed min-[800px]:text-[15px] ${isDark ? "text-[#FAFAF7]/80" : "text-white/90"
             }`}
         >
           {card.text}
@@ -189,7 +181,7 @@ function FanCardBody({ card }) {
         {card.cta ? (
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0A84FF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#F5F5EF] hover:text-black min-[500px]:px-5 min-[500px]:py-2.5 min-[800px]:text-sm"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0A84FF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FAFAF7] hover:text-black min-[500px]:px-5 min-[500px]:py-2.5 min-[800px]:text-sm"
           >
             Get Premium
             <ArrowUpRight />
@@ -198,8 +190,8 @@ function FanCardBody({ card }) {
           <Link
             href="/login"
             className={`inline-flex items-center gap-1.5 text-xs font-semibold min-[800px]:text-sm ${isDark
-                ? "text-[#0A84FF] hover:text-[#F5F5EF]"
-                : "text-[#F5F5EF] hover:text-black"
+              ? "text-[#0A84FF] hover:text-[#FAFAF7]"
+              : "text-[#FAFAF7] hover:text-black"
               }`}
           >
             Unlock Now
@@ -208,7 +200,7 @@ function FanCardBody({ card }) {
         )}
 
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-white/10 text-[#F5F5EF]" : "bg-white/20 text-white"
+          className={`flex h-8 w-8 items-center justify-center rounded-full min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-white/10 text-[#FAFAF7]" : "bg-white/20 text-white"
             }`}
         >
           <SparkIcon />
@@ -221,8 +213,6 @@ function FanCardBody({ card }) {
 function FanCardItem({ card, index, smoothP }) {
   const restAngles = [-14, -5, 5, 14];
   const restOffsetsX = [-26, -9, 9, 26];
-  /* vertical travel is in vh so cards always start below and end above the
-     screen, whatever its height */
   const restOffsetsY = ["0.9vh", "0.4vh", "0.4vh", "0.9vh"];
 
   const restRotate = restAngles[index];
@@ -318,7 +308,6 @@ const Premium = () => {
     { clamp: true }
   );
 
-  /* never below 1, so the ribbon always reaches both edges */
   const ribbonScale = useTransform(smoothP, [0.0, 0.94], [1.02, 1.07], {
     clamp: true,
   });
@@ -337,7 +326,6 @@ const Premium = () => {
     { clamp: true }
   );
 
-  /* teaser text (below 800px): fills the empty space, leaves as cards rise */
   const teaserOpacity = useTransform(smoothP, [0.0, 0.12], [1, 0], {
     clamp: true,
   });
@@ -357,7 +345,7 @@ const Premium = () => {
   return (
     <section
       id="premium"
-      className="relative w-full overflow-x-clip bg-[#F5F5EF] text-black"
+      className="relative w-full overflow-x-clip bg-[#FAFAF7] text-black"
     >
       <div ref={track} className="relative h-[360vh]">
         <div className="sticky top-16 flex h-[calc(100svh-64px)] w-full flex-col items-center justify-center overflow-hidden px-4 sm:px-8 md:top-[72px] md:h-[calc(100svh-72px)]">
@@ -379,7 +367,6 @@ const Premium = () => {
             </h2>
           </motion.div>
 
-          {/* the teaser and the final text share the same spot */}
           <div className="relative z-20 mt-5 grid w-full place-items-center min-[800px]:mt-6">
             <motion.div
               style={{ opacity: teaserOpacity }}
@@ -404,13 +391,13 @@ const Premium = () => {
               }}
               className="col-start-1 row-start-1 flex flex-col items-center text-center"
             >
-              <p className="max-w-xs rounded-2xl border border-black/10 bg-[#F5F5EF]/90 px-4 py-2 text-sm font-medium text-black min-[800px]:max-w-lg min-[800px]:rounded-full min-[800px]:px-6 min-[800px]:py-2.5 min-[800px]:text-base">
+              <p className="max-w-xs rounded-2xl border border-black/10 bg-[#FAFAF7]/90 px-4 py-2 text-sm font-medium text-black min-[800px]:max-w-lg min-[800px]:rounded-full min-[800px]:px-6 min-[800px]:py-2.5 min-[800px]:text-base">
                 Dedicated 1:1 career consultant, guaranteed interviews &amp;
                 100% money-back protection.
               </p>
               <Link
                 href="/login"
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-[#F5F5EF] transition-colors hover:bg-[#0A84FF] min-[800px]:px-8 min-[800px]:py-3.5"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-[#FAFAF7] transition-colors hover:bg-[#0A84FF] min-[800px]:px-8 min-[800px]:py-3.5"
               >
                 Start Your Premium Journey
                 <ArrowUpRight />

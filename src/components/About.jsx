@@ -35,7 +35,6 @@ const useIsoLayoutEffect =
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
 
-/* ---------- ribbons ---------- */
 
 const TWO_CURL_PATH = `M -60 660
   C 80 540, 210 360, 175 215
@@ -45,9 +44,6 @@ const TWO_CURL_PATH = `M -60 660
   C 1435 475, 1415 165, 1285 185
   C 1165 205, 1245 455, 1510 565`;
 
-/* 700px and up: two curls.
-   1024px and up the ribbon fills the section; between 700 and 1023 it is
-   fitted whole so both curls stay visible. */
 const RibbonBackdrop = ({ opacity, scale }) => (
   <motion.div
     aria-hidden="true"
@@ -85,7 +81,6 @@ const RibbonBackdrop = ({ opacity, scale }) => (
   </motion.div>
 );
 
-/* Below 700px: same ribbon, one curl, portrait-friendly */
 const SingleRibbon = ({ opacity, scale }) => (
   <motion.div
     aria-hidden="true"
@@ -137,7 +132,6 @@ const CardRibbon = ({ color, opacity }) => (
   </svg>
 );
 
-/* ---------- icons ---------- */
 const stroke = {
   fill: "none",
   stroke: "currentColor",
@@ -181,9 +175,6 @@ const IconCircle = ({ children, className = "h-8 w-8" }) => (
   </span>
 );
 
-/* ---------- content blocks ---------- */
-
-/* full size on phones, smaller in the 700-1023 range, full size again at 1024+ */
 const ICON_SM =
   "h-8 w-8 min-[700px]:h-6 min-[700px]:w-6 lg:h-8 lg:w-8";
 
@@ -237,7 +228,7 @@ const AvatarRow = ({
     {[avWorker, avDoctor, avEngineer, avIt].map((img, i) => (
       <span
         key={i}
-        className={`relative shrink-0 overflow-hidden rounded-full border-2 border-black bg-[#F5F5EF] ${size} ${i ? "-ml-3" : ""
+        className={`relative shrink-0 overflow-hidden rounded-full border-2 border-black bg-[#FAFAF7] ${size} ${i ? "-ml-3" : ""
           }`}
       >
         <Image src={img} alt="" fill sizes="48px" className="object-cover" />
@@ -300,9 +291,9 @@ function NotifyForm() {
           placeholder="Your name"
           value={form.name}
           onChange={onChange}
-          className="w-full rounded-full border border-black/15 bg-[#F5F5EF] px-4 py-2 text-sm outline-none placeholder:text-black/40 focus:border-black lg:py-2.5"
+          className="w-full rounded-full border border-black/15 bg-[#FAFAF7] px-4 py-2 text-sm outline-none placeholder:text-black/40 focus:border-black lg:py-2.5"
         />
-        <div className="flex items-center gap-2 rounded-full border border-black/15 bg-[#F5F5EF] py-1 pl-4 pr-1 focus-within:border-black lg:py-1.5 lg:pr-1.5">
+        <div className="flex items-center gap-2 rounded-full border border-black/15 bg-[#FAFAF7] py-1 pl-4 pr-1 focus-within:border-black lg:py-1.5 lg:pr-1.5">
           <input
             type="tel"
             name="phone"
@@ -315,7 +306,7 @@ function NotifyForm() {
             type="button"
             onClick={submit}
             disabled={status === "sending"}
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-sm font-medium text-[#F5F5EF] transition-colors hover:bg-[#0A84FF] disabled:cursor-not-allowed disabled:opacity-60 lg:px-4 lg:py-2"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-sm font-medium text-[#FAFAF7] transition-colors hover:bg-[#0A84FF] disabled:cursor-not-allowed disabled:opacity-60 lg:px-4 lg:py-2"
           >
             {status === "sending" ? "Sending…" : "Notify Us"}
           </button>
@@ -349,24 +340,16 @@ const Reveal = ({ inView, delay, children }) => (
   </motion.span>
 );
 
-/* =====================================================
-   HORIZONTAL SCENE (700px and up)
-   700-1023: same animation, smaller blocks
-   1024+:    full size
-   ===================================================== */
 
 const line =
   "whitespace-nowrap font-[family-name:var(--font-serif)] text-[clamp(1.6rem,min(5.1vw,7vh),4.4rem)] leading-none tracking-tight text-black";
 const row = "flex items-center justify-center";
 
-/* rows start as tight as the line of text, then open up to the full row
-   height while the side blocks appear */
 const ROW_VARS = {
   "--row-start": "calc(clamp(1.6rem,min(5.1vw,7vh),4.4rem)*1.2)",
   "--row-end": "clamp(88px,11.5vh,108px)",
 };
 
-/* 1 when the screen is below 1024px, else 0 */
 function useBelowLg() {
   const below = useMotionValue(0);
   useEffect(() => {
@@ -379,8 +362,6 @@ function useBelowLg() {
   return below;
 }
 
-/* width (in vw) of an animated block: grows with scroll, and the final
-   size depends on whether the screen is below 1024px */
 function useBlockWidth(progress, below, bigVw, midVw) {
   return useTransform([progress, below], ([p, b]) => {
     return `${seg(p, 0.05, 0.85) * (b ? midVw : bigVw)}vw`;
@@ -493,14 +474,13 @@ function DesktopScene() {
             </motion.div>
           </div>
 
-          {/* fills the empty space at the start, then makes room for the cards */}
           <Slot progress={smoothP} range={[0.03, 0.22]} reverse pad="pt-5 pb-2">
             <Pyramid large />
           </Slot>
 
           <Slot progress={smoothP} range={[0.1, 0.85]} pad="pt-6">
             <div className="mx-auto grid h-[clamp(180px,30vh,240px)] w-full max-w-4xl grid-cols-2 gap-4 lg:gap-6">
-              <div className="relative h-full w-full overflow-hidden rounded-3xl border-2 border-black bg-[#F5F5EF]">
+              <div className="relative h-full w-full overflow-hidden rounded-3xl border-2 border-black bg-[#FAFAF7]">
                 <Image
                   src={avTalk}
                   alt="A Jobs Abroad advisor guiding a job seeker"
@@ -521,14 +501,6 @@ function DesktopScene() {
   );
 }
 
-/* =====================================================
-   VERTICAL SCENE (below 700px)
-   One curl, scroll reveal, everything fits one screen
-   ===================================================== */
-
-/* A slot has zero height at first and grows (or, reversed, shrinks) while
-   the person scrolls. Because the headline lines sit between the slots,
-   growing a slot is what pushes the lines down and reveals the content. */
 function Slot({ progress, range, reverse = false, pad = "py-2", children }) {
   const inner = useRef(null);
   const natural = useMotionValue(0);
@@ -562,7 +534,6 @@ function Slot({ progress, range, reverse = false, pad = "py-2", children }) {
   );
 }
 
-/* phones: as before. 550-699px: noticeably bigger headline */
 const cLine =
   "text-center font-[family-name:var(--font-serif)] text-[clamp(1.5rem,min(7.4vw,4.6vh),3.4rem)] leading-[1.1] tracking-tight text-black min-[550px]:text-[clamp(2.2rem,min(8.6vw,5.8vh),3.6rem)]";
 
@@ -577,7 +548,6 @@ const CLine = ({ inView, delay, children }) => (
   </motion.p>
 );
 
-/* Reversed pyramid: longest line first, shortest last. Always black. */
 const Pyramid = ({ large = false }) => (
   <div className="flex flex-col items-center gap-1 text-center text-black">
     <p
@@ -621,8 +591,6 @@ function CompactScene() {
     restDelta: 0.001,
   });
 
-  /* the headline starts mid-screen, then settles near the top.
-     The fixed gap under the navbar comes from the pt-* classes below. */
   const padTop = useTransform(p, [0.03, 0.5], ["26vh", "0vh"], { clamp: true });
 
   const ribbonOpacity = useTransform(p, [0.03, 0.7], [0.5, 0.1], { clamp: true });
@@ -672,12 +640,11 @@ function CompactScene() {
           </div>
         </motion.div>
 
-        {/* sits right under the content, so there is no big empty gap */}
         <motion.div
           style={{ y: bottomY, opacity: bottomOpacity }}
           className="relative z-10 mx-auto mt-4 grid w-full max-w-3xl grid-cols-1 gap-3 pb-3 min-[500px]:grid-cols-2 min-[500px]:gap-4 min-[550px]:mt-6"
         >
-          <div className="relative h-[15vh] min-h-[96px] overflow-hidden rounded-2xl border-2 border-black bg-[#F5F5EF] min-[500px]:h-auto min-[500px]:min-h-[170px]">
+          <div className="relative h-[15vh] min-h-[96px] overflow-hidden rounded-2xl border-2 border-black bg-[#FAFAF7] min-[500px]:h-auto min-[500px]:min-h-[170px]">
             <Image
               src={avTalk}
               alt="A Jobs Abroad advisor guiding a job seeker"
@@ -693,13 +660,9 @@ function CompactScene() {
   );
 }
 
-/* =====================================================
-   PAGE SECTION
-   ===================================================== */
-
 export default function About() {
   return (
-    <div className="w-full overflow-x-clip bg-[#F5F5EF]">
+    <div className="w-full overflow-x-clip bg-[#FAFAF7]">
       <h2 className="sr-only">About Jobs Abroad</h2>
 
       <DesktopScene />
@@ -752,7 +715,7 @@ export default function About() {
 
           <Link
             href="/login"
-            className="relative z-10 mt-6 self-start rounded-full bg-[#F5F5EF] px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-black hover:text-[#F5F5EF]"
+            className="relative z-10 mt-6 self-start rounded-full bg-[#FAFAF7] px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-black hover:text-[#FAFAF7]"
           >
             Connect
           </Link>

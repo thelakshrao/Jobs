@@ -61,23 +61,18 @@ const CuteRightRibbon = () => (
 
 const Footer = () => {
   return (
-    <footer className="relative w-full bg-[#F5F5EF] px-3 pt-4 pb-6 text-black sm:px-6">
+    <footer className="relative w-full bg-[#FAFAF7] px-3 pt-4 pb-6 text-black sm:px-6">
       <motion.div
         initial={{ y: 24, opacity: 0 }}
         whileInView={{ y: 0, opacity: 1 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65, ease }}
-        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#F5F5EF]"
+        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FAFAF7]"
       >
         <CuteRightRibbon />
 
         <div className="relative z-10 px-5 py-12 sm:px-10 sm:py-14 lg:px-12">
-          {/*
-            Under 400px: one column
-            400px - 449px: two columns (Navigation | For Talent, Reach Us underneath)
-            450px - 1023px: three columns (Navigation | For Talent | Reach Us)
-            1024px and up: original four-column desktop layout
-          */}
+
           <div className="grid grid-cols-1 gap-x-4 gap-y-8 border-b border-black/12 pb-10 min-[400px]:grid-cols-2 min-[450px]:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] sm:gap-x-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)_minmax(0,0.75fr)_minmax(0,1.15fr)]">
             <div className="col-span-full space-y-4 lg:col-span-1">
               <Link href="/" className="inline-block">
@@ -97,10 +92,10 @@ const Footer = () => {
               <div className="pt-1">
                 <Link
                   href="/login"
-                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#F5F5EF] transition-colors hover:bg-[#0A84FF]"
+                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FAFAF7] transition-colors hover:bg-[#0A84FF]"
                 >
                   <span>Start Your Journey</span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F5F5EF] text-black transition-transform group-hover:rotate-45">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
                     <FiArrowUpRight size={13} />
                   </span>
                 </Link>

@@ -3,8 +3,6 @@ import { useState } from "react";
 import {
   MapPin,
   Briefcase,
-  Building2,
-  TrendingUp,
   DollarSign,
   Bookmark,
   BookmarkCheck,
@@ -18,9 +16,7 @@ import { doc, setDoc, deleteDoc } from "firebase/firestore";
 import JobApplyModal from "@/dashboardComponents/jobs/Jobapplymodal";
 import { CURRENCIES } from "@/app/employer/dashboard/create-job/constants";
 import DetailSectionsView from "@/components/jobs/DetailSectionsView";
-
-const BLUE = "#004aac";
-const BLUE_HOVER = "#003a8c";
+import { getCompanyMonogram } from "@/dashboardComponents/jobs/JobCard";
 
 function getSymbol(code) {
   return CURRENCIES.find((c) => c.code === code)?.symbol || code || "₹";
@@ -31,11 +27,11 @@ function formatSalary(job) {
   const sym = getSymbol(code);
   if (job.payStructure === "Negotiable") return "Negotiable";
   if (job.payStructure === "Salary Range" && job.salaryMin && job.salaryMax)
-    return `${sym} ${Number(job.salaryMin).toLocaleString()} – ${sym} ${Number(job.salaryMax).toLocaleString()} ${job.salaryUnit || ""}`.trim();
+    return `${sym}${Number(job.salaryMin).toLocaleString()} – ${sym}${Number(job.salaryMax).toLocaleString()} ${job.salaryUnit || ""}`.trim();
   if (job.payStructure === "Fixed" && job.fixedSalary)
-    return `${sym} ${Number(job.fixedSalary).toLocaleString()} ${job.salaryUnit || ""}`.trim();
+    return `${sym}${Number(job.fixedSalary).toLocaleString()} ${job.salaryUnit || ""}`.trim();
   if (job.payStructure === "Hourly" && job.hourlyRate)
-    return `${sym} ${job.hourlyRate} / hr`;
+    return `${sym}${job.hourlyRate} / hr`;
   return "Not disclosed";
 }
 
@@ -43,8 +39,12 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
   const [applied, setApplied] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [copied, setCopied] = useState(false);
+
   const salary = formatSalary(job);
   const location = [job.location, job.targetCountry].filter(Boolean).join(", ");
+  const logoUrl =
+    job.companyLogo || job.logoURL || job.logo || job.companyLogoUrl || "";
+  const monogram = getCompanyMonogram(job.companyName);
 
   const isExternal = job.postingMode === "external" && job.externalCareerUrl;
   const isReferral = job.postingMode === "referral";
@@ -65,10 +65,6 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
     onSaveToggle(job.id);
   };
 
-  // The link people receive. NEXT_PUBLIC_SITE_URL is your real website address
-  // (for example https://yourdomain.com). If it is not set, the address of the
-  // page you are on is used, which on your own computer is http://localhost:3000
-  // and only works on that computer.
   const jobLink = () => {
     const base = (
       process.env.NEXT_PUBLIC_SITE_URL || window.location.origin
@@ -81,7 +77,7 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
       await navigator.clipboard.writeText(jobLink());
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (e) {
+    } catch {
       window.prompt("Copy this link:", jobLink());
     }
   };
@@ -96,7 +92,6 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
       try {
         await navigator.share(data);
       } catch (e) {
-        // Closing the share sheet is not an error
         if (e?.name !== "AbortError") handleCopyLink();
       }
     } else {
@@ -104,18 +99,16 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
     }
   };
 
-  const detailFields = [
-    { label: "Pay", value: salary, icon: DollarSign },
+  const summaryStats = [
+    { label: "Experience Level", value: job.experienceLevel || "Any" },
+    { label: "Job Type", value: job.type || job.jobType || "Full-time" },
+    { label: "Work Mode", value: job.workType || "On-site" },
     {
-      label: "Job Type",
-      value: job.type || job.jobType || "—",
-      icon: Briefcase,
-    },
-    { label: "Work Type", value: job.workType || "—", icon: Building2 },
-    {
-      label: "Experience",
-      value: job.experienceLevel || "—",
-      icon: TrendingUp,
+      label: "Applicants",
+      value:
+        typeof job.applicants === "number"
+          ? `${job.applicants} applied`
+          : "Open",
     },
   ];
 
@@ -126,12 +119,8 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
           href={job.externalCareerUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={`flex items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${fullWidth ? "w-full py-3" : "px-6 py-2.5"}`}
-          style={{ backgroundColor: BLUE, color: "#ffffff" }}
-          onMouseEnter={(e) =>
-            (e.currentTarget.style.backgroundColor = BLUE_HOVER)
-          }
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = BLUE)}
+          className={`flex items-center justify-center gap-2 rounded-full text-xs font-bold uppercase tracking-wider bg-[#3B82F6] hover:bg-black text-white transition-colors cursor-pointer ${fullWidth ? "w-full py-3.5" : "px-6 py-2.5"
+            }`}
         >
           Apply Now
           <ExternalLink size={14} />
@@ -141,20 +130,13 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
 
     return (
       <button
+        type="button"
         onClick={() => setShowApplyModal(true)}
         disabled={applied}
-        className={`flex items-center justify-center rounded-xl text-sm font-bold transition-all cursor-pointer disabled:opacity-70 ${fullWidth ? "w-full py-3" : "px-6 py-2.5"}`}
-        style={{
-          backgroundColor: applied ? "#22c55e" : BLUE,
-          color: "#ffffff",
-        }}
-        onMouseEnter={(e) => {
-          if (!applied) e.currentTarget.style.backgroundColor = BLUE_HOVER;
-        }}
-        onMouseLeave={(e) => {
-          if (!applied)
-            e.currentTarget.style.backgroundColor = applied ? "#22c55e" : BLUE;
-        }}
+        className={`flex items-center justify-center rounded-full text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-70 ${applied
+            ? "bg-green-600 text-white"
+            : "bg-[#3B82F6] hover:bg-black text-white"
+          } ${fullWidth ? "w-full py-3.5" : "px-6 py-2.5"}`}
       >
         {applied ? "Applied!" : "Apply Now"}
       </button>
@@ -163,116 +145,126 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
 
   return (
     <div
-      className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
-      style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}
+      className="bg-[#FAFAF7] rounded-2xl border border-[#ECECE6] overflow-hidden uppercase"
+      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
-      <div className="px-6 py-5 border-b border-slate-100">
-        <h1 className="text-2xl font-extrabold text-slate-900 leading-tight">
-          {job.title}
-          {job.companyName && (
-            <span className="font-normal text-slate-500">
-              {" "}
-              at {job.companyName}
+      {/* Top Header */}
+      <div className="px-6 py-5 border-b border-[#ECECE6]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={job.companyName || "Company"}
+                className="w-12 h-12 rounded-xl object-cover bg-white border border-[#ECECE6] shrink-0"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-xl bg-black text-white flex items-center justify-center text-base font-bold tracking-wider shrink-0">
+                {monogram}
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#4A4A48] truncate">
+                {job.companyName || "Company"}
+              </p>
+              <h1 className="text-xl sm:text-2xl font-bold text-black leading-tight mt-0.5">
+                {job.title}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSave}
+              aria-label="Save job"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#ECECE6] bg-white hover:border-black transition-colors cursor-pointer"
+            >
+              {isSaved ? (
+                <BookmarkCheck size={16} className="text-black" />
+              ) : (
+                <Bookmark size={16} className="text-[#4A4A48]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              title="Copy link"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#ECECE6] bg-white hover:border-black transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <Check size={16} className="text-green-600" />
+              ) : (
+                <Link2 size={16} className="text-[#4A4A48]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              title="Share"
+              className="w-9 h-9 flex items-center justify-center rounded-xl border border-[#ECECE6] bg-white hover:border-black transition-colors cursor-pointer"
+            >
+              <Share2 size={16} className="text-[#4A4A48]" />
+            </button>
+          </div>
+        </div>
+
+        {/* Inline Metadata Row */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3.5 text-xs font-bold text-[#4A4A48]">
+          {(job.type || job.jobType) && (
+            <span className="flex items-center gap-1.5">
+              <Briefcase size={13} className="text-black shrink-0" />
+              {job.type || job.jobType}
             </span>
           )}
-        </h1>
-        {location && (
-          <p className="text-sm text-slate-500 mt-1 flex items-center gap-1">
-            <MapPin size={13} className="text-slate-400 shrink-0" />
-            {location}
-          </p>
-        )}
-        <p className="text-base font-bold text-slate-800 mt-1">{salary}</p>
+          {location && (
+            <span className="flex items-center gap-1.5">
+              <MapPin size={13} className="text-black shrink-0" />
+              {location}
+            </span>
+          )}
+          <span className="flex items-center gap-1 text-black">
+            <DollarSign size={13} className="text-black shrink-0" />
+            {salary}
+          </span>
+        </div>
 
         {isReferral && job.referralContactName && (
-          <div className="mt-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-600">
-            Referred by {job.referralContactName} · {job.companyName}
+          <div className="mt-3 px-3.5 py-2 bg-white border border-[#ECECE6] rounded-xl text-xs font-bold text-black">
+            REFERRED BY {job.referralContactName} · {job.companyName}
           </div>
         )}
 
-        <div className="flex items-center gap-2 mt-4 flex-wrap">
+        <div className="flex items-center gap-2.5 mt-4">
           <ApplyButton />
-          <button
-            onClick={handleSave}
-            className="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            {isSaved ? (
-              <BookmarkCheck size={17} style={{ color: BLUE }} />
-            ) : (
-              <Bookmark size={17} className="text-slate-400" />
-            )}
-          </button>
-          <button
-            onClick={handleCopyLink}
-            title="Copy link"
-            className="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            {copied ? (
-              <Check size={17} className="text-green-600" />
-            ) : (
-              <Link2 size={17} className="text-slate-400" />
-            )}
-          </button>
-          <button
-            onClick={handleShare}
-            title="Share"
-            className="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            <Share2 size={17} className="text-slate-400" />
-          </button>
         </div>
       </div>
 
-      <div className="px-6 py-5">
-        <div className="mb-6">
-          <h2 className="text-base font-bold text-slate-900 mb-1">
-            Job details
-          </h2>
-          <p className="text-xs text-slate-400 mb-3">
-            Here's how the job details align with your profile.
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            {detailFields.map(({ label, value, icon: Icon }) => (
-              <div
-                key={label}
-                className="rounded-xl px-4 py-3 border"
-                style={{ backgroundColor: "#f8fafc", borderColor: "#f1f5f9" }}
-              >
-                <div className="flex items-center gap-1.5 mb-1">
-                  <Icon size={11} className="text-slate-400" />
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                    {label}
-                  </span>
-                </div>
-                <p className="text-sm font-bold text-slate-800">{value}</p>
-              </div>
-            ))}
-          </div>
+      {/* Body */}
+      <div className="px-6 py-5 space-y-5">
+        {/* Clean Bordered Stats Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border border-[#ECECE6] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#ECECE6]">
+          {summaryStats.map(({ label, value }) => (
+            <div key={label} className="px-4 py-3.5">
+              <p className="text-[11px] font-normal text-[#4A4A48] mb-1">
+                {label}
+              </p>
+              <p className="text-[13px] font-bold text-black">{value}</p>
+            </div>
+          ))}
         </div>
 
-        {location && (
-          <div className="mb-6 pb-5 border-b border-slate-100">
-            <h2 className="text-base font-bold text-slate-900 mb-2">
-              Location
-            </h2>
-            <p className="text-sm text-slate-500 flex items-center gap-1.5">
-              <MapPin size={14} className="text-slate-400" />
-              {location}
-            </p>
-          </div>
-        )}
-
         {job.perks?.length > 0 && (
-          <div className="mb-6">
-            <h2 className="text-base font-bold text-slate-900 mb-3">
-              Benefits & Perks
+          <div>
+            <h2 className="text-[12.5px] font-bold text-black tracking-wide mb-2">
+              BENEFITS & PERKS
             </h2>
             <div className="flex flex-wrap gap-2">
               {job.perks.map((p) => (
                 <span
                   key={p}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-full border"
-                  style={{ borderColor: "#e2e8f0", color: "#475569" }}
+                  className="text-[11px] font-bold px-3 py-1 rounded-full border border-[#ECECE6] bg-white text-black"
                 >
                   {p}
                 </span>
@@ -281,9 +273,12 @@ export default function JobDetail({ job, isSaved, onSaveToggle }) {
           </div>
         )}
 
-        <DetailSectionsView job={job} variant="detail" />
+        {/* Employer Description & Requirements (Compact Section Headings) */}
+        <div className="text-black normal-case [&_h1]:!text-[14px] [&_h2]:!text-[13.5px] [&_h3]:!text-[13px] [&_h4]:!text-[12.5px] [&_h1]:!font-bold [&_h2]:!font-bold [&_h3]:!font-bold [&_h4]:!font-bold [&_h1]:!mb-1.5 [&_h2]:!mb-1.5 [&_h3]:!mb-1">
+          <DetailSectionsView job={job} variant="detail" />
+        </div>
 
-        <div className="pt-4 border-t border-slate-100">
+        <div className="pt-4 border-t border-[#ECECE6]">
           <ApplyButton fullWidth />
         </div>
       </div>

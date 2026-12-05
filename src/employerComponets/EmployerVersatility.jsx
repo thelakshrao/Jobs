@@ -114,7 +114,6 @@ export default function TalentCategories() {
     return () => window.removeEventListener("resize", updateScrollButtons);
   }, []);
 
-  /* slide by exactly one card (its width + the gap), whatever the screen size */
   const handleSlide = (direction) => {
     const el = sliderRef.current;
     if (!el) return;
@@ -129,7 +128,7 @@ export default function TalentCategories() {
 
   return (
     <section
-      className="relative w-full bg-[#F5F5EF] text-[#141414] py-8 md:py-12 overflow-hidden"
+      className="relative w-full bg-[#FAFAF7] text-[#141414] py-8 md:py-12 overflow-hidden"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link
@@ -178,7 +177,6 @@ export default function TalentCategories() {
               interview scheduling.
             </p>
 
-            {/* arrows always sit at the far right */}
             <div className="flex w-full items-center justify-end gap-2 min-h-[40px]">
               {canScrollLeft && (
                 <button
@@ -203,8 +201,6 @@ export default function TalentCategories() {
         </div>
       </div>
 
-      {/* overflow-y-hidden + extra top/bottom padding: nothing can scroll
-          vertically in here, so the top of a card is never cut off */}
       <div
         ref={sliderRef}
         onScroll={updateScrollButtons}
@@ -228,8 +224,8 @@ export default function TalentCategories() {
               transition: { duration: 0.3, delay: 0 },
             }}
             className={`w-[262px] min-[400px]:w-[285px] sm:w-[320px] lg:w-[375px] shrink-0 rounded-3xl p-4 sm:p-5 lg:p-7 flex flex-col justify-between transition-shadow duration-300 ${card.featured
-                ? "bg-[#3B82F6] text-white"
-                : "bg-white text-[#141414] border border-black/[0.07]"
+              ? "bg-[#3B82F6] text-white"
+              : "bg-white text-[#141414] border border-black/[0.07]"
               }`}
           >
             <div>
@@ -276,12 +272,12 @@ export default function TalentCategories() {
                   >
                     <div
                       className={`max-w-[88%] lg:max-w-[85%] rounded-2xl px-3 py-2 lg:px-4 lg:py-3 text-[11.5px] sm:text-[12px] lg:text-[12.5px] leading-relaxed ${card.featured
-                          ? isEmployer
-                            ? "bg-white/18 text-white rounded-bl-sm"
-                            : "bg-white/25 text-white font-medium rounded-br-sm"
-                          : isEmployer
-                            ? "bg-[#F3F3EE] text-[#141414]/85 rounded-bl-sm"
-                            : "bg-[#EAEAE3] text-[#141414] font-medium rounded-br-sm"
+                        ? isEmployer
+                          ? "bg-white/18 text-white rounded-bl-sm"
+                          : "bg-white/25 text-white font-medium rounded-br-sm"
+                        : isEmployer
+                          ? "bg-[#F3F3EE] text-[#141414]/85 rounded-bl-sm"
+                          : "bg-[#EAEAE3] text-[#141414] font-medium rounded-br-sm"
                         }`}
                     >
                       {msg.text}

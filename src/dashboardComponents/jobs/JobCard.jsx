@@ -1,11 +1,8 @@
 "use client";
-import { Bookmark, BookmarkCheck, MapPin, Sparkles } from "lucide-react";
+import { Bookmark, BookmarkCheck, Sparkles } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, deleteDoc } from "firebase/firestore";
 import { CURRENCIES } from "@/app/employer/dashboard/create-job/constants";
-
-const BLUE = "#004aac";
-const LIGHT_BLUE = "#e8f0fb";
 
 function getSymbol(code) {
   return CURRENCIES.find((c) => c.code === code)?.symbol || code || "";
@@ -16,17 +13,24 @@ function formatSalary(job) {
   const sym = getSymbol(code);
   if (job.payStructure === "Negotiable") return "Negotiable";
   if (job.payStructure === "Salary Range" && job.salaryMin && job.salaryMax)
-    return `${sym} ${Number(job.salaryMin).toLocaleString()} – ${sym} ${Number(job.salaryMax).toLocaleString()} ${job.salaryUnit || ""}`.trim();
+    return `${sym}${Number(job.salaryMin).toLocaleString()} – ${sym}${Number(job.salaryMax).toLocaleString()} ${job.salaryUnit || ""}`.trim();
   if (job.payStructure === "Fixed" && job.fixedSalary)
-    return `${sym} ${Number(job.fixedSalary).toLocaleString()} ${job.salaryUnit || ""}`.trim();
+    return `${sym}${Number(job.fixedSalary).toLocaleString()} ${job.salaryUnit || ""}`.trim();
   if (job.payStructure === "Hourly" && job.hourlyRate)
-    return `${sym} ${job.hourlyRate} / hr`;
+    return `${sym}${job.hourlyRate} / hr`;
   return null;
 }
 
 function timeAgo(dateStr) {
   if (!dateStr) return null;
-  const diff = new Date() - new Date(dateStr);
+  const date =
+    typeof dateStr?.toDate === "function"
+      ? dateStr.toDate()
+      : typeof dateStr?.seconds === "number"
+        ? new Date(dateStr.seconds * 1000)
+        : new Date(dateStr);
+  if (isNaN(date.getTime())) return null;
+  const diff = new Date() - date;
   const mins = Math.floor(diff / (1000 * 60));
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -34,14 +38,27 @@ function timeAgo(dateStr) {
   const months = Math.floor(days / 30);
 
   if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (hours < 24) return `${hours} hr ago`;
-  if (days === 1) return "1 day ago";
-  if (days < 14) return `${days} days ago`;
-  if (weeks === 1) return "1 week ago";
-  if (weeks < 4) return `${weeks} weeks ago`;
-  if (months === 1) return "1 month ago";
-  return `${months} months ago`;
+  if (mins < 60) return `${mins}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days === 1) return "1d ago";
+  if (days < 14) return `${days}d ago`;
+  if (weeks === 1) return "1w ago";
+  if (weeks < 4) return `${weeks}w ago`;
+  if (months === 1) return "1mo ago";
+  return `${months}mo ago`;
+}
+
+export function getCompanyMonogram(name) {
+  const clean = (name || "Company").trim();
+  const capitals = clean.match(/[A-Z]/g);
+  if (capitals && capitals.length >= 2) {
+    return `${capitals[0]}${capitals[1]}`;
+  }
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
 }
 
 export default function JobCard({
@@ -54,7 +71,17 @@ export default function JobCard({
 }) {
   const salary = formatSalary(job);
   const posted = timeAgo(job.publishedAt || job.createdAt);
-  const location = [job.location, job.targetCountry].filter(Boolean).join(", ");
+  const location = [job.location, job.targetCountry].filter(Boolean).join(" · ");
+  const logoUrl =
+    job.companyLogo || job.logoURL || job.logo || job.companyLogoUrl || "";
+  const monogram = getCompanyMonogram(job.companyName);
+
+  const snippet =
+    job.shortDescription ||
+    job.summary ||
+    (typeof job.description === "string"
+      ? job.description.replace(/<[^>]+>/g, " ").trim()
+      : "");
 
   const handleSave = async (e) => {
     e.stopPropagation();
@@ -76,85 +103,99 @@ export default function JobCard({
   return (
     <div
       onClick={onClick}
-      className="bg-white rounded-2xl border p-4 cursor-pointer transition-all"
-      style={{
-        borderColor: isSelected ? BLUE : "#e2e8f0",
-        boxShadow: isSelected
-          ? `0 0 0 2px ${LIGHT_BLUE}`
-          : "0 1px 4px rgba(0,0,0,0.04)",
-      }}
+      className={`rounded-2xl border p-4 cursor-pointer transition-all uppercase bg-[#FAFAF7] ${isSelected
+          ? "border-black"
+          : "border-[#ECECE6] hover:border-black/50"
+        }`}
+      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
+      {/* Top Row: Company Logo / 2-Letter Monogram + Company + Title + Bookmark */}
       <div className="flex items-start gap-3">
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={job.companyName || "Company"}
+            className="w-11 h-11 rounded-xl object-cover bg-white border border-[#ECECE6] shrink-0"
+          />
+        ) : (
+          <div className="w-11 h-11 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center text-sm font-bold tracking-wider shrink-0">
+            {monogram}
+          </div>
+        )}
+
         <div className="flex-1 min-w-0">
-          {job.urgency === "High" && (
-            <span
-              className="inline-block mb-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full"
-              style={{ backgroundColor: LIGHT_BLUE, color: BLUE }}
-            >
-              Easily apply
-            </span>
-          )}
-          <h3 className="text-base font-bold text-slate-900 leading-tight">
-            {job.title}
-          </h3>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-[11.5px] font-bold text-[#4A4A48] truncate">
             {job.companyName || "Company"}
           </p>
-          {reason && (
-            <p
-              className="text-xs font-semibold mt-1 flex items-center gap-1"
-              style={{ color: BLUE }}
-            >
-              <Sparkles size={11} className="shrink-0" />
-              {reason}
-            </p>
-          )}
-          {salary && (
-            <p className="text-sm font-bold mt-0.5" style={{ color: BLUE }}>
-              {salary}
-            </p>
-          )}
+          <h3 className="text-[15px] font-bold text-black leading-snug truncate mt-0.5">
+            {job.title}
+          </h3>
           {location && (
-            <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-1">
-              <MapPin size={11} className="shrink-0 text-slate-400" />
+            <p className="text-[11px] font-normal text-[#4A4A48] truncate mt-0.5">
               {location}
             </p>
           )}
+        </div>
 
-          <div className="flex flex-wrap gap-1.5 mt-2.5">
-            {job.perks?.slice(0, 3).map((p) => (
-              <span
-                key={p}
-                className="text-xs font-semibold px-2.5 py-1 rounded-full border"
-                style={{ borderColor: "#e2e8f0", color: "#475569" }}
-              >
-                {p}
-              </span>
-            ))}
-          </div>
-
-          {posted && (
-            <span
-              className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full mt-2"
-              style={{ color: BLUE, backgroundColor: LIGHT_BLUE }}
-            >
-              {posted}
-            </span>
+        <button
+          type="button"
+          onClick={handleSave}
+          aria-label={isSaved ? "Unsave job" : "Save job"}
+          className="w-8 h-8 flex items-center justify-center rounded-xl border border-[#ECECE6] bg-white hover:border-black transition-colors shrink-0 cursor-pointer"
+        >
+          {isSaved ? (
+            <BookmarkCheck size={15} className="text-black" />
+          ) : (
+            <Bookmark size={15} className="text-[#4A4A48]" />
           )}
-        </div>
+        </button>
+      </div>
 
-        <div className="flex flex-col items-center gap-2 shrink-0">
-          <button
-            onClick={handleSave}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            {isSaved ? (
-              <BookmarkCheck size={16} style={{ color: BLUE }} />
-            ) : (
-              <Bookmark size={16} className="text-slate-400" />
-            )}
-          </button>
-        </div>
+      {/* Pills Row */}
+      <div className="flex flex-wrap gap-1.5 mt-3">
+        {salary && (
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+            {salary}
+          </span>
+        )}
+        {(job.jobType || job.type) && (
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+            {job.jobType || job.type}
+          </span>
+        )}
+        {(job.experienceLevel || job.workType) && (
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+            {job.experienceLevel || job.workType}
+          </span>
+        )}
+      </div>
+
+      {reason && (
+        <p className="text-[11px] font-bold mt-2.5 flex items-center gap-1 text-[#3B82F6]">
+          <Sparkles size={11} className="shrink-0" />
+          {reason}
+        </p>
+      )}
+
+      {/* Brief Description Snippet */}
+      {snippet && (
+        <p className="text-[11.5px] font-normal text-[#4A4A48] line-clamp-2 mt-2.5 leading-relaxed">
+          {snippet}
+        </p>
+      )}
+
+      {/* Footer Row */}
+      <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-[#ECECE6]">
+        <span className="text-[11px] font-bold text-black truncate">
+          {job.urgency === "High"
+            ? "EASILY APPLY"
+            : job.perks?.[0] || "VERIFIED EMPLOYER"}
+        </span>
+        {posted && (
+          <span className="text-[11px] font-normal text-[#4A4A48] shrink-0">
+            {posted}
+          </span>
+        )}
       </div>
     </div>
   );
