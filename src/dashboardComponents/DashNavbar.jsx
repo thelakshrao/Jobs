@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -314,7 +314,7 @@ function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
   );
 }
 
-export default function DashNavbar() {
+function DashNavbarInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -1549,5 +1549,17 @@ export default function DashNavbar() {
         role="applicant"
       />
     </>
+  );
+}
+
+export default function DashNavbar() {
+  return (
+    <Suspense
+      fallback={
+        <header className="sticky top-0 z-50 w-full h-14 bg-white border-b border-[#E5E5DF]" />
+      }
+    >
+      <DashNavbarInner />
+    </Suspense>
   );
 }
