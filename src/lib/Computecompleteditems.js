@@ -2,8 +2,6 @@ const filled = (v) => typeof v === "string" && v.trim().length > 0;
 const has = (arr, ...keys) =>
   Array.isArray(arr) && arr.some((x) => keys.every((k) => filled(x?.[k])));
 
-// Old profiles stored the summary in two places (about.description + profile.bio).
-// The longer one wins, so a short old "About" can't hide a better bio.
 export const getSummary = (about = {}, profile = {}) =>
   [about.description, profile.bio]
     .map((s) => (typeof s === "string" ? s.trim() : ""))
@@ -38,7 +36,6 @@ export function computeCompletedItems({
       filled(about.expectedSalary) &&
       filled(about.availability),
     skills: (about.skills || []).length >= 3,
-    // Freshers must show projects; experienced people are covered by work experience.
     projects: has(projects, "name") || (!fresher && experience),
     experience,
     desiredRoles: (about.lookingForRoles || []).length >= 3,
