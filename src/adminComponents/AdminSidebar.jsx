@@ -192,9 +192,8 @@ export default function AdminSidebar() {
               href={href}
               onClick={onClick}
               title={collapsed ? label : undefined}
-              className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors no-underline ${
-                collapsed ? "justify-center" : ""
-              } ${active ? "" : "hover:bg-slate-50"}`}
+              className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors no-underline ${collapsed ? "justify-center" : ""
+                } ${active ? "" : "hover:bg-slate-50"}`}
               style={{
                 backgroundColor: active ? ACTIVE_BG : "transparent",
                 color: active ? BRAND : "#64748b",
@@ -222,9 +221,8 @@ export default function AdminSidebar() {
     if (!staffData) return null;
     return (
       <div
-        className={`flex items-center gap-2.5 px-2 py-2 rounded-xl bg-slate-50 ${
-          collapsed ? "justify-center px-0" : ""
-        }`}
+        className={`flex items-center gap-2.5 px-2 py-2 rounded-xl bg-slate-50 ${collapsed ? "justify-center px-0" : ""
+          }`}
         title={collapsed ? staffData.name : undefined}
       >
         <div
@@ -252,14 +250,12 @@ export default function AdminSidebar() {
   return (
     <>
       <aside
-        className={`hidden md:flex fixed left-0 top-0 bottom-0 flex-col z-40 bg-white border-r border-slate-200 transition-all duration-200 ${
-          collapsed ? "w-20" : "w-60"
-        }`}
+        className={`hidden md:flex fixed left-0 top-0 bottom-0 flex-col z-40 bg-white border-r border-slate-200 transition-all duration-200 ${collapsed ? "w-20" : "w-60"
+          }`}
       >
         <div
-          className={`flex items-center h-14 shrink-0 border-b border-slate-100 ${
-            collapsed ? "justify-center px-2" : "px-4"
-          }`}
+          className={`flex items-center h-14 shrink-0 border-b border-slate-100 ${collapsed ? "justify-center px-2" : "px-4"
+            }`}
         >
           <LogoMark />
         </div>
@@ -270,9 +266,8 @@ export default function AdminSidebar() {
         <div className="px-3 pb-4 pt-2 shrink-0 border-t border-slate-100">
           <button
             onClick={toggleCollapse}
-            className={`flex items-center gap-2 w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors cursor-pointer ${
-              collapsed ? "justify-center" : ""
-            }`}
+            className={`flex items-center gap-2 w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors cursor-pointer ${collapsed ? "justify-center" : ""
+              }`}
           >
             {collapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
             {!collapsed && "Collapse"}
@@ -307,7 +302,6 @@ export default function AdminSidebar() {
         onClick={() => setMobileOpen(false)}
       />
 
-      {/* Mobile drawer */}
       <div
         className={`md:hidden fixed top-0 left-0 bottom-0 z-70 w-72 max-w-[85vw] flex flex-col bg-white border-r border-slate-200
           transition-transform duration-300 ease-in-out

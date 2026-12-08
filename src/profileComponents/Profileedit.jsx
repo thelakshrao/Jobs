@@ -387,18 +387,18 @@ function MiniExpRow({ exp, onEdit, onDelete }) {
         <p className="text-[11px] font-semibold" style={{ color: "#94a3b8" }}>
           {exp.startDate
             ? new Date(exp.startDate).toLocaleDateString("en-US", {
-                month: "short",
-                year: "numeric",
-              })
+              month: "short",
+              year: "numeric",
+            })
             : ""}
           {exp.startDate && (exp.endDate || exp.current) ? " – " : ""}
           {exp.current
             ? "Present"
             : exp.endDate
               ? new Date(exp.endDate).toLocaleDateString("en-US", {
-                  month: "short",
-                  year: "numeric",
-                })
+                month: "short",
+                year: "numeric",
+              })
               : ""}
         </p>
       </div>
@@ -714,9 +714,9 @@ export default function ProfileEdit({
     ? aboutForm.languages
     : aboutForm.languages
       ? aboutForm.languages
-          .split(",")
-          .map((l) => l.trim())
-          .filter(Boolean)
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean)
       : [];
   const addLanguage = (val) => {
     const t = val.trim();
@@ -752,7 +752,6 @@ export default function ProfileEdit({
             boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
           }}
         >
-          {/* 2x2 grid on mobile, vertical list on desktop */}
           <div className="grid grid-cols-2 lg:flex lg:flex-col">
             {SIDEBAR_ITEMS.map((item, idx) => {
               const Icon = item.icon;
@@ -1077,10 +1076,10 @@ export default function ProfileEdit({
                           ...(checked
                             ? { experience: "", currentRole: "" }
                             : {
-                                hasFreelanceExp: false,
-                                freelanceExperience: "",
-                                freelanceRole: "",
-                              }),
+                              hasFreelanceExp: false,
+                              freelanceExperience: "",
+                              freelanceRole: "",
+                            }),
                         });
                       }}
                       className="accent-blue-500 w-4 h-4"

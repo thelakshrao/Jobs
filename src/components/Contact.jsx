@@ -127,7 +127,7 @@ const Contact = () => {
   };
 
   const inputClass =
-    "w-full rounded-xl border border-black/15 bg-[#FAFAF7] px-4 py-3 text-sm text-black outline-none placeholder:text-black/40 focus:border-[#0A84FF] focus:bg-white transition-colors min-[700px]:px-3 min-[700px]:py-2 min-[700px]:text-xs lg:px-4 lg:py-3 lg:text-sm";
+    "w-full rounded-xl border border-black/15 bg-[#FCFCFA] px-4 py-3 text-sm text-black outline-none placeholder:text-black/40 focus:border-[#0A84FF] focus:bg-white transition-colors min-[700px]:px-3 min-[700px]:py-2 min-[700px]:text-xs lg:px-4 lg:py-3 lg:text-sm";
 
   const labelClass =
     "text-[10px] font-bold uppercase tracking-wider text-black";
@@ -203,7 +203,7 @@ const Contact = () => {
   return (
     <section
       id="contact"
-      className="relative overflow-hidden bg-[#FAFAF7] text-black"
+      className="relative overflow-hidden bg-[#FCFCFA] text-black"
     >
       <ContactRibbon />
 
@@ -427,7 +427,7 @@ const Contact = () => {
                 <span className="text-sm font-semibold min-[700px]:text-xs lg:text-sm">
                   {status === "sending" ? "Sending…" : "Send Message"}
                 </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FCFCFA] text-black transition-transform group-hover:rotate-45">
                   <FiArrowUpRight size={15} />
                 </span>
               </motion.button>

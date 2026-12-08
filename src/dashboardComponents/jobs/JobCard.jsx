@@ -103,35 +103,34 @@ export default function JobCard({
   return (
     <div
       onClick={onClick}
-      className={`rounded-2xl border p-4 cursor-pointer transition-all uppercase bg-[#FAFAF7] ${isSelected
-          ? "border-black"
-          : "border-[#ECECE6] hover:border-black/50"
+      className={`rounded-2xl border p-3.5 min-[1024px]:p-3 min-[1189px]:p-4 cursor-pointer transition-all uppercase bg-[#FCFCFA] ${isSelected
+        ? "border-black"
+        : "border-[#EFEFEA] hover:border-black/50"
         }`}
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
-      {/* Top Row: Company Logo / 2-Letter Monogram + Company + Title + Bookmark */}
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5 min-[1189px]:gap-3">
         {logoUrl ? (
           <img
             src={logoUrl}
             alt={job.companyName || "Company"}
-            className="w-11 h-11 rounded-xl object-cover bg-white border border-[#ECECE6] shrink-0"
+            className="w-10 h-10 min-[1189px]:w-11 min-[1189px]:h-11 rounded-xl object-cover bg-white border border-[#EFEFEA] shrink-0"
           />
         ) : (
-          <div className="w-11 h-11 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center text-sm font-bold tracking-wider shrink-0">
+          <div className="w-10 h-10 min-[1189px]:w-11 min-[1189px]:h-11 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center text-xs min-[1189px]:text-sm font-bold tracking-wider shrink-0">
             {monogram}
           </div>
         )}
 
         <div className="flex-1 min-w-0">
-          <p className="text-[11.5px] font-bold text-[#4A4A48] truncate">
+          <p className="text-[10.5px] min-[1189px]:text-[11.5px] font-bold text-[#4A4A48] truncate">
             {job.companyName || "Company"}
           </p>
-          <h3 className="text-[15px] font-bold text-black leading-snug truncate mt-0.5">
+          <h3 className="text-[13.5px] min-[1024px]:text-[13px] min-[1189px]:text-[15px] font-bold text-black leading-snug truncate mt-0.5">
             {job.title}
           </h3>
           {location && (
-            <p className="text-[11px] font-normal text-[#4A4A48] truncate mt-0.5">
+            <p className="text-[10.5px] min-[1189px]:text-[11px] font-normal text-[#4A4A48] truncate mt-0.5">
               {location}
             </p>
           )}
@@ -141,58 +140,55 @@ export default function JobCard({
           type="button"
           onClick={handleSave}
           aria-label={isSaved ? "Unsave job" : "Save job"}
-          className="w-8 h-8 flex items-center justify-center rounded-xl border border-[#ECECE6] bg-white hover:border-black transition-colors shrink-0 cursor-pointer"
+          className="w-7 h-7 min-[1189px]:w-8 min-[1189px]:h-8 flex items-center justify-center rounded-xl border border-[#EFEFEA] bg-white hover:border-black transition-colors shrink-0 cursor-pointer"
         >
           {isSaved ? (
-            <BookmarkCheck size={15} className="text-black" />
+            <BookmarkCheck size={14} className="text-black" />
           ) : (
-            <Bookmark size={15} className="text-[#4A4A48]" />
+            <Bookmark size={14} className="text-[#4A4A48]" />
           )}
         </button>
       </div>
 
-      {/* Pills Row */}
-      <div className="flex flex-wrap gap-1.5 mt-3">
+      <div className="flex flex-wrap gap-1.5 mt-2.5 min-[1189px]:mt-3">
         {salary && (
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+          <span className="text-[10px] min-[1189px]:text-[11px] font-bold px-2 min-[1189px]:px-2.5 py-0.5 min-[1189px]:py-1 rounded-full bg-white border border-[#EFEFEA] text-black">
             {salary}
           </span>
         )}
         {(job.jobType || job.type) && (
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+          <span className="text-[10px] min-[1189px]:text-[11px] font-bold px-2 min-[1189px]:px-2.5 py-0.5 min-[1189px]:py-1 rounded-full bg-white border border-[#EFEFEA] text-black">
             {job.jobType || job.type}
           </span>
         )}
         {(job.experienceLevel || job.workType) && (
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-[#ECECE6] text-black">
+          <span className="text-[10px] min-[1189px]:text-[11px] font-bold px-2 min-[1189px]:px-2.5 py-0.5 min-[1189px]:py-1 rounded-full bg-white border border-[#EFEFEA] text-black">
             {job.experienceLevel || job.workType}
           </span>
         )}
       </div>
 
       {reason && (
-        <p className="text-[11px] font-bold mt-2.5 flex items-center gap-1 text-[#3B82F6]">
+        <p className="text-[10.5px] min-[1189px]:text-[11px] font-bold mt-2 min-[1189px]:mt-2.5 flex items-center gap-1 text-[#3B82F6]">
           <Sparkles size={11} className="shrink-0" />
           {reason}
         </p>
       )}
 
-      {/* Brief Description Snippet */}
       {snippet && (
-        <p className="text-[11.5px] font-normal text-[#4A4A48] line-clamp-2 mt-2.5 leading-relaxed">
+        <p className="text-[11px] min-[1189px]:text-[11.5px] font-normal text-[#4A4A48] line-clamp-2 mt-2 min-[1189px]:mt-2.5 leading-relaxed">
           {snippet}
         </p>
       )}
 
-      {/* Footer Row */}
-      <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-[#ECECE6]">
-        <span className="text-[11px] font-bold text-black truncate">
+      <div className="flex items-center justify-between gap-2 mt-2.5 min-[1189px]:mt-3 pt-2 min-[1189px]:pt-2.5 border-t border-[#EFEFEA]">
+        <span className="text-[10px] min-[1189px]:text-[11px] font-bold text-black truncate">
           {job.urgency === "High"
             ? "EASILY APPLY"
             : job.perks?.[0] || "VERIFIED EMPLOYER"}
         </span>
         {posted && (
-          <span className="text-[11px] font-normal text-[#4A4A48] shrink-0">
+          <span className="text-[10px] min-[1189px]:text-[11px] font-normal text-[#4A4A48] shrink-0">
             {posted}
           </span>
         )}

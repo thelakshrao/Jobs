@@ -228,7 +228,7 @@ const AvatarRow = ({
     {[avWorker, avDoctor, avEngineer, avIt].map((img, i) => (
       <span
         key={i}
-        className={`relative shrink-0 overflow-hidden rounded-full border-2 border-black bg-[#FAFAF7] ${size} ${i ? "-ml-3" : ""
+        className={`relative shrink-0 overflow-hidden rounded-full border-2 border-black bg-[#FCFCFA] ${size} ${i ? "-ml-3" : ""
           }`}
       >
         <Image src={img} alt="" fill sizes="48px" className="object-cover" />
@@ -291,9 +291,9 @@ function NotifyForm() {
           placeholder="Your name"
           value={form.name}
           onChange={onChange}
-          className="w-full rounded-full border border-black/15 bg-[#FAFAF7] px-4 py-2 text-sm outline-none placeholder:text-black/40 focus:border-black lg:py-2.5"
+          className="w-full rounded-full border border-black/15 bg-[#FCFCFA] px-4 py-2 text-sm outline-none placeholder:text-black/40 focus:border-black lg:py-2.5"
         />
-        <div className="flex items-center gap-2 rounded-full border border-black/15 bg-[#FAFAF7] py-1 pl-4 pr-1 focus-within:border-black lg:py-1.5 lg:pr-1.5">
+        <div className="flex items-center gap-2 rounded-full border border-black/15 bg-[#FCFCFA] py-1 pl-4 pr-1 focus-within:border-black lg:py-1.5 lg:pr-1.5">
           <input
             type="tel"
             name="phone"
@@ -306,7 +306,7 @@ function NotifyForm() {
             type="button"
             onClick={submit}
             disabled={status === "sending"}
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-sm font-medium text-[#FAFAF7] transition-colors hover:bg-[#0A84FF] disabled:cursor-not-allowed disabled:opacity-60 lg:px-4 lg:py-2"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-black px-3.5 py-1.5 text-sm font-medium text-[#FCFCFA] transition-colors hover:bg-[#0A84FF] disabled:cursor-not-allowed disabled:opacity-60 lg:px-4 lg:py-2"
           >
             {status === "sending" ? "Sending…" : "Notify Us"}
           </button>
@@ -480,7 +480,7 @@ function DesktopScene() {
 
           <Slot progress={smoothP} range={[0.1, 0.85]} pad="pt-6">
             <div className="mx-auto grid h-[clamp(180px,30vh,240px)] w-full max-w-4xl grid-cols-2 gap-4 lg:gap-6">
-              <div className="relative h-full w-full overflow-hidden rounded-3xl border-2 border-black bg-[#FAFAF7]">
+              <div className="relative h-full w-full overflow-hidden rounded-3xl border-2 border-black bg-[#FCFCFA]">
                 <Image
                   src={avTalk}
                   alt="A Jobs Abroad advisor guiding a job seeker"
@@ -644,7 +644,7 @@ function CompactScene() {
           style={{ y: bottomY, opacity: bottomOpacity }}
           className="relative z-10 mx-auto mt-4 grid w-full max-w-3xl grid-cols-1 gap-3 pb-3 min-[500px]:grid-cols-2 min-[500px]:gap-4 min-[550px]:mt-6"
         >
-          <div className="relative h-[15vh] min-h-[96px] overflow-hidden rounded-2xl border-2 border-black bg-[#FAFAF7] min-[500px]:h-auto min-[500px]:min-h-[170px]">
+          <div className="relative h-[15vh] min-h-[96px] overflow-hidden rounded-2xl border-2 border-black bg-[#FCFCFA] min-[500px]:h-auto min-[500px]:min-h-[170px]">
             <Image
               src={avTalk}
               alt="A Jobs Abroad advisor guiding a job seeker"
@@ -662,7 +662,7 @@ function CompactScene() {
 
 export default function About() {
   return (
-    <div className="w-full overflow-x-clip bg-[#FAFAF7]">
+    <div className="w-full overflow-x-clip bg-[#FCFCFA]">
       <h2 className="sr-only">About Jobs Abroad</h2>
 
       <DesktopScene />
@@ -715,7 +715,7 @@ export default function About() {
 
           <Link
             href="/login"
-            className="relative z-10 mt-6 self-start rounded-full bg-[#FAFAF7] px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-black hover:text-[#FAFAF7]"
+            className="relative z-10 mt-6 self-start rounded-full bg-[#FCFCFA] px-6 py-2.5 text-sm font-medium text-black transition-colors hover:bg-black hover:text-[#FCFCFA]"
           >
             Connect
           </Link>

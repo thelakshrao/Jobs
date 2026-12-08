@@ -93,7 +93,7 @@ export default function PostJobBanner() {
   return (
     <section
       ref={sectionRef}
-      className="relative w-full h-[210vh] bg-[#FAFAF7] text-[#141414]"
+      className="relative w-full h-[210vh] bg-[#FCFCFA] text-[#141414]"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link

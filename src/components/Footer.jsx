@@ -61,13 +61,13 @@ const CuteRightRibbon = () => (
 
 const Footer = () => {
   return (
-    <footer className="relative w-full bg-[#FAFAF7] px-3 pt-4 pb-6 text-black sm:px-6">
+    <footer className="relative w-full bg-[#FCFCFA] px-3 pt-4 pb-6 text-black sm:px-6">
       <motion.div
         initial={{ y: 24, opacity: 0 }}
         whileInView={{ y: 0, opacity: 1 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65, ease }}
-        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FAFAF7]"
+        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FCFCFA]"
       >
         <CuteRightRibbon />
 
@@ -92,10 +92,10 @@ const Footer = () => {
               <div className="pt-1">
                 <Link
                   href="/login"
-                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FAFAF7] transition-colors hover:bg-[#0A84FF]"
+                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FCFCFA] transition-colors hover:bg-[#0A84FF]"
                 >
                   <span>Start Your Journey</span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FCFCFA] text-black transition-transform group-hover:rotate-45">
                     <FiArrowUpRight size={13} />
                   </span>
                 </Link>

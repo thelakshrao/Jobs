@@ -1,62 +1,52 @@
 const filled = (v) => typeof v === "string" && v.trim().length > 0;
-const hasItems = (arr) => Array.isArray(arr) && arr.length > 0;
+const has = (arr, ...keys) =>
+  Array.isArray(arr) && arr.some((x) => keys.every((k) => filled(x?.[k])));
+
+// Old profiles stored the summary in two places (about.description + profile.bio).
+// The longer one wins, so a short old "About" can't hide a better bio.
+export const getSummary = (about = {}, profile = {}) =>
+  [about.description, profile.bio]
+    .map((s) => (typeof s === "string" ? s.trim() : ""))
+    .sort((a, b) => b.length - a.length)[0];
 
 export function computeCompletedItems({
-  profile,
-  about,
-  experiences,
-  educations,
-  resumeURL,
+  profile = {},
+  about = {},
+  experiences = [],
+  educations = [],
+  projects = [],
+  resumeURL = "",
 }) {
-  const basicInfo =
-    filled(profile.name) &&
-    filled(profile.title) &&
-    filled(profile.location) &&
-    (filled(profile.phone) || filled(profile.email));
+  const fresher = about.isFresher === true;
 
-  const aboutDone =
-    filled(about.description) &&
-    filled(about.experience) &&
-    filled(about.expectedSalary) &&
-    filled(about.availability);
-
-  const skills = Array.isArray(about.skills) ? about.skills.length >= 3 : false;
-
-  const isFresher = about.isFresher === true;
-
-  const hasFreelance = about.hasFreelanceExp === true;
-
-  const experience = isFresher
-    ? hasFreelance
+  const experience = fresher
+    ? about.hasFreelanceExp
       ? filled(about.freelanceExperience) && filled(about.freelanceRole)
       : true
-    : hasItems(experiences) &&
-      experiences.some((e) => filled(e.title) && filled(e.company));
-
-  const desiredRoles =
-    Array.isArray(about.lookingForRoles) && about.lookingForRoles.length >= 3;
-
-  const education =
-    hasItems(educations) &&
-    educations.some((e) => filled(e.type) && filled(e.institution));
-
-  const links =
-    filled(profile.linkedin) ||
-    filled(profile.github) ||
-    filled(profile.portfolio) ||
-    filled(profile.twitter);
-
-  const resume = filled(resumeURL);
+    : has(experiences, "title", "company");
 
   return {
-    basicInfo,
-    about: aboutDone,
-    skills,
+    basicInfo:
+      filled(profile.name) &&
+      filled(profile.title || about.targetRole || about.currentRole) &&
+      [profile.location, profile.city, profile.country].some(filled) &&
+      (filled(profile.phone) || filled(profile.email)),
+    photo: filled(profile.photoURL),
+    about:
+      getSummary(about, profile).length >= 200 &&
+      filled(about.experience) &&
+      filled(about.expectedSalary) &&
+      filled(about.availability),
+    skills: (about.skills || []).length >= 3,
+    // Freshers must show projects; experienced people are covered by work experience.
+    projects: has(projects, "name") || (!fresher && experience),
     experience,
-    education,
-    links,
-    resume,
-    fresher: isFresher,
-    desiredRoles,
+    desiredRoles: (about.lookingForRoles || []).length >= 3,
+    education: has(educations, "type", "institution"),
+    links: ["linkedin", "github", "portfolio", "twitter"].some((k) =>
+      filled(profile[k])
+    ),
+    resume: filled(resumeURL),
+    fresher,
   };
 }

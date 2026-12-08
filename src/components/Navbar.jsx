@@ -42,7 +42,7 @@ export default function Navbar() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed top-0 right-0 left-0 z-50 w-full border-b transition-colors duration-300 ${scrolled
-        ? "border-black/10 bg-[#FAFAF7]/95 backdrop-blur-md"
+        ? "border-black/10 bg-[#FCFCFA]/95 backdrop-blur-md"
         : "border-transparent bg-transparent"
         }`}
     >
@@ -115,7 +115,7 @@ export default function Navbar() {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-black/10 bg-[#FAFAF7] md:hidden"
+            className="overflow-hidden border-t border-black/10 bg-[#FCFCFA] md:hidden"
           >
             <div className="flex flex-col px-5 py-3">
               <Link

@@ -140,14 +140,14 @@ function FanCardBody({ card }) {
   return (
     <div
       className={`flex h-full w-full flex-col justify-between rounded-[26px] p-5 min-[500px]:rounded-[32px] min-[500px]:p-7 min-[800px]:p-8 ${isDark
-        ? "border border-black bg-[#111111] text-[#FAFAF7]"
+        ? "border border-black bg-[#111111] text-[#FCFCFA]"
         : "border border-[#0A84FF] bg-[#0A84FF] text-white"
         }`}
     >
       <div className="flex items-center justify-between">
         <span
           className={`rounded-full px-3 py-1 text-[10px] font-semibold tracking-wider uppercase min-[500px]:px-3.5 min-[500px]:text-xs ${isDark
-            ? "border border-white/15 bg-white/10 text-[#FAFAF7]"
+            ? "border border-white/15 bg-white/10 text-[#FCFCFA]"
             : "bg-white/20 text-white"
             }`}
         >
@@ -155,7 +155,7 @@ function FanCardBody({ card }) {
         </span>
 
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-[#0A84FF] text-white" : "bg-[#FAFAF7] text-black"
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-[#0A84FF] text-white" : "bg-[#FCFCFA] text-black"
             }`}
         >
           {card.n}
@@ -164,13 +164,13 @@ function FanCardBody({ card }) {
 
       <div>
         <h3
-          className={`font-[family-name:var(--font-serif)] text-xl leading-tight min-[500px]:text-2xl min-[800px]:text-3xl ${isDark ? "text-[#FAFAF7]" : "text-white"
+          className={`font-[family-name:var(--font-serif)] text-xl leading-tight min-[500px]:text-2xl min-[800px]:text-3xl ${isDark ? "text-[#FCFCFA]" : "text-white"
             }`}
         >
           {card.title}
         </h3>
         <p
-          className={`mt-2 text-[12.5px] leading-snug min-[500px]:mt-3 min-[500px]:text-sm min-[500px]:leading-relaxed min-[800px]:text-[15px] ${isDark ? "text-[#FAFAF7]/80" : "text-white/90"
+          className={`mt-2 text-[12.5px] leading-snug min-[500px]:mt-3 min-[500px]:text-sm min-[500px]:leading-relaxed min-[800px]:text-[15px] ${isDark ? "text-[#FCFCFA]/80" : "text-white/90"
             }`}
         >
           {card.text}
@@ -181,7 +181,7 @@ function FanCardBody({ card }) {
         {card.cta ? (
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0A84FF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FAFAF7] hover:text-black min-[500px]:px-5 min-[500px]:py-2.5 min-[800px]:text-sm"
+            className="inline-flex items-center gap-2 rounded-full bg-[#0A84FF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FCFCFA] hover:text-black min-[500px]:px-5 min-[500px]:py-2.5 min-[800px]:text-sm"
           >
             Get Premium
             <ArrowUpRight />
@@ -190,8 +190,8 @@ function FanCardBody({ card }) {
           <Link
             href="/login"
             className={`inline-flex items-center gap-1.5 text-xs font-semibold min-[800px]:text-sm ${isDark
-              ? "text-[#0A84FF] hover:text-[#FAFAF7]"
-              : "text-[#FAFAF7] hover:text-black"
+              ? "text-[#0A84FF] hover:text-[#FCFCFA]"
+              : "text-[#FCFCFA] hover:text-black"
               }`}
           >
             Unlock Now
@@ -200,7 +200,7 @@ function FanCardBody({ card }) {
         )}
 
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-white/10 text-[#FAFAF7]" : "bg-white/20 text-white"
+          className={`flex h-8 w-8 items-center justify-center rounded-full min-[500px]:h-9 min-[500px]:w-9 ${isDark ? "bg-white/10 text-[#FCFCFA]" : "bg-white/20 text-white"
             }`}
         >
           <SparkIcon />
@@ -345,7 +345,7 @@ const Premium = () => {
   return (
     <section
       id="premium"
-      className="relative w-full overflow-x-clip bg-[#FAFAF7] text-black"
+      className="relative w-full overflow-x-clip bg-[#FCFCFA] text-black"
     >
       <div ref={track} className="relative h-[360vh]">
         <div className="sticky top-16 flex h-[calc(100svh-64px)] w-full flex-col items-center justify-center overflow-hidden px-4 sm:px-8 md:top-[72px] md:h-[calc(100svh-72px)]">
@@ -391,13 +391,13 @@ const Premium = () => {
               }}
               className="col-start-1 row-start-1 flex flex-col items-center text-center"
             >
-              <p className="max-w-xs rounded-2xl border border-black/10 bg-[#FAFAF7]/90 px-4 py-2 text-sm font-medium text-black min-[800px]:max-w-lg min-[800px]:rounded-full min-[800px]:px-6 min-[800px]:py-2.5 min-[800px]:text-base">
+              <p className="max-w-xs rounded-2xl border border-black/10 bg-[#FCFCFA]/90 px-4 py-2 text-sm font-medium text-black min-[800px]:max-w-lg min-[800px]:rounded-full min-[800px]:px-6 min-[800px]:py-2.5 min-[800px]:text-base">
                 Dedicated 1:1 career consultant, guaranteed interviews &amp;
                 100% money-back protection.
               </p>
               <Link
                 href="/login"
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-[#FAFAF7] transition-colors hover:bg-[#0A84FF] min-[800px]:px-8 min-[800px]:py-3.5"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3 text-sm font-semibold text-[#FCFCFA] transition-colors hover:bg-[#0A84FF] min-[800px]:px-8 min-[800px]:py-3.5"
               >
                 Start Your Premium Journey
                 <ArrowUpRight />

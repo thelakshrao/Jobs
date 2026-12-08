@@ -26,7 +26,6 @@ export default function AdminPageBanner({
 }) {
   return (
     <div className="relative overflow-hidden rounded-3xl mb-6 sm:mb-8 shadow-sm">
-      {/* Subtle full-width background photo */}
       {image && (
         <Image
           src={image}
@@ -38,7 +37,6 @@ export default function AdminPageBanner({
         />
       )}
 
-      {/* Brand gradient layer */}
       <div
         className="absolute inset-0"
         style={{
@@ -47,7 +45,6 @@ export default function AdminPageBanner({
         }}
       />
 
-      {/* Soft radial circle decorations */}
       <div
         className="absolute -right-10 -top-16 w-72 h-72 rounded-full opacity-20"
         style={{ background: "radial-gradient(circle, #fff 0%, transparent 70%)" }}
@@ -57,7 +54,6 @@ export default function AdminPageBanner({
         style={{ background: "radial-gradient(circle, #fff 0%, transparent 70%)" }}
       />
 
-      {/* Content */}
       <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 px-5 sm:px-8 py-6 sm:py-7 min-h-[132px] sm:min-h-[152px]">
         <div className="min-w-0 flex flex-col justify-center">
           {eyebrow && (

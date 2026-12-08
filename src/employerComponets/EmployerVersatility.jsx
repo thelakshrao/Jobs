@@ -128,7 +128,7 @@ export default function TalentCategories() {
 
   return (
     <section
-      className="relative w-full bg-[#FAFAF7] text-[#141414] py-8 md:py-12 overflow-hidden"
+      className="relative w-full bg-[#FCFCFA] text-[#141414] py-8 md:py-12 overflow-hidden"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link

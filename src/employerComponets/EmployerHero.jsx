@@ -58,7 +58,7 @@ export default function EmployerHero() {
 
   return (
     <section
-      className="relative w-full bg-[#FAFAF7] text-[#141414] pt-24 pb-8 md:pb-10 px-4 sm:px-8 md:px-14 overflow-hidden"
+      className="relative w-full bg-[#FCFCFA] text-[#141414] pt-24 pb-8 md:pb-10 px-4 sm:px-8 md:px-14 overflow-hidden"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link
@@ -205,7 +205,6 @@ export default function EmployerHero() {
                 </div>
               </div>
 
-              {/* All Roles */}
               <div className="col-span-5 rounded-2xl bg-[#ECECE4] border border-black/[0.06] p-3.5 sm:p-6 flex flex-col justify-between min-h-[205px] sm:min-h-[215px]">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#141414]/55">
@@ -239,7 +238,6 @@ export default function EmployerHero() {
               </div>
             </div>
 
-            {/* Founder's Words */}
             <div className="order-3 lg:order-none rounded-2xl bg-[#111214] p-3 sm:p-5 lg:p-7 flex items-center justify-center lg:min-h-[235px] shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
               <div className="w-full max-w-xl bg-white rounded-xl p-4 sm:p-5 lg:p-6 shadow-lg border border-black/5">
                 <div className="flex items-center justify-between border-b border-black/[0.07] pb-2.5 mb-3 sm:pb-3 sm:mb-3.5">

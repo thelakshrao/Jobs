@@ -129,7 +129,7 @@ export default function Page() {
 
   if (checkingSession) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[#FAFAF7]">
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#FCFCFA]">
         <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-black/10 border-t-black" />
       </div>
     );
@@ -138,7 +138,7 @@ export default function Page() {
   return (
     <MotionConfig reducedMotion="user">
       <Navbar />
-      <div className="relative w-full bg-[#FAFAF7]">
+      <div className="relative w-full bg-[#FCFCFA]">
         <FullRibbon />
         <SmallRibbon />
 
@@ -208,7 +208,7 @@ export default function Page() {
                       key={tag}
                       type="button"
                       onClick={() => handleTagClick(tag)}
-                      className="cursor-pointer whitespace-nowrap rounded-full border border-black/15 px-2.5 py-1 text-[11px] text-black/70 transition-colors duration-200 hover:border-black hover:bg-black hover:text-[#FAFAF7] sm:px-3 sm:text-xs md:text-[13px]"
+                      className="cursor-pointer whitespace-nowrap rounded-full border border-black/15 px-2.5 py-1 text-[11px] text-black/70 transition-colors duration-200 hover:border-black hover:bg-black hover:text-[#FCFCFA] sm:px-3 sm:text-xs md:text-[13px]"
                     >
                       {tag}
                     </button>

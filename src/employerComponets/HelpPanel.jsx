@@ -1,495 +1,625 @@
 "use client";
-import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
-import Image from "next/image";
-import {
-  X,
-  Mail,
-  Phone,
-  Clock,
-  Send,
-  Loader2,
-  CheckCircle2,
-  MessageSquareText,
-  Sparkles,
-  Plus,
-  LogIn,
-  MessageCircle,
-} from "lucide-react";
-import helpImg from "@/images/help.webp";
-import { submitHelpMessage, listenToMyHelpMessages } from "@/lib/Helpqueries";
-import { auth } from "@/lib/firebase";
 
-const CONTACT = {
-  email: "support@jobsabroad.com",
+import { useState, useEffect } from "react";
+import Image from "next/image";
+import { auth, db } from "@/lib/firebase";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import mainlogo from "@/images/mainlogo.png";
+import helpSupportImg from "@/images/help-support.png";
+import {
+  IoCloseOutline,
+  IoMailOutline,
+  IoCallOutline,
+  IoLocationOutline,
+  IoTimeOutline,
+  IoSendOutline,
+  IoStar,
+  IoStarOutline,
+  IoVideocamOutline,
+  IoChatbubbleEllipsesOutline,
+  IoCheckmarkCircle,
+  IoCalendarOutline,
+} from "react-icons/io5";
+
+const FONT_STACK = "Arial, Helvetica, sans-serif";
+
+const CONTACT_DETAILS = {
   phone: "+1 437-967-3178",
-  hours: "Mon–Sat, 10am–7pm IST",
+  phoneHref: "tel:+14379673178",
+  infoEmail: "info@thejobsabroad.com",
+  supportEmail: "support@thejobsabroad.com",
+  address: "30 Eglinton Ave W, Mississauga, ON L5R 3E7, Canada",
+  mapsHref:
+    "https://www.google.com/maps/search/?api=1&query=30+Eglinton+Ave+W,+Mississauga,+ON+L5R+3E7,+Canada",
+  hours: "Monday – Saturday",
 };
 
-const QUERY_SUBJECTS = [
-  "Account & Login",
-  "Job Posting Issue",
-  "Application Issue",
-  "Payments & Billing",
-  "Technical Problem",
-];
+const RATING_LABELS = {
+  1: "Poor",
+  2: "Fair",
+  3: "Good",
+  4: "Very Good",
+  5: "Excellent",
+};
 
-const FEEDBACK_SUBJECTS = [
-  "Feature Request",
-  "Something I Loved",
-  "Something That Frustrated Me",
-  "General Feedback",
-];
+export default function HelpPanel({ open, onClose, role = "applicant" }) {
+  const [activeTab, setActiveTab] = useState("query"); // "query" | "feedback" | "meet"
+  const [user, setUser] = useState(null);
 
-function cls(...args) {
-  return args.filter(Boolean).join(" ");
-}
+  // Query state
+  const [querySubject, setQuerySubject] = useState("");
+  const [queryEmail, setQueryEmail] = useState("");
+  const [queryMessage, setQueryMessage] = useState("");
 
-function timeAgo(ts) {
-  if (!ts?.toDate) return "";
-  const d = ts.toDate();
-  const diff = Date.now() - d.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return d.toLocaleDateString();
-}
+  // Feedback state
+  const [rating, setRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
 
-function StatusBadge({ status }) {
-  const resolved = status === "resolved";
-  return (
-    <span
-      className={cls(
-        "text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full",
-        resolved
-          ? "bg-emerald-100 text-emerald-700"
-          : "bg-amber-100 text-amber-700",
-      )}
-    >
-      {resolved ? "Resolved" : "Open"}
-    </span>
-  );
-}
+  // Google Meet request state
+  const [meetName, setMeetName] = useState("");
+  const [meetEmail, setMeetEmail] = useState("");
+  const [meetDate, setMeetDate] = useState("");
+  const [meetTime, setMeetTime] = useState("11:00 AM EST");
+  const [meetTopic, setMeetTopic] = useState("");
 
-function ReplyModal({ item, onClose }) {
-  if (!item) return null;
-  return createPortal(
-    <div className="fixed inset-0 z-10001 flex items-center justify-center px-4">
-      <div
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px]"
-      />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-          <p className="text-sm font-bold text-slate-900 truncate pr-4">
-            {item.subject}
-          </p>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors"
-          >
-            <X size={16} className="text-slate-500" />
-          </button>
-        </div>
-        <div className="px-5 py-4 space-y-4">
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">
-              Your message
-            </p>
-            <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
-              <p className="text-sm text-slate-700 whitespace-pre-line">
-                {item.message}
-              </p>
-              <p className="text-[10px] text-slate-400 mt-2">
-                {timeAgo(item.createdAt)}
-              </p>
-            </div>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-[#004AAC] uppercase tracking-wide mb-1.5">
-              {item.repliedBy || "Support Team"}
-            </p>
-            <div className="bg-[#004AAC]/5 border border-[#004AAC]/20 rounded-xl px-4 py-3">
-              <p className="text-sm text-slate-800 whitespace-pre-line">
-                {item.reply}
-              </p>
-              <p className="text-[10px] text-slate-400 mt-2">
-                {timeAgo(item.repliedAt)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-export default function HelpPanel({
-  open,
-  onClose,
-  role = "employer",
-  onRequireAuth,
-}) {
-  const [mode, setMode] = useState("query");
-  const [submittedType, setSubmittedType] = useState("query");
-  const [subjectText, setSubjectText] = useState("");
-  const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState("");
-  const [mine, setMine] = useState([]);
-  const [authed, setAuthed] = useState(!!auth.currentUser);
-  const [mounted, setMounted] = useState(false);
-  const [viewReplyFor, setViewReplyFor] = useState(null);
+  const [submittedType, setSubmittedType] = useState(null);
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    const unsub = auth.onAuthStateChanged((u) => setAuthed(!!u));
+    const unsub = auth.onAuthStateChanged((u) => {
+      setUser(u);
+      if (u?.email) {
+        setQueryEmail((prev) => prev || u.email);
+        setMeetEmail((prev) => prev || u.email);
+      }
+      if (u?.displayName) {
+        setMeetName((prev) => prev || u.displayName);
+      }
+    });
     return () => unsub();
   }, []);
-
-  const subjects = mode === "query" ? QUERY_SUBJECTS : FEEDBACK_SUBJECTS;
-
-  useEffect(() => {
-    if (open) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prev;
-      };
-    }
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onClose?.();
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
   }, [open, onClose]);
 
-  useEffect(() => {
-    const uid = auth.currentUser?.uid;
-    if (!open || !uid) return;
-    const unsub = listenToMyHelpMessages(uid, setMine);
-    return () => unsub();
-  }, [open]);
+  if (!open) return null;
 
-  const resetForm = () => {
-    setSubjectText("");
-    setMessage("");
-    setSubmitted(false);
-    setError("");
+  const resetFormState = () => {
+    setSubmittedType(null);
+    setErrorMsg("");
   };
 
-  const switchMode = (m) => {
-    if (submitting) return;
-    setMode(m);
-    setSubjectText("");
-    setError("");
-  };
-
-  const handleSubmit = async () => {
-    setError("");
-    const finalSubject = subjectText.trim();
-    if (!finalSubject) {
-      setError("Please choose or type a subject.");
+  const handleSubmitQuery = async (e) => {
+    e.preventDefault();
+    if (!queryMessage.trim()) {
+      setErrorMsg("Please enter your query message.");
       return;
     }
-    if (!message.trim()) {
-      setError("Please write a message.");
-      return;
-    }
-    const typeAtSubmit = mode;
     setSubmitting(true);
+    setErrorMsg("");
     try {
-      await submitHelpMessage({
-        type: typeAtSubmit,
-        subject: finalSubject,
-        message: message.trim(),
+      await addDoc(collection(db, "supportQueries"), {
+        type: "query",
         role,
+        uid: user?.uid || null,
+        email: queryEmail.trim() || user?.email || "",
+        subject: querySubject.trim() || "General Support Query",
+        message: queryMessage.trim(),
+        status: "open",
+        createdAt: serverTimestamp(),
       });
-      setSubmittedType(typeAtSubmit);
-      setSubmitted(true);
-      setMessage("");
-      setSubjectText("");
+      setQuerySubject("");
+      setQueryMessage("");
+      setSubmittedType("query");
     } catch (err) {
-      console.error(err);
-      setError(err.message || "Something went wrong. Please try again.");
+      console.error("Query submit error:", err);
+      setErrorMsg("Could not send query. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (!mounted) return null;
+  const handleSubmitFeedback = async (e) => {
+    e.preventDefault();
+    if (!rating || !feedbackMessage.trim()) {
+      setErrorMsg("Please select a star rating and write a short message.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg("");
+    try {
+      await addDoc(collection(db, "supportFeedback"), {
+        type: "feedback",
+        role,
+        uid: user?.uid || null,
+        email: user?.email || queryEmail.trim() || "",
+        rating,
+        message: feedbackMessage.trim(),
+        createdAt: serverTimestamp(),
+      });
+      setFeedbackMessage("");
+      setRating(5);
+      setSubmittedType("feedback");
+    } catch (err) {
+      console.error("Feedback submit error:", err);
+      setErrorMsg("Could not submit feedback. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-  return createPortal(
-    <>
-      <div
-        onClick={onClose}
-        className={cls(
-          "fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-9999 transition-opacity duration-300",
-          open ? "opacity-100" : "opacity-0 pointer-events-none",
-        )}
-      />
+  const handleSubmitMeet = async (e) => {
+    e.preventDefault();
+    if (!meetEmail.trim() || !meetDate) {
+      setErrorMsg("Please provide your email and preferred date.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg("");
+    try {
+      await addDoc(collection(db, "googleMeetRequests"), {
+        type: "google_meet",
+        role,
+        uid: user?.uid || null,
+        name: meetName.trim() || "User",
+        email: meetEmail.trim(),
+        preferredDate: meetDate,
+        preferredTime: meetTime,
+        topic: meetTopic.trim() || "1-on-1 Support Call",
+        status: "pending",
+        createdAt: serverTimestamp(),
+      });
+      setMeetTopic("");
+      setSubmittedType("meet");
+    } catch (err) {
+      console.error("Google Meet request error:", err);
+      setErrorMsg("Could not request Google Meet. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
+  const activeStar = hoverRating || rating;
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-md p-3 sm:p-5 overflow-y-auto"
+      style={{ fontFamily: FONT_STACK }}
+      onClick={onClose}
+    >
       <div
-        className={cls(
-          "fixed top-0 right-0 h-full z-10000 bg-white shadow-2xl flex flex-col",
-          "w-full lg:w-[33%] lg:min-w-105 lg:max-w-xl",
-          "transition-transform duration-300 ease-out",
-          open ? "translate-x-0" : "translate-x-full",
-        )}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-5xl rounded-3xl bg-white border border-[#EFEFEA] overflow-hidden my-auto"
+        style={{ boxShadow: "0 24px 70px rgba(0,0,0,0.24)" }}
       >
-        <div className="relative h-48 sm:h-56 shrink-0 overflow-hidden">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Help Center"
+          className="absolute right-5 top-5 z-20 w-9 h-9 rounded-full bg-[#FCFCFA] border border-[#EFEFEA] hover:border-black flex items-center justify-center text-black cursor-pointer transition-colors"
+        >
+          <IoCloseOutline size={20} />
+        </button>
+
+        <div className="px-6 sm:px-10 pt-7 pb-6 bg-[#FCFCFA] border-b border-[#EFEFEA] text-center flex flex-col items-center">
           <Image
-            src={helpImg}
-            alt=""
-            fill
-            sizes="480px"
-            className="object-cover"
+            src={mainlogo}
+            alt="JobsAbroad"
+            height={36}
+            className="h-9 w-auto object-contain mb-3"
             priority
           />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(0,26,69,0.15) 0%, rgba(0,74,172,0.55) 55%, #004AAC 100%)",
-            }}
-          />
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm flex items-center justify-center transition-colors"
-          >
-            <X size={18} className="text-white" />
-          </button>
-          <div className="absolute bottom-4 left-5 right-5">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/15 text-white mb-2">
-              <Sparkles size={11} /> We're here to help
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
-              Need Help?
-            </h2>
+
+          <h2 className="text-3xl sm:text-4xl font-bold text-black tracking-tight leading-tight">
+            How we can help?
+          </h2>
+
+          <p className="text-[13px] sm:text-[14px] text-[#4A4A48] max-w-xl mt-2 leading-relaxed">
+            Reach our support team directly, send a query, share your feedback
+            or book one-on-one Google Meet session.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 bg-white">
+          <div className="lg:col-span-5 p-5 sm:p-6 bg-[#FCFCFA]/60 border-b lg:border-b-0 lg:border-r border-[#EFEFEA] flex items-center justify-center">
+            <div className="relative w-full aspect-[4/4.3] rounded-2xl overflow-hidden border border-[#EFEFEA] bg-white">
+              <Image
+                src={helpSupportImg}
+                alt="JobsAbroad Support Team"
+                fill
+                sizes="(max-width: 1024px) 100vw, 40vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-1.5 sm:gap-2 pb-4 border-b border-[#EFEFEA] overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFormState();
+                    setActiveTab("query");
+                  }}
+                  className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "query"
+                    ? "bg-black text-white border-black"
+                    : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
+                    }`}
+                >
+                  <IoChatbubbleEllipsesOutline size={13} />
+                  Send a Query
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFormState();
+                    setActiveTab("feedback");
+                  }}
+                  className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "feedback"
+                    ? "bg-black text-white border-black"
+                    : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
+                    }`}
+                >
+                  <IoStar size={13} />
+                  Share Feedback
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFormState();
+                    setActiveTab("meet");
+                  }}
+                  className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "meet"
+                    ? "bg-[#3B82F6] text-white border-[#3B82F6]"
+                    : "bg-[#FCFCFA] text-[#3B82F6] border-[#3B82F6]/40 hover:border-[#3B82F6]"
+                    }`}
+                >
+                  <IoVideocamOutline size={14} />
+                  Request a Google Meet
+                </button>
+              </div>
+
+              {errorMsg && (
+                <div className="mt-4 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-[12px] font-bold">
+                  {errorMsg}
+                </div>
+              )}
+
+              {submittedType ? (
+                <div className="my-7 rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-7 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-green-600 text-white flex items-center justify-center mx-auto mb-3">
+                    <IoCheckmarkCircle size={26} />
+                  </div>
+                  <h3 className="text-[17px] font-bold text-black">
+                    {submittedType === "query"
+                      ? "Query Sent Successfully!"
+                      : submittedType === "feedback"
+                        ? "Thank You for Your Feedback!"
+                        : "Google Meet Request Received!"}
+                  </h3>
+                  <p className="text-[12.5px] text-[#4A4A48] max-w-md mx-auto mt-1.5 leading-relaxed">
+                    {submittedType === "query"
+                      ? "Our team at support@thejobsabroad.com has received your query and will respond shortly."
+                      : submittedType === "feedback"
+                        ? "Your 5-star rating and message have been recorded to help us improve."
+                        : "We will email your Google Meet link shortly during our Monday – Saturday support hours."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFormState}
+                    className="mt-4 px-5 py-2 rounded-full bg-black text-white border border-black hover:bg-white hover:text-black text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                  >
+                    Send Another
+                  </button>
+                </div>
+              ) : activeTab === "query" ? (
+                /* TAB 1: SEND A QUERY */
+                <form onSubmit={handleSubmitQuery} className="mt-4 space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Your Email
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={queryEmail}
+                        onChange={(e) => setQueryEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Subject
+                      </label>
+                      <input
+                        type="text"
+                        value={querySubject}
+                        onChange={(e) => setQuerySubject(e.target.value)}
+                        placeholder="Application, profile, or general help"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                      Your Query
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      value={queryMessage}
+                      onChange={(e) => setQueryMessage(e.target.value)}
+                      placeholder="Write your question or issue here..."
+                      className="w-full p-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black resize-none"
+                    />
+                  </div>
+
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-6 py-2.5 rounded-full bg-black text-white border border-black hover:bg-[#3B82F6] hover:border-[#3B82F6] text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <IoSendOutline size={13} />
+                      {submitting ? "Sending..." : "Send Query"}
+                    </button>
+                  </div>
+                </form>
+              ) : activeTab === "feedback" ? (
+                /* TAB 2: SHARE FEEDBACK (MAX 5 STARS + MESSAGE) */
+                <form
+                  onSubmit={handleSubmitFeedback}
+                  className="mt-4 space-y-3.5"
+                >
+                  <div className="rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-3.5">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-black">
+                        Rate Us (Max 5 Stars)
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#EFEFEA] text-[11px] font-bold text-[#3B82F6]">
+                        {activeStar} / 5 · {RATING_LABELS[activeStar]}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const filled = star <= activeStar;
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setRating(star)}
+                            onMouseEnter={() => setHoverRating(star)}
+                            onMouseLeave={() => setHoverRating(0)}
+                            aria-label={`Rate ${star} stars`}
+                            className="p-1.5 rounded-xl bg-white border border-[#EFEFEA] hover:border-black transition-transform hover:scale-105 cursor-pointer"
+                          >
+                            {filled ? (
+                              <IoStar size={22} className="text-amber-400" />
+                            ) : (
+                              <IoStarOutline
+                                size={22}
+                                className="text-[#8A8A86]"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                      Your Feedback Message
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      value={feedbackMessage}
+                      onChange={(e) => setFeedbackMessage(e.target.value)}
+                      placeholder="Share your feedback with a short message..."
+                      className="w-full p-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black resize-none"
+                    />
+                  </div>
+
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-6 py-2.5 rounded-full bg-black text-white border border-black hover:bg-[#3B82F6] hover:border-[#3B82F6] text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <IoStar size={13} />
+                      {submitting ? "Submitting..." : "Submit Feedback"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                /* TAB 3: REQUEST A GOOGLE MEET */
+                <form onSubmit={handleSubmitMeet} className="mt-4 space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={meetName}
+                        onChange={(e) => setMeetName(e.target.value)}
+                        placeholder="Your name"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Email for Google Meet Link
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={meetEmail}
+                        onChange={(e) => setMeetEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Preferred Date (Mon – Sat)
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        min={new Date().toISOString().split("T")[0]}
+                        value={meetDate}
+                        onChange={(e) => setMeetDate(e.target.value)}
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                        Preferred Time
+                      </label>
+                      <select
+                        value={meetTime}
+                        onChange={(e) => setMeetTime(e.target.value)}
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                      >
+                        <option value="10:00 AM EST">10:00 AM EST</option>
+                        <option value="11:00 AM EST">11:00 AM EST</option>
+                        <option value="02:00 PM EST">02:00 PM EST</option>
+                        <option value="04:30 PM EST">04:30 PM EST</option>
+                        <option value="06:00 PM EST">06:00 PM EST</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10.5px] font-bold uppercase tracking-wider text-black mb-1">
+                      Discussion Topic
+                    </label>
+                    <input
+                      type="text"
+                      value={meetTopic}
+                      onChange={(e) => setMeetTopic(e.target.value)}
+                      placeholder="Profile help, job applications, or employer verification"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] focus:border-black outline-none text-[13px] text-black"
+                    />
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-bold text-[#4A4A48] flex items-center gap-1">
+                      <IoCalendarOutline size={14} className="text-[#3B82F6]" />
+                      15-min 1-on-1 Google Meet
+                    </span>
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="px-6 py-2.5 rounded-full bg-[#3B82F6] text-white border border-[#3B82F6] hover:bg-black hover:border-black text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <IoVideocamOutline size={14} />
+                      {submitting
+                        ? "Requesting..."
+                        : "Request a Google Meet"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            <div className="mt-5 pt-3.5 border-t border-[#EFEFEA] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#4A4A48]">
+              <span>
+                Need urgent assistance? Email us on{" "}
+                <a
+                  href={`mailto:${CONTACT_DETAILS.supportEmail}`}
+                  className="font-bold text-black hover:text-[#3B82F6] underline"
+                >
+                  {CONTACT_DETAILS.supportEmail}
+                </a>
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-black">
+                <IoTimeOutline size={13} className="text-[#3B82F6]" />
+                {CONTACT_DETAILS.hours}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 px-5 py-4 border-b border-slate-100 shrink-0">
-          <a
-            href={`mailto:${CONTACT.email}`}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full px-3 py-1.5 transition-colors"
-          >
-            <Mail size={13} className="text-[#004AAC]" /> {CONTACT.email}
-          </a>
-          <a
-            href={`tel:${CONTACT.phone.replace(/[^\d+]/g, "")}`}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full px-3 py-1.5 transition-colors"
-          >
-            <Phone size={13} className="text-[#004AAC]" /> {CONTACT.phone}
-          </a>
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5">
-            <Clock size={13} className="text-[#004AAC]" /> {CONTACT.hours}
-          </span>
-        </div>
+        <div className="px-6 sm:px-8 py-4 bg-[#FCFCFA] border-t border-[#EFEFEA]">
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4A4A48] text-center mb-2.5">
+            Contact us at
+          </p>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
-          {!authed ? (
-            <div className="flex flex-col items-center text-center py-10 px-4">
-              <div className="w-14 h-14 rounded-full bg-[#004AAC]/10 flex items-center justify-center mb-4">
-                <LogIn size={24} className="text-[#004AAC]" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 mb-1">
-                Sign in to reach us
-              </h3>
-              <p className="text-sm text-slate-500 mb-5 max-w-xs">
-                Sign in or create an account so we know where to send our reply.
-              </p>
-              <button
-                onClick={() => (onRequireAuth ? onRequireAuth() : onClose?.())}
-                className="px-5 py-2.5 text-sm font-bold text-white bg-[#004AAC] hover:bg-[#003882] rounded-xl transition-colors"
-              >
-                Sign In
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-2 mb-5">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => switchMode("query")}
-                  className={cls(
-                    "py-2.5 rounded-xl text-sm font-bold transition-all border disabled:opacity-60",
-                    mode === "query"
-                      ? "bg-[#004AAC] text-white border-[#004AAC] shadow-sm"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-300",
-                  )}
-                >
-                  Send a Query
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => switchMode("feedback")}
-                  className={cls(
-                    "py-2.5 rounded-xl text-sm font-bold transition-all border disabled:opacity-60",
-                    mode === "feedback"
-                      ? "bg-[#004AAC] text-white border-[#004AAC] shadow-sm"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-slate-300",
-                  )}
-                >
-                  Share Feedback
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-[12px]">
+            <a
+              href={CONTACT_DETAILS.phoneHref}
+              className="inline-flex items-center gap-2 font-bold text-black hover:text-[#3B82F6] transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+                <IoCallOutline size={14} />
+              </span>
+              <span>{CONTACT_DETAILS.phone}</span>
+            </a>
 
-              {submitted ? (
-                <div className="flex flex-col items-center text-center py-10 px-4">
-                  <div className="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center mb-4">
-                    <CheckCircle2 size={28} className="text-emerald-500" />
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900 mb-1">
-                    {submittedType === "query"
-                      ? "Query sent"
-                      : "Thanks for the feedback"}
-                  </h3>
-                  <p className="text-sm text-slate-500 mb-5 max-w-xs">
-                    {submittedType === "query"
-                      ? "We've got it — our team usually replies within 24 hours."
-                      : "We read every note. Really appreciate you taking the time."}
-                  </p>
-                  <button
-                    onClick={resetForm}
-                    className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#004AAC] bg-[#004AAC]/10 hover:bg-[#004AAC]/15 rounded-xl transition-colors"
-                  >
-                    <Plus size={14} /> Send another
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">
-                      Subject
-                    </label>
-                    <div className="flex flex-wrap gap-2 mb-2.5">
-                      {subjects.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setSubjectText(s)}
-                          className={cls(
-                            "px-3 py-1.5 text-xs font-semibold rounded-full border transition-all",
-                            subjectText === s
-                              ? "bg-[#004AAC] text-white border-[#004AAC]"
-                              : "bg-white text-slate-600 border-slate-200 hover:border-slate-400",
-                          )}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Or type your own subject..."
-                      value={subjectText}
-                      onChange={(e) => setSubjectText(e.target.value)}
-                      className="w-full px-4 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#004AAC]/40 focus:border-transparent transition-all"
-                    />
-                  </div>
+            <a
+              href={`mailto:${CONTACT_DETAILS.supportEmail}`}
+              className="inline-flex items-center gap-2 font-bold text-black hover:text-[#3B82F6] transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+                <IoMailOutline size={14} />
+              </span>
+              <span>{CONTACT_DETAILS.supportEmail}</span>
+            </a>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">
-                      Message
-                    </label>
-                    <textarea
-                      rows={5}
-                      placeholder={
-                        mode === "query"
-                          ? "Tell us what's going on — the more detail, the faster we can help."
-                          : "What's working well? What could be better?"
-                      }
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl resize-none placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#004AAC]/40 focus:border-transparent transition-all"
-                    />
-                  </div>
+            <a
+              href={`mailto:${CONTACT_DETAILS.infoEmail}`}
+              className="inline-flex items-center gap-2 font-bold text-black hover:text-[#3B82F6] transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+                <IoMailOutline size={14} />
+              </span>
+              <span>{CONTACT_DETAILS.infoEmail}</span>
+            </a>
 
-                  {error && (
-                    <p className="text-xs font-semibold text-red-500">
-                      {error}
-                    </p>
-                  )}
-
-                  <button
-                    onClick={handleSubmit}
-                    disabled={submitting}
-                    className="w-full flex items-center justify-center gap-2 py-3 text-sm font-bold text-white bg-[#004AAC] hover:bg-[#003882] rounded-xl transition-colors shadow-sm disabled:opacity-60"
-                  >
-                    {submitting ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      <Send size={15} />
-                    )}
-                    {submitting
-                      ? "Sending…"
-                      : mode === "query"
-                        ? "Send Query"
-                        : "Send Feedback"}
-                  </button>
-                </div>
-              )}
-
-              {mine.length > 0 && (
-                <div className="mt-8 pt-6 border-t border-slate-100">
-                  <p className="flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">
-                    <MessageSquareText size={13} /> Your recent messages
-                  </p>
-                  <div className="space-y-2">
-                    {mine.slice(0, 6).map((m) => (
-                      <div
-                        key={m.id}
-                        className="border border-slate-200 rounded-xl px-3.5 py-3"
-                      >
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-xs font-bold text-slate-800 truncate">
-                            {m.subject}
-                          </span>
-                          <StatusBadge status={m.status} />
-                        </div>
-                        <p className="text-xs text-slate-500 line-clamp-2 mb-1">
-                          {m.message}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 mt-1.5">
-                          <span className="text-[10px] text-slate-400 font-medium">
-                            {m.type === "query" ? "Query" : "Feedback"} ·{" "}
-                            {timeAgo(m.createdAt)}
-                          </span>
-                          {m.reply && (
-                            <button
-                              onClick={() => setViewReplyFor(m)}
-                              className="flex items-center gap-1 text-[11px] font-bold text-[#004AAC] hover:underline shrink-0"
-                            >
-                              <MessageCircle size={11} /> Read Reply
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+            <a
+              href={CONTACT_DETAILS.mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 font-bold text-black hover:text-[#3B82F6] transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+                <IoLocationOutline size={14} />
+              </span>
+              <span>{CONTACT_DETAILS.address}</span>
+            </a>
+          </div>
         </div>
       </div>
-
-      <ReplyModal item={viewReplyFor} onClose={() => setViewReplyFor(null)} />
-    </>,
-    document.body,
+    </div>
   );
 }

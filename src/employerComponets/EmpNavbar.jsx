@@ -136,7 +136,7 @@ export default function EmpNavbar() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className={`fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 md:px-14 h-20 transition-all duration-300 ${scrolled
-            ? "bg-[#FAFAF7]/90 backdrop-blur-md shadow-[0_2px_16px_rgba(0,0,0,0.05)]"
+            ? "bg-[#FCFCFA]/90 backdrop-blur-md shadow-[0_2px_16px_rgba(0,0,0,0.05)]"
             : "bg-transparent"
           }`}
       >
@@ -179,7 +179,7 @@ export default function EmpNavbar() {
           whileTap={{ scale: 0.92 }}
           className={`md:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-black/10 cursor-pointer transition-colors ${scrolled
               ? "bg-white/80 text-[#1A1A1A]"
-              : "bg-[#FAFAF7]/80 text-[#1A1A1A]"
+              : "bg-[#FCFCFA]/80 text-[#1A1A1A]"
             }`}
           onClick={() => setMobileOpen((o) => !o)}
           aria-label="Menu"
@@ -208,7 +208,7 @@ export default function EmpNavbar() {
             animate={{ x: 0 }}
             exit={{ x: "-100%" }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="md:hidden fixed top-0 left-0 bottom-0 z-50 w-[65vw] max-w-xs flex flex-col bg-[#FAFAF7] shadow-2xl"
+            className="md:hidden fixed top-0 left-0 bottom-0 z-50 w-[65vw] max-w-xs flex flex-col bg-[#FCFCFA] shadow-2xl"
           >
             <div className="flex items-center justify-between px-5 h-16 border-b border-black/[0.07] shrink-0">
               <a href="/employer" className="flex items-center">

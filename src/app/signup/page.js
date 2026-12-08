@@ -157,7 +157,7 @@ const Signup = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#FAFAF7] font-sans text-black">
+    <div className="relative min-h-screen w-full bg-[#FCFCFA] font-sans text-black">
       <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
         <header>
           <Link href="/" className="inline-block">
@@ -462,7 +462,7 @@ const Signup = () => {
             transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             className="mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/15 bg-white p-5 sm:p-6 md:max-w-none"
           >
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-black/15 bg-[#FAFAF7] px-3 py-1 text-[11px] font-bold tracking-wider text-black uppercase">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-black/15 bg-[#FCFCFA] px-3 py-1 text-[11px] font-bold tracking-wider text-black uppercase">
               <span className="h-2 w-2 rounded-full bg-[#0A84FF]" />
               How it works
             </span>
@@ -495,7 +495,7 @@ const Signup = () => {
               ))}
             </ol>
 
-            <p className="mt-4 rounded-xl bg-[#FAFAF7] px-4 py-2.5 text-xs font-medium text-black/80">
+            <p className="mt-4 rounded-xl bg-[#FCFCFA] px-4 py-2.5 text-xs font-medium text-black/80">
               100% money-back guarantee: if we don&apos;t deliver, you get a
               full refund.
             </p>

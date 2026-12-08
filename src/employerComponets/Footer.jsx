@@ -95,7 +95,7 @@ export default function Footer() {
 
   return (
     <footer
-      className="relative w-full bg-[#FAFAF7] px-3 pt-4 pb-6 text-black sm:px-6"
+      className="relative w-full bg-[#FCFCFA] px-3 pt-4 pb-6 text-black sm:px-6"
       style={{ fontFamily: "'Sora', sans-serif" }}
     >
       <link
@@ -108,13 +108,12 @@ export default function Footer() {
         whileInView={{ y: 0, opacity: 1 }}
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.65, ease }}
-        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FAFAF7]"
+        className="relative mx-auto max-w-7xl overflow-hidden rounded-[24px] border border-black/15 border-t-[7px] border-t-[#0D0D0D] bg-[#FCFCFA]"
       >
         <CuteRightRibbon />
 
         <div className="relative z-10 px-5 py-12 sm:px-10 sm:py-14 lg:px-12">
           <div className="grid grid-cols-1 gap-x-4 gap-y-8 border-b border-black/12 pb-10 min-[400px]:grid-cols-2 min-[450px]:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)] sm:gap-x-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)_minmax(0,0.75fr)_minmax(0,1.15fr)]">
-            {/* Brand + CTA */}
             <div className="col-span-full space-y-4 lg:col-span-1">
               <button
                 type="button"
@@ -138,17 +137,16 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={handlePostJobClick}
-                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FAFAF7] transition-colors hover:bg-[#3B82F6] border-none cursor-pointer"
+                  className="group inline-flex items-center gap-3 rounded-full bg-[#0D0D0D] px-5 py-2.5 text-xs font-semibold text-[#FCFCFA] transition-colors hover:bg-[#3B82F6] border-none cursor-pointer"
                 >
                   <span>Post a Job</span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-transform group-hover:rotate-45">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FCFCFA] text-black transition-transform group-hover:rotate-45">
                     <FiArrowUpRight size={13} />
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* For Employers */}
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-widest text-black">
                 For Employers
@@ -193,7 +191,6 @@ export default function Footer() {
               </ul>
             </div>
 
-            {/* Company */}
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-widest text-black">
                 Company
@@ -228,7 +225,6 @@ export default function Footer() {
               </ul>
             </div>
 
-            {/* Reach Us */}
             <div className="min-w-0 space-y-3.5 min-[400px]:col-span-2 min-[450px]:col-span-1">
               <p className="text-[11px] font-bold uppercase tracking-widest text-black">
                 Reach Us

@@ -278,7 +278,7 @@ const HowItWorksPanel = ({ open, onClose }) => (
                     }`}
                 >
                   <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:h-10 sm:w-10 ${step.highlight ? "bg-[#FAFAF7]" : "bg-white/15"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:h-10 sm:w-10 ${step.highlight ? "bg-[#FCFCFA]" : "bg-white/15"
                       }`}
                     style={step.highlight ? { color: BRAND_BLUE } : undefined}
                   >
@@ -298,7 +298,7 @@ const HowItWorksPanel = ({ open, onClose }) => (
 
             <button
               onClick={onClose}
-              className="mt-10 w-full cursor-pointer rounded-full bg-[#FAFAF7] px-8 py-3.5 text-sm font-bold transition-colors hover:bg-black hover:text-[#FAFAF7] sm:w-auto"
+              className="mt-10 w-full cursor-pointer rounded-full bg-[#FCFCFA] px-8 py-3.5 text-sm font-bold transition-colors hover:bg-black hover:text-[#FCFCFA] sm:w-auto"
               style={{ color: BRAND_BLUE }}
             >
               Got It — Let&apos;s Start
@@ -313,16 +313,16 @@ const HowItWorksPanel = ({ open, onClose }) => (
 function GalleryCard({ item, onOpenDetails, compact = false }) {
   if (item.type === "dark") {
     return (
-      <div className={`flex aspect-[4/4.6] w-full shrink-0 flex-col justify-between border border-black bg-[#111111] text-[#FAFAF7] ${compact ? "rounded-[20px] p-3.5" : "rounded-[26px] p-5"}`}>
+      <div className={`flex aspect-[4/4.6] w-full shrink-0 flex-col justify-between border border-black bg-[#111111] text-[#FCFCFA] ${compact ? "rounded-[20px] p-3.5" : "rounded-[26px] p-5"}`}>
         <div className="flex items-center justify-between">
-          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-[#FAFAF7]">
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-[#FCFCFA]">
             {item.eyebrow}
           </span>
           <button
             type="button"
             onClick={onOpenDetails}
             aria-label={item.title}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-[#FAFAF7] transition-colors hover:bg-[#0A84FF]"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-[#FCFCFA] transition-colors hover:bg-[#0A84FF]"
           >
             <ArrowUpRight />
           </button>
@@ -332,10 +332,10 @@ function GalleryCard({ item, onOpenDetails, compact = false }) {
           <p className={`font-[family-name:var(--font-serif)] text-[#0A84FF] ${compact ? "text-3xl" : "text-4xl xl:text-5xl"}`}>
             {item.stat}
           </p>
-          <p className={`mt-2 font-[family-name:var(--font-serif)] leading-snug text-[#FAFAF7] ${compact ? "text-base" : "text-xl"}`}>
+          <p className={`mt-2 font-[family-name:var(--font-serif)] leading-snug text-[#FCFCFA] ${compact ? "text-base" : "text-xl"}`}>
             {item.title}
           </p>
-          <p className={`mt-1.5 leading-relaxed text-[#FAFAF7]/80 ${compact ? "text-[11px] leading-snug" : "text-xs"}`}>
+          <p className={`mt-1.5 leading-relaxed text-[#FCFCFA]/80 ${compact ? "text-[11px] leading-snug" : "text-xs"}`}>
             {item.description}
           </p>
         </div>
@@ -354,14 +354,14 @@ function GalleryCard({ item, onOpenDetails, compact = false }) {
             type="button"
             onClick={onOpenDetails}
             aria-label={item.title}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#FAFAF7] text-black transition-colors hover:bg-black hover:text-[#FAFAF7]"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#FCFCFA] text-black transition-colors hover:bg-black hover:text-[#FCFCFA]"
           >
             <ArrowUpRight />
           </button>
         </div>
 
         <div>
-          <p className={`font-[family-name:var(--font-serif)] text-[#FAFAF7] ${compact ? "text-3xl" : "text-4xl xl:text-5xl"}`}>
+          <p className={`font-[family-name:var(--font-serif)] text-[#FCFCFA] ${compact ? "text-3xl" : "text-4xl xl:text-5xl"}`}>
             {item.stat}
           </p>
           <p className={`mt-2 font-[family-name:var(--font-serif)] leading-snug text-white ${compact ? "text-base" : "text-xl"}`}>
@@ -385,20 +385,20 @@ function GalleryCard({ item, onOpenDetails, compact = false }) {
         className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
       />
       <div className="absolute top-3 right-3 flex items-center gap-1.5">
-        <span className="rounded-full border border-black/10 bg-[#FAFAF7]/95 px-2.5 py-1 text-[11px] font-medium text-black">
+        <span className="rounded-full border border-black/10 bg-[#FCFCFA]/95 px-2.5 py-1 text-[11px] font-medium text-black">
           {item.tag}
         </span>
         <button
           type="button"
           onClick={onOpenDetails}
           aria-label={item.label}
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-[#FAFAF7]/95 text-black transition-colors hover:bg-[#0A84FF] hover:text-white"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-[#FCFCFA]/95 text-black transition-colors hover:bg-[#0A84FF] hover:text-white"
         >
           <ArrowUpRight />
         </button>
       </div>
       <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between">
-        <span className={`rounded-full border border-black/10 bg-[#FAFAF7]/95 font-medium text-black ${compact ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
+        <span className={`rounded-full border border-black/10 bg-[#FCFCFA]/95 font-medium text-black ${compact ? "px-2.5 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs"}`}>
           {item.label}
         </span>
       </div>
@@ -427,7 +427,7 @@ const WhyJobsAbroad = () => {
   return (
     <section
       id="why-us"
-      className="relative w-full overflow-x-clip bg-[#FAFAF7] text-black"
+      className="relative w-full overflow-x-clip bg-[#FCFCFA] text-black"
     >
       <style jsx global>{`
         @keyframes whyMarqueeUp {
@@ -595,7 +595,7 @@ const WhyJobsAbroad = () => {
               </button>
               <Link
                 href="/login"
-                className="rounded-full border border-black/20 bg-white px-6 py-3 text-sm font-medium text-black transition-colors hover:border-black hover:bg-black hover:text-[#FAFAF7]"
+                className="rounded-full border border-black/20 bg-white px-6 py-3 text-sm font-medium text-black transition-colors hover:border-black hover:bg-black hover:text-[#FCFCFA]"
               >
                 Get Your Consultant
               </Link>
@@ -611,11 +611,11 @@ const WhyJobsAbroad = () => {
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 left-0 z-20 h-16 bg-gradient-to-b from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent"
+              className="pointer-events-none absolute top-0 right-0 left-0 z-20 h-16 bg-gradient-to-b from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 h-16 bg-gradient-to-t from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent"
+              className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 h-16 bg-gradient-to-t from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent"
             />
 
             <div className="grid h-full grid-cols-2 gap-4">
@@ -716,7 +716,7 @@ const WhyJobsAbroad = () => {
               </button>
               <Link
                 href="/login"
-                className="rounded-full border border-black/20 bg-white px-3.5 py-2 text-xs font-medium whitespace-nowrap text-black transition-colors hover:bg-black hover:text-[#FAFAF7]"
+                className="rounded-full border border-black/20 bg-white px-3.5 py-2 text-xs font-medium whitespace-nowrap text-black transition-colors hover:bg-black hover:text-[#FCFCFA]"
               >
                 Get Your Consultant
               </Link>
@@ -726,11 +726,11 @@ const WhyJobsAbroad = () => {
           <div className="why-gallery-h relative mt-8 pb-12 min-[750px]:hidden">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 bottom-0 left-0 z-20 w-10 bg-gradient-to-r from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent sm:w-16"
+              className="pointer-events-none absolute top-0 bottom-0 left-0 z-20 w-10 bg-gradient-to-r from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent sm:w-16"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 bottom-0 z-20 w-10 bg-gradient-to-l from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent sm:w-16"
+              className="pointer-events-none absolute top-0 right-0 bottom-0 z-20 w-10 bg-gradient-to-l from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent sm:w-16"
             />
 
             <div className="space-y-4 overflow-hidden">
@@ -755,11 +755,11 @@ const WhyJobsAbroad = () => {
           <div className="why-gallery-wrap relative hidden h-[560px] overflow-hidden min-[750px]:block min-[780px]:h-[600px]">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 left-0 z-20 h-12 bg-gradient-to-b from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent"
+              className="pointer-events-none absolute top-0 right-0 left-0 z-20 h-12 bg-gradient-to-b from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 h-12 bg-gradient-to-t from-[#FAFAF7] via-[#FAFAF7]/80 to-transparent"
+              className="pointer-events-none absolute right-0 bottom-0 left-0 z-20 h-12 bg-gradient-to-t from-[#FCFCFA] via-[#FCFCFA]/80 to-transparent"
             />
             <div
               className="why-loop-up flex flex-col gap-4 pb-4 min-[780px]:hidden"

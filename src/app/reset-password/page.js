@@ -425,7 +425,6 @@ const ResetPassword = () => {
         </div>
       </div>
 
-      {/* Right panel — form */}
       <div className="relative z-10 w-full md:w-1/2 flex items-center justify-center px-6 sm:px-10 lg:px-16 py-10 md:py-12 -mt-8 md:mt-0 rounded-t-3xl md:rounded-none bg-white">
         <Suspense
           fallback={
