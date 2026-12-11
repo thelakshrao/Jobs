@@ -21,7 +21,10 @@ import ResumeCenterCard from "@/profileComponents/ResumeCenterCard";
 import DashboardFooterLinks from "@/dashboardComponents/DashboardFooterLinks";
 import { computeCompletedItems } from "@/lib/Computecompleteditems";
 
-// One overlay shared by both modals (was two copy-pasted blocks)
+// Strength keys that live inside another section of the card
+const SECTION = { photo: "basicInfo", links: "basicInfo" };
+
+// One overlay shared by both modals
 const Overlay = ({ onClose, children }) => (
   <div
     className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/45"
@@ -40,7 +43,7 @@ const Overlay = ({ onClose, children }) => (
 function AuthButtons({ className = "" }) {
   const router = useRouter();
   return [
-    ["Sign in", "/login", `text-white hover:opacity-90`],
+    ["Sign in", "/login", "text-white hover:opacity-90"],
     ["Sign up", "/signup", "border border-[#E5E5DF] text-[#333332] bg-white hover:bg-[#FCFCFA]"],
   ].map(([label, href, cls]) => (
     <button
@@ -93,10 +96,11 @@ function StrengthModal({ onClose, completedItems, onImprove }) {
         </button>
       </div>
       <ProfileStrength
+        defaultOpen
         completedItems={completedItems}
-        onImprove={() => {
+        onImprove={(k) => {
           onClose();
-          onImprove();
+          onImprove(k);
         }}
       />
     </Overlay>
@@ -127,7 +131,6 @@ export default function ProfileSlugPage() {
       try {
         const slugSnap = await getDoc(doc(db, "slugs", slug));
         const target = slugSnap.data()?.uid;
-        // profile + viewer docs fetched in parallel (was one after the other)
         const [snap, viewerSnap] = await Promise.all([
           target && getDoc(doc(db, "users", target)),
           me && me !== target && getDoc(doc(db, "users", me)),
@@ -172,7 +175,7 @@ export default function ProfileSlugPage() {
     about,
     experiences,
     educations,
-    projects, // new: strength can now check projects
+    projects,
     resumeURL,
   });
 
@@ -181,10 +184,10 @@ export default function ProfileSlugPage() {
     return !isLoggedIn;
   };
 
-  // "Improve profile" jumps to the first missing section (ids: sec-<strength key>)
-  const goToMissing = () => {
-    const key = STRENGTH_ITEMS.find((i) => !completedItems[i.key])?.key;
-    const el = key && document.getElementById(`sec-${key}`);
+  // Row click passes its key; "Improve profile" passes nothing, so use the first missing item
+  const goToMissing = (k) => {
+    const key = typeof k === "string" ? k : STRENGTH_ITEMS.find((i) => !completedItems[i.key])?.key;
+    const el = key && document.getElementById(`sec-${SECTION[key] || key}`);
     el
       ? el.scrollIntoView({ behavior: "smooth", block: "center" })
       : window.scrollTo({ top: 0, behavior: "smooth" });

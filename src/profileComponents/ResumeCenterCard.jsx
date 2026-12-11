@@ -15,13 +15,14 @@ import {
     EXPERIENCE_OPTIONS, SALARY_OPTIONS, AVAILABILITY_OPTIONS, EDU_TYPE_GRADUATE,
     NativeSelect, StreamField, KeywordPicker, PhoneField, LocationField, RolePicker,
 } from "./shared";
-import { STRENGTH_ITEMS } from "./ProfileStrength";
+import { getStrength } from "./ProfileStrength";
+import { uploadResumePdf } from "@/lib/cloudinary";
 import { getSummary } from "@/lib/Computecompleteditems";
 import { usePhotoUpload } from "@/hooks/Usephotoupload";
+import { SKILL_GROUPS, norm, findSkill, displayName, groupOf, suggestSkills } from "@/lib/skills";
+import { loadCommunitySkills, loadCompanies, submitSkill } from "@/lib/suggestions";
 
 const BLUE = "#3B82F6";
-const CLOUD = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
 const INPUT = "w-full rounded-xl px-3 py-2 text-sm bg-white border border-[#E5E5DF] outline-none focus:border-[#3B82F6]";
 const PILL = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white text-[#333332] border border-[#EFEFEA] max-w-full";
@@ -45,18 +46,7 @@ const BLANK = {
     edu: { type: "", institution: "", stream: "", startYear: "", endYear: "", percentage: "" },
 };
 
-const GROUPS = {
-    Languages: "javascript,typescript,python,java,c,c++,c#,go,golang,rust,php,kotlin,swift,dart,ruby,sql,bash",
-    Frontend: "react,react.js,reactjs,next.js,nextjs,vue,angular,svelte,html,css,sass,tailwind,tailwind css,bootstrap,redux,framer motion",
-    Backend: "node.js,nodejs,node,express,express.js,django,flask,fastapi,spring boot,rest api,rest apis,graphql,oauth,oauth 2.0,jwt",
-    Databases: "mysql,postgresql,postgres,mongodb,firebase,firestore,redis,sqlite,qdrant,supabase",
-    "AI / ML": "ai,ml,machine learning,rag,llm,embeddings,vector search,tensorflow,pytorch,pandas,numpy,nlp,langchain",
-    "DevOps & tools": "docker,kubernetes,git,github,ci/cd,vercel,aws,azure,gcp,linux,nginx,figma,postman",
-    Concepts: "oop,dsa,data structures,algorithms,system design,agile",
-};
-const LOOKUP = {};
-Object.entries(GROUPS).forEach(([g, s]) => s.split(",").forEach((k) => (LOOKUP[k] = g)));
-const groupOf = (s) => LOOKUP[s.toLowerCase().trim()] || "Other";
+const MAX_SKILLS = 25;
 
 const lines = (t = "") => t.split("\n").map((l) => l.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
 const url = (u) => (/^https?:\/\//.test(u) ? u : `https://${u}`);
@@ -84,15 +74,6 @@ const grade = (v) => {
     return !isNaN(n) && n <= 10 && !s.includes("%") ? `CGPA ${s} / 10` : `${s.replace("%", "")}%`;
 };
 
-async function uploadPdf(file) {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("upload_preset", PRESET);
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/raw/upload`, { method: "POST", body: fd });
-    if (!res.ok) throw new Error("upload");
-    const d = await res.json();
-    return { url: d.secure_url, name: file.name, size: file.size };
-}
 const kb = (b) => (b ? (b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`) : "PDF document");
 
 const IconBtn = ({ Icon, label, onClick, danger }) => (
@@ -131,6 +112,43 @@ function Fields({ d, set, fields }) {
             {o.max && <span className="block text-right text-[11px] text-[#6B7280] mt-0.5">{(d[k] || "").length} / {o.max}</span>}
         </label>
     ));
+}
+
+// Input with a suggestion list underneath. items: [{ label, hint }]. The list sits in the
+// page flow (not floating), so the card's rounded overflow never clips it.
+function Suggest({ value, set, items, onPick, ph, label, onEnter, onOpen, after }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <div className="min-w-0 flex-1">
+            <div className="flex gap-2">
+                <input
+                    value={value} aria-label={label} placeholder={ph} autoComplete="off"
+                    onFocus={() => { setOpen(true); onOpen?.(); }}
+                    onBlur={() => setOpen(false)}
+                    onChange={(e) => { set(e.target.value); setOpen(true); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter?.(); } }}
+                    className={`${INPUT} flex-1 min-w-0`}
+                />
+                {after}
+            </div>
+            {open && items.length > 0 && (
+                <ul className="mt-1 max-h-56 overflow-auto rounded-xl bg-white border border-[#E5E5DF] py-1">
+                    {items.map((it) => (
+                        <li key={it.label}>
+                            <button
+                                type="button"
+                                onMouseDown={(e) => { e.preventDefault(); onPick(it); setOpen(false); }}
+                                className="w-full flex items-center justify-between gap-3 px-3 py-1.5 text-left text-[13px] text-[#141413] hover:bg-[#F2F2EC] cursor-pointer"
+                            >
+                                <span className="truncate">{it.label}</span>
+                                {it.hint && <span className="text-[11px] text-[#6B7280] shrink-0">{it.hint}</span>}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
 }
 
 function Clamp({ text }) {
@@ -184,6 +202,9 @@ export default function ResumeCenterCard({
     const [pd, setPd] = useState({});
     const [lang, setLang] = useState("");
     const [skill, setSkill] = useState("");
+    const [pending, setPending] = useState(null); // a skill we don't know yet: { name, group, newGroup }
+    const [community, setCommunity] = useState([]); // approved skills added by other people
+    const [companies, setCompanies] = useState([]);
     const [uploading, setUploading] = useState(false);
     const fileRef = useRef(null);
     const photoRef = useRef(null);
@@ -214,13 +235,23 @@ export default function ResumeCenterCard({
     const place = [profile.city, profile.state, profile.country].filter(Boolean).join(", ") || profile.location || "";
     const resume = profile.resume || (profile.resumeURL && { url: profile.resumeURL, name: "Resume.pdf" }) || null;
     const skills = about.skills || [];
+    const custom = about.customSkills || {};
     const langs = list(about.languages);
     const roles = about.lookingForRoles || [];
     const showPhoto = profile.photoURL && (isOwner || profile.showPhotoToRecruiters !== false);
-    const strength = Math.round((100 * STRENGTH_ITEMS.filter((i) => completedItems[i.key]).length) / STRENGTH_ITEMS.length);
+    const strength = getStrength(completedItems);
     const len = (pd.description || "").trim().length;
-    const groups = [...Object.keys(GROUPS), "Other"].map((g) => [g, skills.filter((s) => groupOf(s) === g)]).filter(([, l]) => l.length);
+    const order = [...new Set([...SKILL_GROUPS, ...Object.values(custom), "Other"])];
+    const groups = order.map((g) => [g, skills.filter((s) => groupOf(s, custom) === g)]).filter(([, l]) => l.length);
     const flat = groups.length === 1 && groups[0][0] === "Other";
+
+    // Suggestions: skills (library + approved community skills) and companies (public `companies` collection)
+    const skillItems = suggestSkills(skill, community, 8, skills.map(norm))
+        .map((s) => ({ label: s.name, hint: s.group, group: s.group, community: s.community }));
+    const cq = (exp.draft.company || "").toLowerCase().trim();
+    const companyItems = !cq ? [] : companies
+        .filter((c) => c.toLowerCase().includes(cq) && c.toLowerCase() !== cq)
+        .slice(0, 6).map((c) => ({ label: c }));
 
     const salary = about.expectedSalary && (isOwner || !about.hideSalaryOnPublic)
         ? about.expectedSalary + (isOwner && about.hideSalaryOnPublic ? " (hidden from recruiters)" : "")
@@ -286,13 +317,30 @@ export default function ResumeCenterCard({
         setLang("");
     };
 
-    const saveSkills = async (next) => {
-        if (await save({ about: { ...about, skills: next } })) setAbout((a) => ({ ...a, skills: next }));
+    // ── skills ──
+    const saveSkills = async (next, own) => {
+        const nextAbout = { ...about, skills: next, ...(own && { customSkills: { ...custom, [own.name]: own.group } }) };
+        if (await save({ about: nextAbout })) setAbout(nextAbout);
     };
-    const addSkill = () => {
-        const t = skill.trim();
+    const addSkill = (name, own) => {
         setSkill("");
-        if (t && skills.length < 25 && !skills.some((s) => s.toLowerCase() === t.toLowerCase())) saveSkills([...skills, t]);
+        setPending(null);
+        if (skills.some((s) => norm(s) === norm(name))) return;
+        if (skills.length >= MAX_SKILLS) return setErr(`You can add up to ${MAX_SKILLS} skills.`);
+        saveSkills([...skills, name], own);
+    };
+    // Enter / Add button: known skill → add it (with the proper spelling); unknown → ask for a category
+    const submitSkillText = () => {
+        const t = skill.trim();
+        if (!t) return;
+        const known = findSkill(t, community);
+        if (known) addSkill(known.name, known.community || !known.keys ? { name: known.name, group: known.group } : undefined);
+        else setPending({ name: t, group: "Other", newGroup: "" });
+    };
+    const confirmPending = () => {
+        const group = (pending.group === "__new" ? pending.newGroup : pending.group).trim() || "Other";
+        submitSkill(pending.name, group, uid); // goes to the review list for everyone else
+        addSkill(pending.name, { name: pending.name, group });
     };
     const toggleFresher = async () => {
         const next = { ...about, isFresher: !about.isFresher };
@@ -306,7 +354,7 @@ export default function ResumeCenterCard({
         setUploading(true);
         setErr("");
         try {
-            const r = await uploadPdf(file);
+            const r = await uploadResumePdf(file);
             if (await save({ resume: r, resumeURL: r.url })) {
                 setProfile((p) => ({ ...p, resume: r, resumeURL: r.url }));
                 onResumeChange?.(r.url);
@@ -380,8 +428,17 @@ export default function ResumeCenterCard({
                     {exp.idx !== null && (
                         <FormBox>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Fields d={exp.draft} set={exp.set} fields={[["title", "Role / internship title"]]} />
+                                <div className="min-w-0">
+                                    <span className="block text-xs font-semibold text-[#4A4A48] mb-1">Company</span>
+                                    <Suggest
+                                        value={exp.draft.company || ""} set={(v) => exp.set("company", v)} label="Company"
+                                        items={companyItems} onPick={(it) => exp.set("company", it.label)}
+                                        onOpen={() => loadCompanies().then(setCompanies)} ph="Start typing a company name"
+                                    />
+                                </div>
                                 <Fields d={exp.draft} set={exp.set} fields={[
-                                    ["title", "Role / internship title"], ["company", "Company"], ["location", "Location (optional)"],
+                                    ["location", "Location (optional)"],
                                     ["startDate", "Start month", { type: "month" }],
                                     ["endDate", "End month", { type: "month", off: exp.draft.current }],
                                 ]} />
@@ -492,29 +549,63 @@ export default function ResumeCenterCard({
         },
 
         {
-            id: "skills", title: "Technical skills", has: skills.length > 0,
+            id: "skills", title: "Skills", has: skills.length > 0,
             action: pencil("Edit skills", () => setEditing("skills"), editing !== "skills"),
             body: (
                 <>
                     {editing === "skills" && (
-                        <div className="flex gap-2 mb-3">
-                            <input value={skill} aria-label="New skill" placeholder="Type a skill and press Enter" onChange={(e) => setSkill(e.target.value)}
-                                onKeyDown={(e) => e.key === "Enter" && addSkill()} className={`${INPUT} flex-1 min-w-0`} />
-                            <button type="button" onClick={addSkill} className={BTN_DARK}>Add</button>
-                            <button type="button" onClick={() => setEditing(null)} className={BTN_CANCEL}>Done</button>
+                        <div className="mb-3 flex flex-col gap-2">
+                            <Suggest
+                                value={skill} set={(v) => { setSkill(v); setPending(null); }} label="New skill"
+                                ph="Type a skill, e.g. Welding, Nursing, React, Driving"
+                                items={skillItems}
+                                onPick={(it) => addSkill(it.label, it.community ? { name: it.label, group: it.group } : undefined)}
+                                onEnter={submitSkillText}
+                                onOpen={() => loadCommunitySkills().then(setCommunity)}
+                                after={<>
+                                    <button type="button" onClick={submitSkillText} className={BTN_DARK}>Add</button>
+                                    <button type="button" onClick={() => { setEditing(null); setSkill(""); setPending(null); }} className={BTN_CANCEL}>Done</button>
+                                </>}
+                            />
+                            {pending && (
+                                <FormBox>
+                                    <p className="text-xs text-[#4A4A48] break-words">
+                                        <b className="text-[#141413]">{pending.name}</b> isn't in our list yet. Choose where it belongs and we'll add it to your profile.
+                                    </p>
+                                    <select
+                                        value={pending.group} aria-label="Skill category" className={INPUT}
+                                        onChange={(e) => setPending({ ...pending, group: e.target.value })}
+                                    >
+                                        {[...SKILL_GROUPS, "Other"].map((g) => <option key={g} value={g}>{g}</option>)}
+                                        <option value="__new">+ Create a new category…</option>
+                                    </select>
+                                    {pending.group === "__new" && (
+                                        <input
+                                            value={pending.newGroup} maxLength={40} placeholder="New category name" aria-label="New category name"
+                                            onChange={(e) => setPending({ ...pending, newGroup: e.target.value })} className={INPUT}
+                                        />
+                                    )}
+                                    <div className="flex gap-2">
+                                        <button type="button" disabled={saving || (pending.group === "__new" && !pending.newGroup.trim())} onClick={confirmPending} className={BTN_DARK}>
+                                            <IoCheckmarkOutline size={14} /> Add skill
+                                        </button>
+                                        <button type="button" onClick={() => setPending(null)} className={BTN_CANCEL}>Cancel</button>
+                                    </div>
+                                </FormBox>
+                            )}
                         </div>
                     )}
                     {skills.length > 0 ? (
                         <div className="flex flex-col gap-2.5 min-w-0">
                             {groups.map(([g, items]) => (
                                 <div key={g} className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3 min-w-0">
-                                    {!flat && <span className="sm:w-28 shrink-0 text-xs font-semibold text-[#6B7280] sm:pt-1">{g}</span>}
+                                    {!flat && <span className="sm:w-36 shrink-0 text-xs font-semibold text-[#6B7280] sm:pt-1">{g}</span>}
                                     <div className="flex flex-wrap gap-1.5 min-w-0">
                                         {items.map((s) => (
                                             <span key={s} className={CHIP}>
-                                                <span className="break-words">{s}</span>
+                                                <span className="break-words">{displayName(s)}</span>
                                                 {editing === "skills" && (
-                                                    <button type="button" aria-label={`Remove ${s}`} onClick={() => saveSkills(skills.filter((x) => x !== s))} className="text-red-600 font-bold cursor-pointer shrink-0">×</button>
+                                                    <button type="button" aria-label={`Remove ${displayName(s)}`} onClick={() => saveSkills(skills.filter((x) => x !== s))} className="text-red-600 font-bold cursor-pointer shrink-0">×</button>
                                                 )}
                                             </span>
                                         ))}
@@ -753,10 +844,16 @@ export default function ResumeCenterCard({
                             <a href={`mailto:${profile.email}`} className={`${PILL} hover:bg-[#F2F2EC]`}><IoMailOutline size={13} className="text-[#6B7280] shrink-0" /><span className="truncate">{profile.email}</span></a>
                         ) : (
                             <button type="button" onClick={() => !onAuthRequired?.() && setRevealed(true)} className={`${PILL} font-semibold text-[#141413] hover:bg-[#F2F2EC] cursor-pointer`}>
-                                <IoMailOutline size={13} className="text-[#3B82F6] shrink-0" /> Show email
+                                <IoMailOutline size={13} className="text-[#3B82F6] shrink-0" /> Show contact
                             </button>
                         ))}
-                        {isOwner && profile.phone && <span className={PILL}><IoCallOutline size={13} className="text-[#6B7280] shrink-0" />{[profile.countryCode, profile.phone].filter(Boolean).join(" ")}</span>}
+                        {profile.phone && (isOwner || revealed) ? (
+                            <span className={PILL}><IoCallOutline size={13} className="text-[#6B7280] shrink-0" />{[profile.countryCode, profile.phone].filter(Boolean).join(" ")}</span>
+                        ) : isOwner && (
+                            <button type="button" onClick={openHeader} className={`${PILL} font-semibold text-[#3B82F6] hover:bg-[#F2F2EC] cursor-pointer`}>
+                                <IoCallOutline size={13} className="shrink-0" /> + Add phone
+                            </button>
+                        )}
                         {LINKS.map(([k, Icon, label]) => profile[k] && (
                             <a key={k} href={url(profile[k])} target="_blank" rel="noreferrer" title={label} aria-label={label} className={`${PILL} hover:bg-[#F2F2EC]`}>
                                 <Icon size={13} className="shrink-0" /><span className="hidden sm:inline">{label}</span>

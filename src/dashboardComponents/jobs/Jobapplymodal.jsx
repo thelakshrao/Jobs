@@ -3,123 +3,97 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { auth, db } from "@/lib/firebase";
 import {
-  doc,
-  getDoc,
-  addDoc,
-  updateDoc,
-  increment,
-  collection,
-  query,
-  where,
-  getDocs,
+  doc, getDoc, setDoc, addDoc, updateDoc, increment,
+  collection, query, where, getDocs,
 } from "firebase/firestore";
 import {
-  X,
-  MapPin,
-  User,
-  Mail,
-  Phone,
-  FileText,
-  Eye,
-  Pencil,
-  Flag,
-  CheckCircle2,
-  Upload,
+  X, MapPin, User, Mail, Phone, FileText, Eye, Pencil, Flag, CheckCircle2, Upload,
 } from "lucide-react";
+import { uploadResumePdf } from "@/lib/cloudinary";
 import PolicyPanel from "@/components/Policypanel";
 import policyContent from "@/components/Policycontent";
 
-const BLUE = "#004aac";
+const BLUE = "#3B82F6";
+
+const CONTACT_FIELDS = [
+  { key: "name", icon: User, label: "Full Name", ph: "Your full name", req: true },
+  { key: "email", icon: Mail, label: "Email", ph: "Your email", req: true },
+  { key: "phone", icon: Phone, label: "Phone Number", ph: "+91 9876543210", req: true },
+  { key: "location", icon: MapPin, label: "Location", ph: "City, Country", req: false },
+];
 
 export default function JobApplyModal({ job, onClose, onApplied }) {
   const [profile, setProfile] = useState(null);
-  const [resumeURL, setResumeURL] = useState("");
-  const [resumeFile, setResumeFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [applied, setApplied] = useState(false);
-  const [alreadyApplied, setAlreadyApplied] = useState(false);
-  const [editingContact, setEditingContact] = useState(false);
-  const [editName, setEditName] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editPhone, setEditPhone] = useState("");
-  const [editLocation, setEditLocation] = useState("");
-  const [mounted, setMounted] = useState(false);
-  const [activePolicyPanel, setActivePolicyPanel] = useState(null); // null | "privacy" | "terms"
+  const [contact, setContact] = useState({ name: "", email: "", phone: "", location: "" });
+  const [resume, setResume] = useState({ url: "", name: "" });
+  const [state, setState] = useState({ uploading: false, submitting: false, applied: false, already: false, editing: false, mounted: false });
+  const [error, setError] = useState("");
+  const [policy, setPolicy] = useState(null);
+
+  const patch = (obj) => setState((s) => ({ ...s, ...obj }));
 
   useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
+    patch({ mounted: true });
+    const user = auth.currentUser;
+    if (!user) return;
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      const user = auth.currentUser;
-      if (!user) return;
-      const existing = await getDocs(
-        query(
-          collection(db, "applications"),
-          where("jobId", "==", job.id),
-          where("applicantUid", "==", user.uid),
-        ),
-      );
-      if (!existing.empty) {
-        setAlreadyApplied(true);
-        return;
-      }
+    (async () => {
+      const dup = await getDocs(query(collection(db, "applications"), where("jobId", "==", job.id), where("applicantUid", "==", user.uid)));
+      if (!dup.empty) return patch({ already: true });
+
       const snap = await getDoc(doc(db, "users", user.uid));
-      if (!snap.exists()) return;
-      const data = snap.data();
-      setProfile(data);
-      setResumeURL(data.resumeURL || data.resume?.url || "");
-      setEditName(data.name || "");
-      setEditEmail(data.email || "");
-      setEditPhone(data.phone || "");
-      setEditLocation(data.location || "");
-    };
-    loadProfile();
+      const d = snap.exists() ? snap.data() : {};
+      const fullPhone = [d.countryCode, d.phone].filter(Boolean).join(" ").trim();
+      const loc = [d.city, d.state, d.country].filter(Boolean).join(", ") || d.location || "";
+
+      setProfile(d);
+      setContact({
+        name: d.name || "",
+        email: d.email || user.email || "",
+        phone: fullPhone,
+        location: loc,
+      });
+      setResume({
+        url: d.resumeURL || d.resume?.url || "",
+        name: d.resume?.name || "Resume from profile",
+      });
+      if (!fullPhone) patch({ editing: true });
+    })();
   }, [job.id]);
 
-  const handleFileUpload = async (file) => {
+  const handleUpload = async (file) => {
     if (!file) return;
-    setUploading(true);
+    setError("");
+    patch({ uploading: true });
     try {
-      const CLOUD = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-      const PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("upload_preset", PRESET);
-      fd.append("resource_type", "raw");
-      const res = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUD}/raw/upload`,
-        { method: "POST", body: fd },
-      );
-      const data = await res.json();
-      setResumeURL(data.secure_url);
-      setResumeFile(file);
-    } catch (e) {
-      console.error(e);
+      const res = await uploadResumePdf(file);
+      setResume({ url: res.url, name: file.name });
+    } catch {
+      setError("Resume upload failed. Please try again.");
+    } finally {
+      patch({ uploading: false });
     }
-    setUploading(false);
   };
 
   const handleSubmit = async () => {
     const user = auth.currentUser;
-    if (!user || submitting) return;
-    setSubmitting(true);
+    if (!user || state.submitting) return;
+
+    const cleanPhone = contact.phone.replace(/\s+/g, " ").trim();
+    if (!contact.name.trim() || !contact.email.trim()) {
+      patch({ editing: true });
+      return setError("Name and email are required.");
+    }
+    if (cleanPhone.replace(/\D/g, "").length < 7) {
+      patch({ editing: true });
+      return setError("Phone number is compulsory to attach with your application.");
+    }
+
+    setError("");
+    patch({ submitting: true });
     try {
-      const dupCheck = await getDocs(
-        query(
-          collection(db, "applications"),
-          where("jobId", "==", job.id),
-          where("applicantUid", "==", user.uid),
-        ),
-      );
-      if (!dupCheck.empty) {
-        setAlreadyApplied(true);
-        setSubmitting(false);
-        return;
-      }
+      const dup = await getDocs(query(collection(db, "applications"), where("jobId", "==", job.id), where("applicantUid", "==", user.uid)));
+      if (!dup.empty) return patch({ already: true, submitting: false });
 
       await addDoc(collection(db, "applications"), {
         jobId: job.id,
@@ -128,266 +102,160 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
         employerUid: job.employerUid || "",
         companyId: job.companyId || job.employerUid || "",
         applicantUid: user.uid,
-        applicantName: editName || profile?.name || "",
-        applicantEmail: editEmail || profile?.email || user.email || "",
-        applicantPhone: editPhone || profile?.phone || "",
-        applicantLocation: editLocation || profile?.location || "",
+        applicantName: contact.name.trim(),
+        applicantEmail: contact.email.trim(),
+        applicantPhone: cleanPhone,
+        applicantLocation: contact.location.trim(),
         applicantPhotoURL: profile?.photoURL || "",
         applicantSlug: profile?.slug || "",
-        resumeURL: resumeURL || "",
+        resumeURL: resume.url || "",
         location: job.location || "",
         status: "Applied",
         appliedAt: new Date(),
       });
 
-      try {
-        await updateDoc(doc(db, "jobs", job.id), {
-          applicants: increment(1),
-        });
-      } catch (e) {
-        console.error("Applicant counter failed:", e);
+      if (!profile?.phone) {
+        setDoc(doc(db, "users", user.uid), { phone: cleanPhone }, { merge: true }).catch(() => { });
       }
-      setApplied(true);
+      updateDoc(doc(db, "jobs", job.id), { applicants: increment(1) }).catch(() => { });
+
+      patch({ applied: true });
       setTimeout(() => {
         onApplied?.();
         onClose();
-      }, 1800);
-    } catch (e) {
-      console.error(e);
+      }, 1600);
+    } catch {
+      setError("Submission failed. Please try again.");
+    } finally {
+      patch({ submitting: false });
     }
-    setSubmitting(false);
   };
 
-  const location = [job.location, job.targetCountry].filter(Boolean).join(", ");
+  if (!state.mounted) return null;
 
-  const contactRows = [
-    {
-      icon: <User size={14} />,
-      label: "Full Name",
-      value: editName,
-      setter: setEditName,
-      placeholder: "Your full name",
-    },
-    {
-      icon: <Mail size={14} />,
-      label: "Email",
-      value: editEmail,
-      setter: setEditEmail,
-      placeholder: "Your email",
-    },
-    {
-      icon: <Phone size={14} />,
-      label: "Phone",
-      value: editPhone,
-      setter: setEditPhone,
-      placeholder: "Your phone number",
-    },
-    {
-      icon: <MapPin size={14} />,
-      label: "Location",
-      value: editLocation,
-      setter: setEditLocation,
-      placeholder: "Your location",
-    },
-  ];
+  const jobLoc = [job.location, job.targetCountry].filter(Boolean).join(", ");
 
-  const modalContent = (
-    <div
-      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      style={{ zIndex: 99999, backgroundColor: "rgba(0,0,0,0.5)" }}
-      onClick={onClose}
-    >
+  return createPortal(
+    <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50" style={{ zIndex: 99999 }} onClick={onClose}>
       <div
-        className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
-        style={{
-          maxHeight: "92vh",
-          boxShadow: "0 -8px 40px rgba(0,0,0,0.22)",
-          zIndex: 100000,
-        }}
+        className="w-full sm:max-w-lg bg-[#FCFCFA] rounded-t-3xl sm:rounded-3xl border border-[#EFEFEA] flex flex-col overflow-hidden"
+        style={{ maxHeight: "92vh", boxShadow: "0 -8px 40px rgba(0,0,0,0.22)", zIndex: 100000 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mt-3 sm:hidden shrink-0" />
+        <div className="w-10 h-1 bg-[#D4D4CE] rounded-full mx-auto mt-3 sm:hidden shrink-0" />
 
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100 shrink-0">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#EFEFEA] bg-white shrink-0">
           <div>
-            <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wide mb-0.5">
-              Applying to
-            </p>
-            <h2 className="text-base font-extrabold text-slate-900 leading-snug">
+            <p className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider mb-0.5">Applying to</p>
+            <h2 className="text-base font-extrabold text-black leading-snug">
               {job.title}
-              {job.companyName && (
-                <span className="font-extrabold" style={{ color: BLUE }}>
-                  {" "}
-                  · {job.companyName}
-                </span>
-              )}
+              {job.companyName && <span style={{ color: BLUE }}> · {job.companyName}</span>}
             </h2>
-            {location && (
-              <p className="text-xs font-bold text-slate-500 mt-0.5 flex items-center gap-1">
-                <MapPin size={11} className="text-slate-400" />
-                {location}
+            {jobLoc && (
+              <p className="text-xs font-semibold text-[#4A4A48] mt-0.5 flex items-center gap-1">
+                <MapPin size={11} className="text-black" /> {jobLoc}
               </p>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-xl bg-slate-100 shrink-0 ml-3"
-          >
-            <X size={16} className="text-slate-500" />
+          <button type="button" onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#FCFCFA] border border-[#EFEFEA] hover:border-black cursor-pointer ml-3">
+            <X size={16} className="text-black" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-5">
-          {applied ? (
-            <div className="flex flex-col items-center justify-center h-full gap-4 py-12">
-              <CheckCircle2 size={52} style={{ color: "#22c55e" }} />
-              <p className="text-xl font-extrabold text-slate-900">
-                Application Sent!
-              </p>
-              <p className="text-sm font-bold text-slate-500 text-center">
-                Your application has been submitted to{" "}
-                {job.companyName || "the employer"}.
-              </p>
-            </div>
-          ) : alreadyApplied ? (
-            <div className="flex flex-col items-center justify-center h-full gap-4 py-12">
-              <CheckCircle2 size={48} style={{ color: BLUE }} />
-              <p className="text-lg font-extrabold text-slate-900">
-                Already Applied
-              </p>
-              <p className="text-sm font-bold text-slate-500 text-center">
-                You've already applied to this job.
+          {state.applied || state.already ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+              <CheckCircle2 size={50} style={{ color: state.applied ? "#16a34a" : BLUE }} />
+              <p className="text-xl font-extrabold text-black">{state.applied ? "Application Sent!" : "Already Applied"}</p>
+              <p className="text-sm font-medium text-[#4A4A48]">
+                {state.applied ? `Your application has been submitted to ${job.companyName || "the employer"}.` : "You've already applied to this job."}
               </p>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="rounded-2xl border border-slate-200 overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50">
-                  <p className="text-xs font-extrabold text-slate-400 uppercase tracking-wide">
-                    Contact Information
-                  </p>
+              {error && (
+                <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+                  {error}
+                </p>
+              )}
+
+              <div className="rounded-2xl border border-[#EFEFEA] bg-white overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#EFEFEA] bg-[#FCFCFA]">
+                  <p className="text-xs font-bold text-[#4A4A48] uppercase tracking-wider">Contact Information</p>
                   <button
-                    onClick={() => setEditingContact((v) => !v)}
-                    className="flex items-center gap-1 text-xs font-extrabold px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
-                    style={{ color: BLUE }}
+                    type="button"
+                    onClick={() => patch({ editing: !state.editing })}
+                    className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black transition-colors cursor-pointer text-black"
                   >
-                    <Pencil size={11} />
-                    {editingContact ? "Done" : "Edit"}
+                    <Pencil size={11} /> {state.editing ? "Done" : "Edit"}
                   </button>
                 </div>
-                {contactRows
-                  .filter((r) => r.value || editingContact)
-                  .map(({ icon, label, value, setter, placeholder }) => (
-                    <div
-                      key={label}
-                      className="flex items-center gap-3 px-4 py-2.5 border-b border-slate-100 last:border-0"
-                    >
-                      <span className="text-slate-400 shrink-0">{icon}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wide mb-0.5">
-                          {label}
+
+                {CONTACT_FIELDS.map(({ key, icon: Icon, label, ph, req }) => (
+                  <div key={key} className="flex items-center gap-3 px-4 py-2.5 border-b border-[#EFEFEA] last:border-0">
+                    <Icon size={14} className="text-[#4A4A48] shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10px] font-bold text-[#6B7280] uppercase tracking-wider mb-0.5">
+                        {label} {req && <span className="text-red-500">*</span>}
+                      </p>
+                      {state.editing ? (
+                        <input
+                          value={contact[key]}
+                          onChange={(e) => setContact((c) => ({ ...c, [key]: e.target.value }))}
+                          placeholder={ph}
+                          className="w-full text-sm font-bold text-black outline-none border-b border-[#EFEFEA] focus:border-[#3B82F6] bg-transparent pb-0.5"
+                        />
+                      ) : (
+                        <p className={`text-sm font-bold truncate ${contact[key] ? "text-black" : "text-red-500"}`}>
+                          {contact[key] || (req ? "Required — click Edit to add" : "—")}
                         </p>
-                        {editingContact ? (
-                          <input
-                            value={value}
-                            onChange={(e) => setter(e.target.value)}
-                            placeholder={placeholder}
-                            className="w-full text-sm font-extrabold text-slate-900 outline-none border-b border-blue-200 bg-transparent pb-0.5 focus:border-blue-400"
-                          />
-                        ) : (
-                          <p className="text-sm font-extrabold text-slate-900 truncate">
-                            {value || "—"}
-                          </p>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                ))}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50">
-                  <p className="text-xs font-extrabold text-slate-400 uppercase tracking-wide">
-                    Resume
-                  </p>
+              <div className="rounded-2xl border border-[#EFEFEA] bg-white overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#EFEFEA] bg-[#FCFCFA]">
+                  <p className="text-xs font-bold text-[#4A4A48] uppercase tracking-wider">Resume</p>
                   <div className="flex items-center gap-2">
-                    {resumeURL && (
-                      <a
-                        href={resumeURL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs font-extrabold px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
-                        style={{ color: BLUE }}
-                      >
+                    {resume.url && (
+                      <a href={resume.url} target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black text-black">
                         <Eye size={11} /> View
                       </a>
                     )}
-                    <label
-                      className="flex items-center gap-1 text-xs font-extrabold px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors cursor-pointer"
-                      style={{ color: BLUE }}
-                    >
-                      <Pencil size={11} /> Edit
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e.target.files?.[0])}
-                      />
+                    <label className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black text-black cursor-pointer">
+                      <Pencil size={11} /> {resume.url ? "Replace" : "Upload"}
+                      <input type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => handleUpload(e.target.files?.[0])} />
                     </label>
                   </div>
                 </div>
 
-                {resumeURL ? (
+                {resume.url ? (
                   <div className="px-4 py-3 flex items-center gap-3">
-                    <div
-                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: "#eff6ff" }}
-                    >
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[#3B82F6]/10">
                       <FileText size={18} style={{ color: BLUE }} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-extrabold text-slate-900 truncate">
-                        {resumeFile?.name || "Resume from profile"}
-                      </p>
-                      <p className="text-xs font-bold text-slate-400">
-                        Ready to send
+                      <p className="text-sm font-bold text-black truncate">{resume.name}</p>
+                      <p className="text-xs font-medium text-[#6B7280]">
+                        Attached with {contact.phone || "your contact details"}
                       </p>
                     </div>
-                    {uploading && (
-                      <p
-                        className="text-xs font-extrabold shrink-0"
-                        style={{ color: BLUE }}
-                      >
-                        Uploading…
-                      </p>
-                    )}
+                    {state.uploading && <span className="text-xs font-bold" style={{ color: BLUE }}>Uploading…</span>}
                   </div>
                 ) : (
-                  <label className="flex items-center gap-3 px-4 py-4 cursor-pointer hover:bg-slate-50 transition-colors">
-                    <div className="w-9 h-9 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center shrink-0">
-                      <Upload size={16} className="text-slate-300" />
+                  <label className="flex items-center gap-3 px-4 py-4 cursor-pointer hover:bg-[#FCFCFA]">
+                    <div className="w-9 h-9 rounded-xl border border-dashed border-[#D4D4CE] flex items-center justify-center shrink-0">
+                      <Upload size={16} className="text-[#6B7280]" />
                     </div>
                     <div>
-                      <p className="text-sm font-extrabold text-slate-900">
-                        Upload resume
-                      </p>
-                      <p className="text-xs font-bold text-slate-400">
-                        PDF or Word file
-                      </p>
+                      <p className="text-sm font-bold text-black">Upload resume</p>
+                      <p className="text-xs font-medium text-[#6B7280]">PDF or Word file</p>
                     </div>
-                    {uploading && (
-                      <p
-                        className="text-xs font-extrabold ml-auto"
-                        style={{ color: BLUE }}
-                      >
-                        Uploading…
-                      </p>
-                    )}
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e.target.files?.[0])}
-                    />
+                    {state.uploading && <span className="text-xs font-bold ml-auto" style={{ color: BLUE }}>Uploading…</span>}
+                    <input type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => handleUpload(e.target.files?.[0])} />
                   </label>
                 )}
               </div>
@@ -395,39 +263,28 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
           )}
         </div>
 
-        {!applied && !alreadyApplied && (
-          <div className="px-5 pb-6 pt-3 border-t border-slate-100 shrink-0 flex flex-col gap-3">
+        {!state.applied && !state.already && (
+          <div className="px-5 pb-6 pt-3 border-t border-[#EFEFEA] bg-white shrink-0 flex flex-col gap-3">
             <button
+              type="button"
               onClick={handleSubmit}
-              disabled={submitting}
-              className="w-full py-3 rounded-2xl text-sm font-extrabold text-white flex items-center justify-center gap-2 transition-all disabled:opacity-60"
-              style={{ backgroundColor: BLUE }}
+              disabled={state.submitting || state.uploading}
+              className="w-full py-3.5 rounded-full text-xs font-bold uppercase tracking-wider text-white bg-[#3B82F6] hover:bg-black transition-colors cursor-pointer disabled:opacity-60"
             >
-              {submitting ? "Submitting…" : "Submit Application ✓"}
+              {state.submitting ? "Submitting…" : "Submit Application ✓"}
             </button>
 
-            <button className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-700 py-1">
-              <Flag size={12} />
-              Report an issue with this job
+            <button type="button" className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#4A4A48] hover:text-black py-0.5 cursor-pointer">
+              <Flag size={12} /> Report an issue with this job
             </button>
 
-            <p className="text-[11px] font-bold text-slate-400 text-center leading-relaxed">
+            <p className="text-[11px] font-medium text-[#6B7280] text-center leading-relaxed">
               By applying you agree to our{" "}
-              <button
-                type="button"
-                onClick={() => setActivePolicyPanel("terms")}
-                className="underline font-extrabold"
-                style={{ color: BLUE }}
-              >
+              <button type="button" onClick={() => setPolicy("terms")} className="underline font-bold text-black hover:text-[#3B82F6] cursor-pointer">
                 Terms of Service
               </button>{" "}
               and{" "}
-              <button
-                type="button"
-                onClick={() => setActivePolicyPanel("privacy")}
-                className="underline font-extrabold"
-                style={{ color: BLUE }}
-              >
+              <button type="button" onClick={() => setPolicy("privacy")} className="underline font-bold text-black hover:text-[#3B82F6] cursor-pointer">
                 Privacy Policy
               </button>
               . Your information may be shared with the employer.
@@ -437,14 +294,9 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
       </div>
 
       <div onClick={(e) => e.stopPropagation()}>
-        <PolicyPanel
-          content={activePolicyPanel ? policyContent[activePolicyPanel] : null}
-          onClose={() => setActivePolicyPanel(null)}
-        />
+        <PolicyPanel content={policy ? policyContent[policy] : null} onClose={() => setPolicy(null)} />
       </div>
-    </div>
+    </div>,
+    document.body
   );
-
-  if (!mounted) return null;
-  return createPortal(modalContent, document.body);
 }

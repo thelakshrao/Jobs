@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const BLUE = "#004aac";
+const BLUE = "#3B82F6";
 const LIGHT_BLUE = "#e8f0fb";
 
 const TABS = [

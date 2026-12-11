@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-const BRAND_BLUE = "#004AAC";
+const BRAND_BLUE = "#3B82F6";
 
 const PolicyPanel = ({ content, onClose }) => {
   const isOpen = !!content;

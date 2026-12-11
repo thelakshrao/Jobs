@@ -2,14 +2,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { db, auth } from "@/lib/firebase";
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  getDoc,
-  doc,
-} from "firebase/firestore";
+import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { Briefcase, X } from "lucide-react";
 import JobCard from "@/dashboardComponents/jobs/JobCard";
@@ -18,13 +11,14 @@ import DashboardProfileCard from "@/dashboardComponents/DashboardProfileCard";
 import AdsBox from "@/dashboardComponents/AdsBox";
 import DashboardFooterLinks from "@/dashboardComponents/DashboardFooterLinks";
 import { computeCompletedItems } from "@/lib/Computecompleteditems";
-import { STRENGTH_ITEMS } from "@/profileComponents/ProfileStrength";
+import { getStrength } from "@/profileComponents/ProfileStrength";
 
 const DESKTOP_MIN = 1024;
 const TABLET_MIN = 630;
 const WIDE_MIN = 435;
 const MOBILE_JOB_LIMIT = 6;
 const COLUMN_HEIGHT = "calc(100vh - 72px)";
+const STICKY = "sticky top-[72px] overflow-y-auto overscroll-contain pr-1 pb-4";
 
 function getTimestampMs(val) {
   if (!val) return 0;
@@ -34,18 +28,16 @@ function getTimestampMs(val) {
   return isNaN(parsed) ? 0 : parsed;
 }
 
-function getNumericSalary(job) {
-  return Number(
-    job.salaryMax || job.salaryMin || job.fixedSalary || job.hourlyRate || 0
-  );
-}
+const getNumericSalary = (j) => Number(j.salaryMax || j.salaryMin || j.fixedSalary || j.hourlyRate || 0);
+
+// Open job whose deadline hasn't passed (was written twice, for logged-in and logged-out)
+const isLive = (job, today) =>
+  !["closed", "draft"].includes(job.status) &&
+  !(job.applicationDeadline && job.applicationDeadline < today);
 
 function LoginPromptModal({ onClose, router }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50 uppercase"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50 uppercase" onClick={onClose}>
       <div
         className="bg-white rounded-2xl border border-[#EFEFEA] p-6 w-full max-w-sm shadow-2xl"
         style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
@@ -54,12 +46,9 @@ function LoginPromptModal({ onClose, router }) {
         <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4 bg-[#FCFCFA]">
           <Briefcase size={22} className="text-[#3B82F6]" />
         </div>
-        <h2 className="text-lg font-bold text-black mb-1">
-          Sign in to continue
-        </h2>
+        <h2 className="text-lg font-bold text-black mb-1">Sign in to continue</h2>
         <p className="text-xs text-[#4A4A48] mb-5">
-          Create an account or sign in to save jobs, apply, and track your
-          applications.
+          Create an account or sign in to save jobs, apply, and track your applications.
         </p>
         <div className="flex gap-2.5">
           <button
@@ -82,27 +71,15 @@ function LoginPromptModal({ onClose, router }) {
 
 function WelcomeCard({ router, small }) {
   return (
-    <div
-      className={`rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] text-center ${small ? "p-3.5" : "p-5"
-        }`}
-    >
-      <p
-        className={`font-bold text-black mb-1 ${small ? "text-[12.5px]" : "text-sm"
-          }`}
-      >
-        WELCOME TO JOBS ABROAD
-      </p>
-      <p
-        className={`font-normal text-[#4A4A48] ${small ? "text-[11px] mb-3" : "text-xs mb-4"
-          }`}
-      >
+    <div className={`rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] text-center ${small ? "p-3.5" : "p-5"}`}>
+      <p className={`font-bold text-black mb-1 ${small ? "text-[12.5px]" : "text-sm"}`}>WELCOME TO JOBS ABROAD</p>
+      <p className={`font-normal text-[#4A4A48] ${small ? "text-[11px] mb-3" : "text-xs mb-4"}`}>
         SIGN IN TO VIEW YOUR PROFILE & APPLY
       </p>
       <button
         type="button"
         onClick={() => router.push("/login")}
-        className={`w-full rounded-xl bg-[#3B82F6] hover:bg-black text-white font-bold transition-colors cursor-pointer ${small ? "py-2 text-[11px]" : "py-2.5 text-xs"
-          }`}
+        className={`w-full rounded-xl bg-[#3B82F6] hover:bg-black text-white font-bold transition-colors cursor-pointer ${small ? "py-2 text-[11px]" : "py-2.5 text-xs"}`}
       >
         SIGN IN
       </button>
@@ -128,12 +105,7 @@ export default function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
 
-  const [activeFilters, setActiveFilters] = useState({
-    title: "",
-    location: "",
-    salary: "",
-    sortBy: "",
-  });
+  const [activeFilters, setActiveFilters] = useState({ title: "", location: "", salary: "", sortBy: "" });
 
   useEffect(() => {
     const update = () => setWidth(window.innerWidth);
@@ -148,13 +120,13 @@ export default function DashboardHome() {
 
   useEffect(() => {
     const onJobSearch = (e) => {
-      const detail = e.detail || {};
+      const d = e.detail || {};
       setActiveFilters((prev) => ({
         ...prev,
-        title: detail.title ?? "",
-        location: detail.location ?? "",
-        salary: detail.salary ?? "",
-        sortBy: detail.sortBy ?? "",
+        title: d.title ?? "",
+        location: d.location ?? "",
+        salary: d.salary ?? "",
+        sortBy: d.sortBy ?? "",
       }));
     };
     window.addEventListener("jobSearch", onJobSearch);
@@ -178,133 +150,59 @@ export default function DashboardHome() {
         job.title?.toLowerCase().includes(q) ||
         job.companyName?.toLowerCase().includes(q) ||
         job.skills?.some((s) => s.toLowerCase().includes(q));
-
-      const fullLoc = [job.location, job.targetCountry]
-        .filter(Boolean)
-        .join(", ")
-        .toLowerCase();
-      const matchesLoc = !loc || loc === "anywhere" || fullLoc.includes(loc);
-
-      return matchesTitle && matchesLoc;
+      const fullLoc = [job.location, job.targetCountry].filter(Boolean).join(", ").toLowerCase();
+      return matchesTitle && (!loc || loc === "anywhere" || fullLoc.includes(loc));
     });
 
     if (activeFilters.sortBy === "Highest Salary") {
-      return [...list].sort(
-        (a, b) => getNumericSalary(b) - getNumericSalary(a)
-      );
+      return [...list].sort((a, b) => getNumericSalary(b) - getNumericSalary(a));
     }
     return [...list].sort(
-      (a, b) =>
-        getTimestampMs(b.publishedAt || b.createdAt) -
-        getTimestampMs(a.publishedAt || a.createdAt)
+      (a, b) => getTimestampMs(b.publishedAt || b.createdAt) - getTimestampMs(a.publishedAt || a.createdAt)
     );
   }, [jobs, activeFilters]);
 
   useEffect(() => {
-    if (filteredJobs.length === 0) {
-      setSelectedJob(null);
-    } else if (
-      !selectedJob ||
-      !filteredJobs.some((j) => j.id === selectedJob.id)
-    ) {
-      setSelectedJob(filteredJobs[0]);
-    }
+    if (filteredJobs.length === 0) setSelectedJob(null);
+    else if (!selectedJob || !filteredJobs.some((j) => j.id === selectedJob.id)) setSelectedJob(filteredJobs[0]);
   }, [filteredJobs, selectedJob]);
 
+  // One load path for logged-in and logged-out (was two copy-pasted branches)
   useEffect(() => {
     const unsub = auth.onAuthStateChanged(async (user) => {
       const today = new Date().toISOString().split("T")[0];
-
-      if (!user) {
-        setAuthed(false);
-        try {
-          const jobsSnap = await getDocs(
-            query(collection(db, "jobs"), where("status", "==", "Open"))
-          );
-          const loaded = jobsSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((job) => {
-              if (job.status === "closed" || job.status === "draft")
-                return false;
-              if (job.applicationDeadline && job.applicationDeadline < today)
-                return false;
-              return true;
-            });
-          setJobs(loaded);
-          setSelectedJob(loaded[0] || null);
-        } catch (err) {
-          console.error(err);
-        } finally {
-          setLoading(false);
-        }
-        return;
-      }
-
-      setAuthed(true);
+      setAuthed(!!user);
       try {
         const [jobsSnap, savedSnap, userSnap] = await Promise.all([
           getDocs(query(collection(db, "jobs"), where("status", "==", "Open"))),
-          getDocs(
-            query(
-              collection(db, "savedJobs"),
-              where("applicantUid", "==", user.uid)
-            )
-          ),
-          getDoc(doc(db, "users", user.uid)),
+          user && getDocs(query(collection(db, "savedJobs"), where("applicantUid", "==", user.uid))),
+          user && getDoc(doc(db, "users", user.uid)),
         ]);
 
-        const loaded = jobsSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((job) => {
-            if (job.status === "closed" || job.status === "draft")
-              return false;
-            if (job.applicationDeadline && job.applicationDeadline < today)
-              return false;
-            return true;
-          });
-
+        const loaded = jobsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((j) => isLive(j, today));
         setJobs(loaded);
         setSelectedJob(loaded[0] || null);
-        setSavedJobs(savedSnap.docs.map((d) => d.data().jobId));
+        if (savedSnap) setSavedJobs(savedSnap.docs.map((d) => d.data().jobId));
 
-        if (userSnap.exists()) {
+        if (userSnap?.exists()) {
           const data = userSnap.data();
-          const about = data.about || {};
           const exps = data.experiences || [];
-          const edus = data.educations || [];
-          const resumeURL =
-            data.resumeURL || data.resume?.url || data.resumeUrl || "";
-
           setUserProfile(data);
           setExperiences(exps);
           setSimpleEmployers(data.simpleEmployers || []);
-
-          const completed = computeCompletedItems({
-            profile: {
-              name: data.name || data.firstName || "",
-              title: data.title || about.currentRole || "",
-              location: data.location || about.location || "",
-              phone: data.phone || data.phoneNumber || about.phone || "",
-              email: data.email || "",
-              linkedin: data.linkedin || about.linkedin || "",
-              github: data.github || about.github || "",
-              portfolio: data.portfolio || about.portfolio || "",
-              twitter: data.twitter || about.twitter || "",
-            },
-            about,
-            experiences: exps,
-            educations: edus,
-            resumeURL,
-          });
-
-          const doneCount = STRENGTH_ITEMS.filter(
-            (i) => completed[i.key]
-          ).length;
-          const pct =
-            STRENGTH_ITEMS.length === 0
-              ? 0
-              : Math.round((doneCount / STRENGTH_ITEMS.length) * 100);
-          setStrengthPercent(pct);
+          // Same inputs as the profile page, so both percentages always match
+          setStrengthPercent(
+            getStrength(
+              computeCompletedItems({
+                profile: data,
+                about: data.about || {},
+                experiences: exps,
+                educations: data.educations || [],
+                projects: data.projects || [],
+                resumeURL: data.resumeURL || data.resume?.url || data.resumeUrl || "",
+              })
+            )
+          );
         }
       } catch (err) {
         console.error(err);
@@ -321,13 +219,8 @@ export default function DashboardHome() {
   };
 
   const handleSaveToggle = (id) => {
-    if (!auth.currentUser) {
-      setShowLoginPrompt(true);
-      return;
-    }
-    setSavedJobs((prev) =>
-      prev.includes(id) ? prev.filter((j) => j !== id) : [...prev, id]
-    );
+    if (!auth.currentUser) return setShowLoginPrompt(true);
+    setSavedJobs((prev) => (prev.includes(id) ? prev.filter((j) => j !== id) : [...prev, id]));
   };
 
   if (loading) {
@@ -339,28 +232,17 @@ export default function DashboardHome() {
   }
 
   const isDesktop = width >= DESKTOP_MIN;
-  const isTablet = width >= TABLET_MIN && width < DESKTOP_MIN;
-  const isMobile = width < TABLET_MIN;
+  const isTablet = width >= TABLET_MIN && !isDesktop;
 
-  const profileVariant = isDesktop
-    ? "default"
-    : isTablet
-      ? "compact"
-      : width >= WIDE_MIN
-        ? "wide"
-        : "mini";
-  const footerVariant =
-    width >= 1190 ? "default" : isDesktop ? "stacked" : "compact";
+  const profileVariant = isDesktop ? "default" : isTablet ? "compact" : width >= WIDE_MIN ? "wide" : "mini";
+  const footerVariant = width >= 1190 ? "default" : isDesktop ? "stacked" : "compact";
 
-  const viewAllHref = (() => {
-    const params = new URLSearchParams();
-    const t = activeFilters.title.trim();
-    const l = activeFilters.location.trim();
-    if (t) params.set("q", t);
-    if (l && l.toLowerCase() !== "anywhere") params.set("location", l);
-    const s = params.toString();
-    return s ? `/dashboard/jobs?${s}` : "/dashboard/jobs";
-  })();
+  const params = new URLSearchParams();
+  const t = activeFilters.title.trim();
+  const l = activeFilters.location.trim();
+  if (t) params.set("q", t);
+  if (l && l.toLowerCase() !== "anywhere") params.set("location", l);
+  const viewAllHref = params.toString() ? `/dashboard/jobs?${params}` : "/dashboard/jobs";
 
   const profileBlock =
     authed === true && userProfile ? (
@@ -377,12 +259,9 @@ export default function DashboardHome() {
 
   const jobsHeader = (
     <div className="rounded-full bg-black text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
-      <span className="text-xs font-bold tracking-wider whitespace-nowrap">
-        {isSearching ? "SEARCH RESULT" : "JOBS"}
-      </span>
+      <span className="text-xs font-bold tracking-wider whitespace-nowrap">{isSearching ? "SEARCH RESULT" : "JOBS"}</span>
       <span className="text-[11px] font-normal text-neutral-300 whitespace-nowrap">
-        {filteredJobs.length} {filteredJobs.length === 1 ? "JOB" : "JOBS"}{" "}
-        FOUND
+        {filteredJobs.length} {filteredJobs.length === 1 ? "JOB" : "JOBS"} FOUND
       </span>
     </div>
   );
@@ -390,9 +269,7 @@ export default function DashboardHome() {
   const emptyJobs = (
     <div className="rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-8 text-center">
       <p className="text-sm font-bold text-black">NO JOBS FOUND</p>
-      <p className="text-xs font-normal text-[#4A4A48] mt-1">
-        TRY DIFFERENT KEYWORDS OR LOCATION
-      </p>
+      <p className="text-xs font-normal text-[#4A4A48] mt-1">TRY DIFFERENT KEYWORDS OR LOCATION</p>
     </div>
   );
 
@@ -407,6 +284,15 @@ export default function DashboardHome() {
         onSaveToggle={handleSaveToggle}
       />
     ));
+
+  const detail = (
+    <JobDetail
+      key={selectedJob?.id}
+      job={selectedJob}
+      isSaved={savedJobs.includes(selectedJob?.id)}
+      onSaveToggle={handleSaveToggle}
+    />
+  );
 
   const jobsColumnInner = (
     <>
@@ -426,37 +312,21 @@ export default function DashboardHome() {
   if (isDesktop) {
     layout = (
       <div className="grid grid-cols-12 gap-5 items-start">
-        <div
-          className="col-span-3 flex flex-col gap-3 sticky top-[72px] overflow-hidden"
-          style={{ height: COLUMN_HEIGHT }}
-        >
+        <div className="col-span-3 flex flex-col gap-3 sticky top-[72px] overflow-hidden" style={{ height: COLUMN_HEIGHT }}>
           {jobsColumnInner}
         </div>
 
-        <div
-          className="col-span-6 sticky top-[72px] overflow-y-auto overscroll-contain pr-1 pb-4"
-          style={{ height: COLUMN_HEIGHT }}
-        >
+        <div className={`col-span-6 ${STICKY}`} style={{ height: COLUMN_HEIGHT }}>
           {selectedJob ? (
-            <JobDetail
-              key={selectedJob.id}
-              job={selectedJob}
-              isSaved={savedJobs.includes(selectedJob.id)}
-              onSaveToggle={handleSaveToggle}
-            />
+            detail
           ) : (
             <div className="rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-12 text-center">
-              <p className="text-sm font-bold text-[#4A4A48]">
-                SELECT A JOB TO VIEW DETAILS
-              </p>
+              <p className="text-sm font-bold text-[#4A4A48]">SELECT A JOB TO VIEW DETAILS</p>
             </div>
           )}
         </div>
 
-        <div
-          className="col-span-3 space-y-4 sticky top-[72px] overflow-y-auto overscroll-contain pr-1 pb-4"
-          style={{ height: COLUMN_HEIGHT }}
-        >
+        <div className={`col-span-3 space-y-4 ${STICKY}`} style={{ height: COLUMN_HEIGHT }}>
           {profileBlock}
           <AdsBox variant="default" />
           <DashboardFooterLinks variant={footerVariant} />
@@ -466,17 +336,10 @@ export default function DashboardHome() {
   } else if (isTablet) {
     layout = (
       <div className="grid grid-cols-[minmax(0,1fr)_250px] gap-5 items-start">
-        <div
-          className="flex flex-col gap-3 sticky top-[72px] overflow-hidden"
-          style={{ height: COLUMN_HEIGHT }}
-        >
+        <div className="flex flex-col gap-3 sticky top-[72px] overflow-hidden" style={{ height: COLUMN_HEIGHT }}>
           {jobsColumnInner}
         </div>
-
-        <div
-          className="space-y-3 sticky top-[72px] overflow-y-auto overscroll-contain pr-1 pb-4"
-          style={{ height: COLUMN_HEIGHT }}
-        >
+        <div className={`space-y-3 ${STICKY}`} style={{ height: COLUMN_HEIGHT }}>
           {profileBlock}
           <AdsBox variant="compact" />
           <DashboardFooterLinks variant="compact" />
@@ -484,7 +347,6 @@ export default function DashboardHome() {
       </div>
     );
   } else {
-    const visibleJobs = filteredJobs.slice(0, MOBILE_JOB_LIMIT);
     layout = (
       <div className="flex flex-col gap-3">
         {profileBlock}
@@ -493,13 +355,10 @@ export default function DashboardHome() {
         {filteredJobs.length === 0 ? (
           emptyJobs
         ) : (
-          <div className="flex flex-col gap-3">{renderCards(visibleJobs)}</div>
+          <div className="flex flex-col gap-3">{renderCards(filteredJobs.slice(0, MOBILE_JOB_LIMIT))}</div>
         )}
         <div className="flex justify-center pt-2 pb-1">
-          <Link
-            href={viewAllHref}
-            className="text-xs font-bold text-black underline underline-offset-4 hover:text-[#3B82F6] transition-colors"
-          >
+          <Link href={viewAllHref} className="text-xs font-bold text-black underline underline-offset-4 hover:text-[#3B82F6] transition-colors">
             VIEW ALL JOBS
           </Link>
         </div>
@@ -510,33 +369,18 @@ export default function DashboardHome() {
   }
 
   return (
-    <div
-      className="bg-white text-black px-4 sm:px-6 lg:px-8 pt-4 pb-0 uppercase"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
-    >
+    <div className="bg-white text-black px-4 sm:px-6 lg:px-8 pt-4 pb-0 uppercase" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
       <div className="max-w-[1440px] mx-auto">
-        {showLoginPrompt && (
-          <LoginPromptModal
-            onClose={() => setShowLoginPrompt(false)}
-            router={router}
-          />
-        )}
-
+        {showLoginPrompt && <LoginPromptModal onClose={() => setShowLoginPrompt(false)} router={router} />}
         {layout}
       </div>
 
       {mobileDrawerOpen && selectedJob && !isDesktop && (
         <>
-          <div
-            className="fixed inset-0 z-40 bg-black/40"
-            onClick={() => setMobileDrawerOpen(false)}
-          />
+          <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setMobileDrawerOpen(false)} />
           <div
             className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-3xl overflow-hidden bg-[#FCFCFA]"
-            style={{
-              maxHeight: "92vh",
-              boxShadow: "0 -8px 40px rgba(0,0,0,0.18)",
-            }}
+            style={{ maxHeight: "92vh", boxShadow: "0 -8px 40px rgba(0,0,0,0.18)" }}
           >
             <div className="flex items-center justify-between px-5 pt-4 pb-2 shrink-0 bg-[#FCFCFA]">
               <div className="w-10 h-1 rounded-full bg-neutral-300 mx-auto" />
@@ -548,14 +392,7 @@ export default function DashboardHome() {
                 <X size={16} className="text-black" />
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain flex-1 pb-6">
-              <JobDetail
-                key={selectedJob.id}
-                job={selectedJob}
-                isSaved={savedJobs.includes(selectedJob.id)}
-                onSaveToggle={handleSaveToggle}
-              />
-            </div>
+            <div className="overflow-y-auto overscroll-contain flex-1 pb-6">{detail}</div>
           </div>
         </>
       )}

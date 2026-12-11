@@ -1,8 +1,6 @@
-import EmpDashboard from "@/employerComponets/EmpNavbar"
-
 export default function DashboardLayout({ children }) {
   return (
-    <div className="min-h-screen bg-[#e8eaed]">
+    <div className="min-h-screen bg-[#FCFCFA]">
       {children}
     </div>
   );
