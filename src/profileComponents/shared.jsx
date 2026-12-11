@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo } from "react";
 import { Country, State, City } from "country-state-city";
 import { IoChevronDownOutline, IoCloseOutline } from "react-icons/io5";
 
-export const BLUE = "#004AAC";
-export const BLUE_DARK = "#003A87";
-export const BLUE_BG = "#EAF1FC";
-export const BLUE_BG_HOVER = "#D6E3F7";
+export const BLUE = "#3B82F6";
+export const BLUE_DARK = "#2563EB";
+export const BLUE_BG = "#EFF6FF";
+export const BLUE_BG_HOVER = "#DBEAFE";
 
 export const EXPERIENCE_OPTIONS = [
   "Fresher (0 years)",

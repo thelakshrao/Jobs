@@ -1,119 +1,60 @@
 "use client";
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, updateDoc, setDoc } from "firebase/firestore";
-import LogoEmp from "@/images/logoemp.png";
-import { canEditCompany, ROLE_BADGE_STYLE } from "@/lib/employerRoles";
 import {
-  PlusCircle,
-  Briefcase,
-  Users,
-  BookmarkCheck,
-  MessageSquare,
-  LogOut,
-  X,
-  Menu,
-  User,
-  Pencil,
-  Check,
-  Building2,
-} from "lucide-react";
+  IoGridOutline,
+  IoAddCircleOutline,
+  IoPeopleOutline,
+  IoBookmarkOutline,
+  IoChatbubbleOutline,
+  IoFolderOpenOutline,
+  IoDocumentTextOutline,
+  IoSettingsOutline,
+  IoHelpCircleOutline,
+  IoLogOutOutline,
+  IoChevronForwardOutline,
+  IoChevronBackOutline,
+  IoMenuOutline,
+  IoCloseOutline,
+} from "react-icons/io5";
+import Logo from "@/images/logo.png";
 
-const SIDEBAR_BG = "#003882";
-const BRAND = "#003882";
+const FONT_STACK = "Arial, Helvetica, sans-serif";
 
-const navItems = [
-  { href: "/employer/dashboard", icon: Briefcase, label: "Posted Jobs" },
-  {
-    href: "/employer/dashboard/create-job",
-    icon: PlusCircle,
-    label: "Create New Job",
-  },
-  { href: "/employer/dashboard/applicants", icon: Users, label: "Applicants" },
-  {
-    href: "/employer/dashboard/shortlisted",
-    icon: BookmarkCheck,
-    label: "Shortlisted",
-  },
-  {
-    href: "/employer/dashboard/empmessages",
-    icon: MessageSquare,
-    label: "Messages",
-  },
-  {
-    href: "/employer/dashboard/projects",
-    icon: Briefcase,
-    label: "All Projects",
-  },
-  {
-    href: "/employer/dashboard/create-project",
-    icon: PlusCircle,
-    label: "Add New Project",
-  },
+const NAV_ITEMS = [
+  { href: "/employer/dashboard", icon: IoGridOutline, label: "Posted Jobs" },
+  { href: "/employer/dashboard/create-job", icon: IoAddCircleOutline, label: "Post a Job" },
+  { href: "/employer/dashboard/applicants", icon: IoPeopleOutline, label: "Applicants" },
+  { href: "/employer/dashboard/shortlisted", icon: IoBookmarkOutline, label: "Shortlisted Talent" },
+  { href: "/employer/dashboard/empmessages", icon: IoChatbubbleOutline, label: "Messages" },
+  { href: "/employer/dashboard/projects", icon: IoFolderOpenOutline, label: "All Projects" },
+  { href: "/employer/dashboard/create-project", icon: IoDocumentTextOutline, label: "New Project" },
 ];
 
 export default function EmployerSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [expanded, setExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [employerData, setEmployerData] = useState(null);
-  const [editingCompany, setEditingCompany] = useState(false);
-  const [newCompany, setNewCompany] = useState("");
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (!user) {
-        setEmployerData(null);
-        setNewCompany("");
-        return;
-      }
-      try {
-        const snap = await getDoc(doc(db, "employers", user.uid));
-        if (snap.exists()) {
-          setEmployerData(snap.data());
-          setNewCompany(snap.data().company || "");
-        }
-      } catch (err) {
-        console.error("Error fetching employer data:", err);
-      }
-    });
-    return () => unsubscribe();
+    const saved = localStorage.getItem("empSidebarExpanded") === "true";
+    setExpanded(saved);
+    window.dispatchEvent(new CustomEvent("emp-sidebar-toggle", { detail: saved }));
   }, []);
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
+    return () => { document.body.style.overflow = ""; };
   }, [mobileOpen]);
 
-  const handleSaveCompany = async () => {
-    if (!newCompany.trim()) return;
-    setSaving(true);
-    try {
-      const user = auth.currentUser;
-      const compId = employerData?.companyId || user.uid;
-      await updateDoc(doc(db, "employers", user.uid), {
-        company: newCompany.trim(),
-      });
-      await setDoc(
-        doc(db, "companies", compId),
-        {
-          company: newCompany.trim(),
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true },
-      );
-      setEmployerData((prev) => ({ ...prev, company: newCompany.trim() }));
-      setEditingCompany(false);
-    } catch (err) {
-      console.error("Error updating company:", err);
-    } finally {
-      setSaving(false);
-    }
+  const toggleExpand = () => {
+    const next = !expanded;
+    setExpanded(next);
+    localStorage.setItem("empSidebarExpanded", String(next));
+    window.dispatchEvent(new CustomEvent("emp-sidebar-toggle", { detail: next }));
   };
 
   const handleLogout = () => {
@@ -121,249 +62,188 @@ export default function EmployerSidebar() {
     router.replace("/employer/onboarding?mode=switch");
   };
 
-  const handleProfileClick = () => {
-    const user = auth.currentUser;
-    if (!user) router.push("/employer/onboarding");
-  };
-
   const isActive = (href) =>
     href === "/employer/dashboard"
       ? pathname === "/employer/dashboard"
-      : pathname === href ||
-        pathname.startsWith(href + "/") ||
-        pathname.startsWith(href + "?");
-
-  const myRole = employerData?.companyRole || "Owner";
-  const canEdit = canEditCompany(myRole);
-
-  const ProfileCard = () => (
-    <div className="px-4 py-4 border-b border-white/25">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-          <User size={16} strokeWidth={2.5} className="text-white" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm font-semibold text-white truncate">
-              {employerData
-                ? `${employerData.firstName} ${employerData.lastName}`
-                : "Loading..."}
-            </p>
-            {employerData?.companyRole && (
-              <span
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
-                  ROLE_BADGE_STYLE[employerData.companyRole] ||
-                  ROLE_BADGE_STYLE.Viewer
-                }`}
-              >
-                {employerData.companyRole}
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-white/40 truncate">
-            {employerData?.email || ""}
-          </p>
-        </div>
-      </div>
-      <div className="bg-white/8 rounded-xl px-3 py-2.5 border border-white/10">
-        <div className="flex items-center gap-2 mb-1">
-          <Building2 size={13} className="text-white/40 shrink-0" />
-          <span className="text-[11px] font-medium text-white/40 uppercase tracking-wide">
-            Company
-          </span>
-        </div>
-        {editingCompany ? (
-          <div className="flex items-center gap-2 mt-1">
-            <input
-              value={newCompany}
-              onChange={(e) => setNewCompany(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSaveCompany()}
-              className="flex-1 text-sm font-semibold text-white bg-white/10 border border-white/30 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-white/20 placeholder:text-white/30"
-              autoFocus
-            />
-            <button
-              onClick={handleSaveCompany}
-              disabled={saving}
-              className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/20 text-white hover:bg-white/30 transition-colors shrink-0"
-            >
-              <Check size={13} />
-            </button>
-            <button
-              onClick={() => {
-                setEditingCompany(false);
-                setNewCompany(employerData?.company || "");
-              }}
-              className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/10 text-white/60 hover:bg-white/20 transition-colors shrink-0"
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-white truncate">
-              {employerData?.company || "—"}
-            </span>
-            {canEdit && (
-              <button
-                onClick={() => setEditingCompany(true)}
-                className="flex items-center justify-center w-6 h-6 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-              >
-                <Pencil size={12} />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+      : pathname === href || pathname.startsWith(href + "/") || pathname.startsWith(href + "?");
 
   return (
     <>
       <aside
-        className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 flex-col z-40 border-r border-white/10"
-        style={{ backgroundColor: SIDEBAR_BG }}
+        style={{ fontFamily: FONT_STACK }}
+        className={`hidden md:flex fixed left-4 lg:left-6 top-20 bottom-5 z-30 flex-col bg-white border border-[#ECECE7] rounded-2xl p-1.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 ${expanded ? "w-56" : "w-14"
+          }`}
       >
-        <div className="flex items-center px-6 h-14 shrink-0 border-b border-white/25">
-          <a href="/employer">
-            <img
-              src={LogoEmp.src}
-              alt="Logo"
-              className="h-9 w-auto block brightness-0 invert"
-            />
-          </a>
-        </div>
+        <button
+          type="button"
+          onClick={toggleExpand}
+          title={expanded ? "Collapse sidebar" : "Expand sidebar"}
+          className={`h-10 ${expanded ? "w-full px-3 justify-between" : "w-10 justify-center mx-auto"} rounded-xl hover:bg-[#FCFCFA] text-[#4A4A48] hover:text-[#0A0A0A] flex items-center transition-colors cursor-pointer shrink-0`}
+        >
+          {expanded && (
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#0A0A0A]">
+              Hire Hub
+            </span>
+          )}
+          {expanded ? <IoChevronBackOutline size={16} /> : <IoChevronForwardOutline size={16} />}
+        </button>
 
-        <ProfileCard />
+        <div className="my-1.5 border-t border-[#ECECE7]" />
 
-        <nav className="flex flex-col gap-2 px-3 py-4 flex-1 overflow-y-auto">
-          {navItems.map(({ href, icon: Icon, label }) => {
+        <nav className="flex flex-col gap-1 flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
+          {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
             const active = isActive(href);
             return (
               <Link
                 key={href}
                 href={href}
-                className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 no-underline"
-                style={{
-                  backgroundColor: active
-                    ? "rgba(255,255,255,0.08)"
-                    : "transparent",
-                  color: "#ffffff",
-                  border: active
-                    ? "2px solid #ffffff"
-                    : "2px solid transparent",
-                }}
+                title={!expanded ? label : undefined}
+                className={`group relative flex items-center ${expanded ? "px-3 gap-3 w-full" : "justify-center w-10 mx-auto"} h-10 rounded-xl text-[13px] transition-all no-underline shrink-0 ${active
+                    ? "bg-[#0A0A0A] text-white font-semibold"
+                    : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
+                  }`}
               >
                 <Icon size={18} className="shrink-0" />
-                {label}
+                {expanded ? (
+                  <span className="truncate">{label}</span>
+                ) : (
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity fixed left-20 px-2.5 py-1 rounded-lg bg-[#0A0A0A] text-white text-[11.5px] whitespace-nowrap shadow-md z-50">
+                    {label}
+                  </span>
+                )}
               </Link>
             );
           })}
         </nav>
 
-        <div className="px-3 pb-5 pt-3 shrink-0 border-t border-white/25">
+        <div className="my-1.5 border-t border-[#ECECE7]" />
+
+        <div className="flex flex-col gap-1 shrink-0">
           <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
+            type="button"
+            title={!expanded ? "Settings" : undefined}
+            onClick={() => window.dispatchEvent(new CustomEvent("emp-open-modal", { detail: "settings" }))}
+            className={`group relative flex items-center ${expanded ? "px-3 gap-3 w-full" : "justify-center w-10 mx-auto"} h-10 rounded-xl text-[13px] text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A] transition-colors cursor-pointer`}
           >
-            <LogOut size={18} className="shrink-0" />
-            Logout
+            <IoSettingsOutline size={18} className="shrink-0" />
+            {expanded ? (
+              <span className="truncate">Settings</span>
+            ) : (
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity fixed left-20 px-2.5 py-1 rounded-lg bg-[#0A0A0A] text-white text-[11.5px] whitespace-nowrap shadow-md z-50">
+                Settings
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            title={!expanded ? "Help" : undefined}
+            onClick={() => window.dispatchEvent(new CustomEvent("emp-open-help"))}
+            className={`group relative flex items-center ${expanded ? "px-3 gap-3 w-full" : "justify-center w-10 mx-auto"} h-10 rounded-xl text-[13px] text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A] transition-colors cursor-pointer`}
+          >
+            <IoHelpCircleOutline size={18} className="shrink-0" />
+            {expanded ? (
+              <span className="truncate">Help</span>
+            ) : (
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity fixed left-20 px-2.5 py-1 rounded-lg bg-[#0A0A0A] text-white text-[11.5px] whitespace-nowrap shadow-md z-50">
+                Help
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            title={!expanded ? "Logout" : undefined}
+            onClick={handleLogout}
+            className={`group relative flex items-center ${expanded ? "px-3 gap-3 w-full" : "justify-center w-10 mx-auto"} h-10 rounded-xl text-[13px] text-red-600 hover:bg-red-50 transition-colors cursor-pointer`}
+          >
+            <IoLogOutOutline size={18} className="shrink-0" />
+            {expanded ? (
+              <span className="truncate">Logout</span>
+            ) : (
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity fixed left-20 px-2.5 py-1 rounded-lg bg-[#0A0A0A] text-white text-[11.5px] whitespace-nowrap shadow-md z-50">
+                Logout
+              </span>
+            )}
           </button>
         </div>
       </aside>
 
-      <div
-        className="md:hidden fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-4 border-b border-white/25"
-        style={{ backgroundColor: SIDEBAR_BG }}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open menu"
+        className="md:hidden fixed top-4.5 left-4 z-50 w-10 h-10 rounded-xl border border-[#ECECE7] bg-white text-[#0A0A0A] flex items-center justify-center shadow-xs"
       >
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="flex items-center justify-center w-9 h-9 rounded-xl text-white/60 hover:bg-white/10 hover:text-white transition-colors mr-3"
-          aria-label="Open menu"
-        >
-          <Menu size={22} />
-        </button>
-        <a href="/employer">
-          <img
-            src={LogoEmp.src}
-            alt="Logo"
-            className="h-8 w-auto block brightness-0 invert"
-          />
-        </a>
-        <div className="flex-1" />
-        <button
-          onClick={handleProfileClick}
-          aria-label="Profile"
-          className="flex items-center justify-center w-8 h-8 rounded-full hover:scale-105 transition-transform"
-          style={{ backgroundColor: BRAND, color: "#ffffff" }}
-        >
-          <User size={15} strokeWidth={2.5} />
-        </button>
-      </div>
+        <IoMenuOutline size={20} />
+      </button>
+
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-60 bg-black/40" onClick={() => setMobileOpen(false)} />
+      )}
 
       <div
-        className={`md:hidden fixed inset-0 z-60 bg-black/60 transition-opacity duration-300
-          ${mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
-        onClick={() => setMobileOpen(false)}
-      />
-
-      <div
-        className={`md:hidden fixed top-0 left-0 bottom-0 z-70 w-72 flex flex-col border-r border-white/10
-          transition-transform duration-300 ease-in-out
-          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
-        style={{ backgroundColor: SIDEBAR_BG }}
+        style={{ fontFamily: FONT_STACK }}
+        className={`md:hidden fixed top-0 left-0 bottom-0 z-70 w-72 bg-white border-r border-[#ECECE7] flex flex-col justify-between p-4 transition-transform duration-200 ${mobileOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
       >
-        <div className="flex items-center justify-between px-5 h-14 shrink-0 border-b border-white/25">
-          <a href="/employer">
-            <img
-              src={LogoEmp.src}
-              alt="Logo"
-              className="h-8 w-auto block brightness-0 invert"
-            />
-          </a>
-          <button
-            onClick={() => setMobileOpen(false)}
-            className="flex items-center justify-center w-9 h-9 rounded-xl text-white/60 hover:bg-white/10 hover:text-white transition-colors"
-            aria-label="Close menu"
-          >
-            <X size={20} />
-          </button>
+        <div>
+          <div className="flex items-center justify-between pb-3 border-b border-[#ECECE7]">
+            <Link href="/employer/dashboard" onClick={() => setMobileOpen(false)}>
+              <Image src={Logo} alt="Jobs Abroad" height={30} className="h-7.5 w-auto object-contain" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              className="w-8 h-8 rounded-lg border border-[#ECECE7] flex items-center justify-center text-[#0A0A0A]"
+            >
+              <IoCloseOutline size={18} />
+            </button>
+          </div>
+
+          <nav className="flex flex-col gap-1.5 mt-4">
+            {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-colors no-underline ${active ? "bg-[#0A0A0A] text-white font-semibold" : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
+                    }`}
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
 
-        <ProfileCard />
-
-        <nav className="flex flex-col gap-2 px-3 py-4 flex-1 overflow-y-auto">
-          {navItems.map(({ href, icon: Icon, label }) => {
-            const active = isActive(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-150 no-underline"
-                style={{
-                  backgroundColor: active
-                    ? "rgba(255,255,255,0.08)"
-                    : "transparent",
-                  color: "#ffffff",
-                  border: active
-                    ? "2px solid #ffffff"
-                    : "2px solid transparent",
-                }}
-              >
-                <Icon size={18} className="shrink-0" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="px-3 pb-6 pt-3 shrink-0 border-t border-white/25">
+        <div className="pt-3 border-t border-[#ECECE7] space-y-1.5">
           <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
+            type="button"
+            onClick={() => { setMobileOpen(false); window.dispatchEvent(new CustomEvent("emp-open-modal", { detail: "settings" })); }}
+            className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-[13.5px] text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
           >
-            <LogOut size={18} className="shrink-0" />
-            Logout
+            <IoSettingsOutline size={18} />
+            <span>Settings</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMobileOpen(false); window.dispatchEvent(new CustomEvent("emp-open-help")); }}
+            className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-[13.5px] text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
+          >
+            <IoHelpCircleOutline size={18} />
+            <span>Help</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-[13.5px] text-red-600 hover:bg-red-50"
+          >
+            <IoLogOutOutline size={18} />
+            <span>Logout</span>
           </button>
         </div>
       </div>

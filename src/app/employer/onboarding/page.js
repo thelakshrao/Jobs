@@ -3,274 +3,104 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
+import { IoCameraOutline, IoCheckmarkOutline, IoArrowForwardOutline, IoAlertCircleOutline } from "react-icons/io5";
 import EmpNavbar from "@/employerComponets/EmpNavbar";
 import PolicyPanel from "@/components/Policypanel";
 import policyContent from "@/components/Policycontent";
+import authAvatar from "@/images/login-team.png";
+import { GLOBAL_DIAL_CODES, EMPLOYER_HIGHLIGHTS } from "@/employerComponets/employersGlobalData";
 
-const COUNTRIES = [
-  { code: "AF", dial: "+93", flag: "🇦🇫", name: "Afghanistan" },
-  { code: "AL", dial: "+355", flag: "🇦🇱", name: "Albania" },
-  { code: "DZ", dial: "+213", flag: "🇩🇿", name: "Algeria" },
-  { code: "AD", dial: "+376", flag: "🇦🇩", name: "Andorra" },
-  { code: "AO", dial: "+244", flag: "🇦🇴", name: "Angola" },
-  { code: "AR", dial: "+54", flag: "🇦🇷", name: "Argentina" },
-  { code: "AM", dial: "+374", flag: "🇦🇲", name: "Armenia" },
-  { code: "AU", dial: "+61", flag: "🇦🇺", name: "Australia" },
-  { code: "AT", dial: "+43", flag: "🇦🇹", name: "Austria" },
-  { code: "AZ", dial: "+994", flag: "🇦🇿", name: "Azerbaijan" },
-  { code: "BH", dial: "+973", flag: "🇧🇭", name: "Bahrain" },
-  { code: "BD", dial: "+880", flag: "🇧🇩", name: "Bangladesh" },
-  { code: "BY", dial: "+375", flag: "🇧🇾", name: "Belarus" },
-  { code: "BE", dial: "+32", flag: "🇧🇪", name: "Belgium" },
-  { code: "BR", dial: "+55", flag: "🇧🇷", name: "Brazil" },
-  { code: "BG", dial: "+359", flag: "🇧🇬", name: "Bulgaria" },
-  { code: "CA", dial: "+1", flag: "🇨🇦", name: "Canada" },
-  { code: "CL", dial: "+56", flag: "🇨🇱", name: "Chile" },
-  { code: "CN", dial: "+86", flag: "🇨🇳", name: "China" },
-  { code: "CO", dial: "+57", flag: "🇨🇴", name: "Colombia" },
-  { code: "HR", dial: "+385", flag: "🇭🇷", name: "Croatia" },
-  { code: "CZ", dial: "+420", flag: "🇨🇿", name: "Czech Republic" },
-  { code: "DK", dial: "+45", flag: "🇩🇰", name: "Denmark" },
-  { code: "EG", dial: "+20", flag: "🇪🇬", name: "Egypt" },
-  { code: "EE", dial: "+372", flag: "🇪🇪", name: "Estonia" },
-  { code: "ET", dial: "+251", flag: "🇪🇹", name: "Ethiopia" },
-  { code: "FI", dial: "+358", flag: "🇫🇮", name: "Finland" },
-  { code: "FR", dial: "+33", flag: "🇫🇷", name: "France" },
-  { code: "GE", dial: "+995", flag: "🇬🇪", name: "Georgia" },
-  { code: "DE", dial: "+49", flag: "🇩🇪", name: "Germany" },
-  { code: "GH", dial: "+233", flag: "🇬🇭", name: "Ghana" },
-  { code: "GR", dial: "+30", flag: "🇬🇷", name: "Greece" },
-  { code: "HU", dial: "+36", flag: "🇭🇺", name: "Hungary" },
-  { code: "IS", dial: "+354", flag: "🇮🇸", name: "Iceland" },
-  { code: "IN", dial: "+91", flag: "🇮🇳", name: "India" },
-  { code: "ID", dial: "+62", flag: "🇮🇩", name: "Indonesia" },
-  { code: "IR", dial: "+98", flag: "🇮🇷", name: "Iran" },
-  { code: "IQ", dial: "+964", flag: "🇮🇶", name: "Iraq" },
-  { code: "IE", dial: "+353", flag: "🇮🇪", name: "Ireland" },
-  { code: "IL", dial: "+972", flag: "🇮🇱", name: "Israel" },
-  { code: "IT", dial: "+39", flag: "🇮🇹", name: "Italy" },
-  { code: "JP", dial: "+81", flag: "🇯🇵", name: "Japan" },
-  { code: "JO", dial: "+962", flag: "🇯🇴", name: "Jordan" },
-  { code: "KZ", dial: "+7", flag: "🇰🇿", name: "Kazakhstan" },
-  { code: "KE", dial: "+254", flag: "🇰🇪", name: "Kenya" },
-  { code: "KW", dial: "+965", flag: "🇰🇼", name: "Kuwait" },
-  { code: "LV", dial: "+371", flag: "🇱🇻", name: "Latvia" },
-  { code: "LB", dial: "+961", flag: "🇱🇧", name: "Lebanon" },
-  { code: "LT", dial: "+370", flag: "🇱🇹", name: "Lithuania" },
-  { code: "MY", dial: "+60", flag: "🇲🇾", name: "Malaysia" },
-  { code: "MX", dial: "+52", flag: "🇲🇽", name: "Mexico" },
-  { code: "MA", dial: "+212", flag: "🇲🇦", name: "Morocco" },
-  { code: "NP", dial: "+977", flag: "🇳🇵", name: "Nepal" },
-  { code: "NL", dial: "+31", flag: "🇳🇱", name: "Netherlands" },
-  { code: "NZ", dial: "+64", flag: "🇳🇿", name: "New Zealand" },
-  { code: "NG", dial: "+234", flag: "🇳🇬", name: "Nigeria" },
-  { code: "NO", dial: "+47", flag: "🇳🇴", name: "Norway" },
-  { code: "OM", dial: "+968", flag: "🇴🇲", name: "Oman" },
-  { code: "PK", dial: "+92", flag: "🇵🇰", name: "Pakistan" },
-  { code: "PH", dial: "+63", flag: "🇵🇭", name: "Philippines" },
-  { code: "PL", dial: "+48", flag: "🇵🇱", name: "Poland" },
-  { code: "PT", dial: "+351", flag: "🇵🇹", name: "Portugal" },
-  { code: "QA", dial: "+974", flag: "🇶🇦", name: "Qatar" },
-  { code: "RO", dial: "+40", flag: "🇷🇴", name: "Romania" },
-  { code: "RU", dial: "+7", flag: "🇷🇺", name: "Russia" },
-  { code: "SA", dial: "+966", flag: "🇸🇦", name: "Saudi Arabia" },
-  { code: "SG", dial: "+65", flag: "🇸🇬", name: "Singapore" },
-  { code: "ZA", dial: "+27", flag: "🇿🇦", name: "South Africa" },
-  { code: "ES", dial: "+34", flag: "🇪🇸", name: "Spain" },
-  { code: "LK", dial: "+94", flag: "🇱🇰", name: "Sri Lanka" },
-  { code: "SE", dial: "+46", flag: "🇸🇪", name: "Sweden" },
-  { code: "CH", dial: "+41", flag: "🇨🇭", name: "Switzerland" },
-  { code: "TW", dial: "+886", flag: "🇹🇼", name: "Taiwan" },
-  { code: "TH", dial: "+66", flag: "🇹🇭", name: "Thailand" },
-  { code: "TN", dial: "+216", flag: "🇹🇳", name: "Tunisia" },
-  { code: "TR", dial: "+90", flag: "🇹🇷", name: "Turkey" },
-  { code: "UA", dial: "+380", flag: "🇺🇦", name: "Ukraine" },
-  { code: "AE", dial: "+971", flag: "🇦🇪", name: "UAE" },
-  { code: "GB", dial: "+44", flag: "🇬🇧", name: "United Kingdom" },
-  { code: "US", dial: "+1", flag: "🇺🇸", name: "United States" },
-  { code: "UZ", dial: "+998", flag: "🇺🇿", name: "Uzbekistan" },
-  { code: "VN", dial: "+84", flag: "🇻🇳", name: "Vietnam" },
-  { code: "YE", dial: "+967", flag: "🇾🇪", name: "Yemen" },
-  { code: "ZM", dial: "+260", flag: "🇿🇲", name: "Zambia" },
-  { code: "ZW", dial: "+263", flag: "🇿🇼", name: "Zimbabwe" },
-];
+const INPUT = "w-full px-4 py-3 rounded-xl border border-[#EFEFEA] bg-[#FCFCFA] focus:bg-white text-sm text-black outline-none focus:border-[#3B82F6] transition-colors placeholder-[#8A8A86]";
 
-function PhoneInput({ value, onChange, dialCode, onDialChange }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const ref = useRef(null);
-  const selected = COUNTRIES.find((c) => c.dial === dialCode) || COUNTRIES[35];
-  const filtered = COUNTRIES.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.dial.includes(search),
-  );
-  useEffect(() => {
-    const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-  return (
-    <div
-      className="flex gap-0 rounded-lg border border-gray-300 overflow-visible focus-within:ring-2 focus-within:ring-[#004aac] focus-within:border-[#004aac]"
-      ref={ref}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 px-3 py-3 border-r border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors shrink-0 rounded-l-lg"
-      >
-        <span className="text-base leading-none">{selected?.flag}</span>
-        <span className="text-gray-600">{selected?.dial}</span>
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          className={`text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute z-50 mt-12 w-64 bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden">
-          <div className="p-2 border-b border-gray-100">
-            <input
-              autoFocus
-              type="text"
-              placeholder="Search country…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-gray-50 border border-gray-200 outline-none focus:ring-2 focus:ring-[#004aac]/40"
-            />
-          </div>
-          <div className="max-h-52 overflow-y-auto">
-            {filtered.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => {
-                  onDialChange(c.dial);
-                  setOpen(false);
-                  setSearch("");
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-[#eaf1fb] transition-colors text-left
-                  ${c.dial === dialCode ? "bg-[#eaf1fb] font-semibold text-[#004aac]" : "text-gray-700"}`}
-              >
-                <span className="text-base">{c.flag}</span>
-                <span className="flex-1">{c.name}</span>
-                <span className="text-gray-400 text-xs">{c.dial}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <input
-        type="tel"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Phone number"
-        className="flex-1 px-4 py-3 text-sm text-gray-800 placeholder-gray-400 bg-white outline-none rounded-r-lg"
-      />
-    </div>
-  );
-}
-
-function normalizeWebsite(raw) {
-  if (!raw) return "";
-  let v = raw.trim().toLowerCase();
-  v = v.replace(/^https?:\/\//, "").replace(/^www\./, "");
-  v = v.replace(/\/+$/, "");
-  return v;
+function normalizeWebsite(raw = "") {
+  return raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 }
 
 function EmployerOnboardingInner() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const isSwitchMode = searchParams.get("mode") === "switch";
+  const isSwitchMode = useSearchParams().get("mode") === "switch";
+  const logoRef = useRef(null);
+
   const [loading, setLoading] = useState(true);
   const [prefilled, setPrefilled] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [existingVerified, setExistingVerified] = useState(false);
-  const [activePolicyPanel, setActivePolicyPanel] = useState(null);
+  const [policy, setPolicy] = useState(null);
   const [form, setForm] = useState({
-    company: "",
-    website: "",
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    dialCode: "+91",
-    dataConsent: false,
-    termsConsent: false,
+    company: "", website: "", logoURL: "", firstName: "", lastName: "",
+    email: "", phone: "", dialCode: "+91", dataConsent: false, termsConsent: false,
   });
 
+  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
-      if (!currentUser) {
-        setLoading(false);
+    return auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        router.replace("/employer");
         return;
       }
       try {
-        const empDoc = await getDoc(doc(db, "employers", currentUser.uid));
-        if (empDoc.exists() && !isSwitchMode) {
+        const empSnap = await getDoc(doc(db, "employers", user.uid));
+        if (empSnap.exists() && !isSwitchMode) {
           router.replace("/employer/dashboard");
           return;
         }
-        if (empDoc.exists() && isSwitchMode) {
-          const data = empDoc.data();
+        if (empSnap.exists()) {
+          const d = empSnap.data();
           setForm((f) => ({
             ...f,
-            company: data.company || "",
-            website: data.website || "",
-            firstName: data.firstName || "",
-            lastName: data.lastName || "",
-            email: data.email || currentUser.email || "",
-            phone: data.phone || "",
-            dialCode: data.dialCode || "+91",
-          }));
-          setExistingVerified(Boolean(data.verified));
-          setPrefilled(true);
-          setLoading(false);
-          return;
-        }
-        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-        if (userDoc.exists()) {
-          const data = userDoc.data();
-          const firstName = data.firstName || data.name?.split(" ")[0] || "";
-          const lastName =
-            data.lastName || data.name?.split(" ").slice(1).join(" ") || "";
-          const email = data.email || currentUser.email || "";
-          const phone = data.phone || data.phoneNumber || data.mobile || "";
-          const dialCode = data.dialCode || data.countryCode || "+91";
-          setForm((f) => ({
-            ...f,
-            firstName,
-            lastName,
-            email,
-            phone,
-            dialCode,
+            company: d.company || "", website: d.website || "", logoURL: d.logoURL || "",
+            firstName: d.firstName || "", lastName: d.lastName || "",
+            email: d.email || user.email || "", phone: d.phone || "", dialCode: d.dialCode || "+91",
           }));
           setPrefilled(true);
         } else {
-          setForm((f) => ({ ...f, email: currentUser.email || "" }));
-          setPrefilled(false);
+          const userSnap = await getDoc(doc(db, "users", user.uid));
+          const d = userSnap.exists() ? userSnap.data() : {};
+          const parts = (d.name || user.displayName || "").trim().split(/\s+/);
+          setForm((f) => ({
+            ...f,
+            firstName: d.firstName || parts[0] || "",
+            lastName: d.lastName || parts.slice(1).join(" ") || "",
+            email: d.email || user.email || "",
+            phone: d.phone || d.phoneNumber || "",
+            dialCode: d.dialCode || d.countryCode || "+91",
+          }));
+          setPrefilled(userSnap.exists());
         }
-      } catch (err) {
-        console.error("Error fetching data from Firestore:", err);
+      } catch (e) {
+        console.error(e);
       } finally {
         setLoading(false);
       }
     });
-    return () => unsubscribe();
-  }, [isSwitchMode]);
+  }, [isSwitchMode, router]);
 
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const handleLogoUpload = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("Please upload an image file (PNG, JPG, WebP).");
+    if (file.size > 3 * 1024 * 1024) return setError("Logo must be under 3 MB.");
+
+    setError("");
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!data.secure_url) throw new Error("Upload failed");
+      set("logoURL")(data.secure_url);
+    } catch {
+      setError("Logo upload failed. Try again.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -278,77 +108,57 @@ function EmployerOnboardingInner() {
     if (!user) return;
 
     const website = normalizeWebsite(form.website);
-    if (!website) {
-      setError("Please enter your company website.");
-      return;
-    }
+    if (!website) return setError("Please enter your company website.");
 
     setError("");
     setSubmitting(true);
     try {
       const empRef = doc(db, "employers", user.uid);
       const existing = await getDoc(empRef);
+      const payload = {
+        company: form.company.trim(),
+        website,
+        logoURL: form.logoURL || "",
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        dialCode: form.dialCode,
+        dataConsent: form.dataConsent,
+        termsConsent: form.termsConsent,
+        updatedAt: new Date().toISOString(),
+      };
 
       if (existing.exists()) {
-        await updateDoc(empRef, {
-          company: form.company,
-          website,
-          firstName: form.firstName,
-          lastName: form.lastName,
-          email: form.email,
-          phone: form.phone,
-          dialCode: form.dialCode,
-          dataConsent: form.dataConsent,
-          termsConsent: form.termsConsent,
-          updatedAt: new Date().toISOString(),
-        });
-
-        const data = existing.data();
-        const companyId = data?.companyId || user.uid;
-        const role = data?.companyRole || "Owner";
-        if (role === "Owner" || role === "Admin") {
-          await setDoc(
-            doc(db, "companies", companyId),
-            {
-              company: form.company,
-              website,
-              updatedAt: new Date().toISOString(),
-            },
-            { merge: true },
-          );
+        await updateDoc(empRef, payload);
+        const { companyId = user.uid, companyRole = "Owner" } = existing.data();
+        if (companyRole === "Owner" || companyRole === "Admin") {
+          await setDoc(doc(db, "companies", companyId), { company: payload.company, website, logoURL: payload.logoURL, updatedAt: payload.updatedAt }, { merge: true });
         }
       } else {
         await setDoc(empRef, {
-          company: form.company,
-          website,
-          firstName: form.firstName,
-          lastName: form.lastName,
-          email: form.email,
-          phone: form.phone,
-          dialCode: form.dialCode,
-          dataConsent: form.dataConsent,
-          termsConsent: form.termsConsent,
-          verified: false,
-          banned: false,
+          ...payload,
+          uid: user.uid,
           companyId: user.uid,
           companyRole: "Owner",
+          verified: false,
+          banned: false,
           status: "active",
           createdAt: new Date().toISOString(),
-          uid: user.uid,
         });
-
         await setDoc(doc(db, "companies", user.uid), {
-          company: form.company,
+          company: payload.company,
           website,
+          logoURL: payload.logoURL,
           verified: false,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
       }
+
       sessionStorage.removeItem("empLoggedOut");
       router.replace("/employer/dashboard");
-    } catch (err) {
-      console.error("Error saving employer data:", err);
+    } catch {
       setError("Something went wrong while saving. Please try again.");
     } finally {
       setSubmitting(false);
@@ -357,355 +167,178 @@ function EmployerOnboardingInner() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#eef1f8]">
-        <div className="w-6 h-6 border-2 border-[#004aac] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-6 h-6 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
+  const initials = (form.company || "JA").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
   return (
-    <>
-      <EmpNavbar />
-      <div
-        className="min-h-screen bg-[#eef1f8] flex flex-col items-center py-14 px-4 mt-20"
-        style={{ fontFamily: "'Inter', 'DM Sans', system-ui, sans-serif" }}
-      >
-        <div className="w-full max-w-lg bg-white rounded-2xl border border-gray-200 shadow-sm px-8 py-10">
-          <h1 className="text-3xl font-bold text-gray-900 mb-1">
-            {isSwitchMode
-              ? "Switch employer account"
-              : "Create an employer account"}
-          </h1>
+    <div className="min-h-screen bg-[#FCFCFA]">
+      <div className="fixed top-0 inset-x-0 h-20 bg-[#FCFCFA] z-40 pointer-events-none" />
+      <div className="[&_header]:!bg-[#FCFCFA] [&_nav]:!bg-[#FCFCFA] [&_header]:!shadow-none [&_nav]:!shadow-none">
+        <EmpNavbar />
+      </div>
 
-          {prefilled && (
-            <div className="mt-3 mb-1 flex items-center gap-2 text-sm text-[#004aac] bg-[#eaf1fb] border border-[#cfe0f5] rounded-lg px-3 py-2">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
+      <div className="max-w-5xl mx-auto pt-28 pb-14 px-4 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left: Clean Onboarding Form */}
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#EFEFEA] shadow-sm px-6 py-8 sm:px-8 sm:py-10">
+            <h1 className="text-2xl sm:text-3xl font-bold text-black">
+              {isSwitchMode ? "Update employer profile" : "Create an employer account"}
+            </h1>
+
+            <a href="/dashboard/jobs" className="inline-flex items-center gap-1.5 mt-2.5 mb-6 text-[#3B82F6] hover:text-black text-xs font-bold transition-colors">
+              I&apos;m looking for a job <IoArrowForwardOutline size={14} />
+            </a>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA]">
+                <div className="relative shrink-0">
+                  {form.logoURL ? (
+                    <img src={form.logoURL} alt="Company logo" className="w-16 h-16 rounded-2xl object-cover bg-white border border-[#EFEFEA]" />
+                  ) : (
+                    <div className="w-16 h-16 rounded-2xl bg-black text-white flex items-center justify-center text-lg font-bold tracking-wider">
+                      {initials}
+                    </div>
+                  )}
+                  <button
+                    type="button" onClick={() => logoRef.current?.click()} disabled={uploadingLogo} aria-label="Upload company logo"
+                    className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#3B82F6] hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <IoCameraOutline size={14} />
+                  </button>
+                  <input ref={logoRef} type="file" accept="image/*" hidden onChange={(e) => handleLogoUpload(e.target.files?.[0])} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-black">Company Logo</p>
+                  <p className="text-xs text-[#6B7280] mt-0.5">
+                    {uploadingLogo ? "Uploading to Cloudinary…" : "Displayed on all your job listings (PNG/JPG, max 3 MB)."}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1.5">Company name <span className="text-red-500">*</span></label>
+                <input type="text" value={form.company} onChange={(e) => set("company")(e.target.value)} required placeholder="e.g. Acme Technologies" className={INPUT} />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1.5">Company website <span className="text-red-500">*</span></label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280] text-sm select-none">https://</span>
+                  <input type="text" value={form.website} onChange={(e) => set("website")(e.target.value)} required placeholder="yourcompany.com" className={`${INPUT} pl-[4.5rem]`} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {[["firstName", "First name"], ["lastName", "Last name"]].map(([key, label]) => (
+                  <div key={key}>
+                    <label className="block text-xs font-bold text-black mb-1.5">{label} <span className="text-red-500">*</span></label>
+                    <input type="text" value={form[key]} onChange={(e) => set(key)(e.target.value)} required className={INPUT} />
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1.5">
+                  Work email <span className="text-red-500">*</span>
+                  <span className="font-normal text-[#6B7280] ml-1.5">(editable — use your company email if different)</span>
+                </label>
+                <input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} required placeholder="hiring@yourcompany.com" className={INPUT} />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-black mb-1.5">Phone number <span className="text-red-500">*</span></label>
+                <div className="flex rounded-xl border border-[#EFEFEA] bg-[#FCFCFA] focus-within:border-[#3B82F6] focus-within:bg-white overflow-hidden">
+                  <select
+                    value={form.dialCode} onChange={(e) => set("dialCode")(e.target.value)}
+                    className="max-w-[130px] px-2.5 py-3 bg-transparent text-sm font-bold text-black border-r border-[#EFEFEA] outline-none cursor-pointer truncate"
+                  >
+                    {GLOBAL_DIAL_CODES.map(([flag, dial, name]) => (
+                      <option key={flag + name} value={dial}>{flag} {dial} ({name})</option>
+                    ))}
+                  </select>
+                  <input type="tel" value={form.phone} onChange={(e) => set("phone")(e.target.value)} required placeholder="9876543210" className="flex-1 px-4 py-3 text-sm text-black bg-transparent outline-none placeholder-[#8A8A86]" />
+                </div>
+              </div>
+
+              {[
+                ["dataConsent", "I agree to receive relevant applicant CVs, contact details, and match alerts via email and phone."],
+                ["termsConsent", <>I agree to the <button type="button" onClick={() => setPolicy("terms")} className="text-[#3B82F6] font-bold hover:underline cursor-pointer">Terms of Service</button> and <button type="button" onClick={() => setPolicy("privacy")} className="text-[#3B82F6] font-bold hover:underline cursor-pointer">Privacy Policy</button>.</>],
+              ].map(([key, label]) => (
+                <label key={key} className="flex items-start gap-2.5 cursor-pointer pt-0.5">
+                  <input type="checkbox" checked={form[key]} onChange={(e) => set(key)(e.target.checked)} className="mt-0.5 w-4 h-4 accent-black shrink-0 cursor-pointer" />
+                  <span className="text-xs text-[#4A4A48] leading-relaxed">{label}</span>
+                </label>
+              ))}
+
+              {error && <p className="text-xs font-bold text-red-600">{error}</p>}
+
+              <button
+                type="submit" disabled={!form.termsConsent || submitting || uploadingLogo}
+                className="w-full py-3.5 rounded-full text-sm font-bold text-white bg-[#3B82F6] hover:bg-black transition-colors disabled:bg-[#EFEFEA] disabled:text-[#8A8A86] disabled:cursor-not-allowed cursor-pointer mt-2"
               >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              {isSwitchMode
-                ? "Your existing employer details are shown below. Update and continue."
-                : "Your name, email & phone were imported from your applicant profile."}
-            </div>
-          )}
-
-          <div className="mt-3 mb-1 flex items-start gap-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              className="mt-0.5 shrink-0"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <span>
-              After you submit, our team reviews your company details. You can
-              post jobs only once your account is <b>verified</b> by an admin.
-            </span>
+                {submitting ? "Saving…" : "Continue to Employer Dashboard"}
+              </button>
+            </form>
           </div>
 
-          <a
-            href="/dashboard/jobs"
-            className="inline-flex items-center gap-1.5 mt-4 mb-7 text-[#004aac] text-sm font-semibold hover:underline group"
-          >
-            I'm looking for a job
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              className="group-hover:translate-x-0.5 transition-transform"
-            >
-              <path d="M5 12h14M12 5l7 7-7 7" />
-            </svg>
-          </a>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Right: Visual Panel + Notes */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 flex flex-col justify-between bg-white rounded-3xl border border-[#EFEFEA] p-6 sm:p-8 overflow-hidden">
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                Company name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={form.company}
-                onChange={(e) => set("company")(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm text-gray-800 outline-none focus:ring-2 focus:ring-[#004aac] focus:border-[#004aac] transition-all placeholder-gray-400"
-              />
-            </div>
+              <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#3B82F6]/10 text-[#3B82F6]">
+                Employer Workspace
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-black mt-3 leading-snug">
+                Hire verified global talent, faster.
+              </h2>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                Company website <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm select-none">
-                  https://
-                </span>
-                <input
-                  type="text"
-                  value={form.website}
-                  onChange={(e) => set("website")(e.target.value)}
-                  required
-                  placeholder="yourcompany.com"
-                  className="w-full pl-[4.6rem] pr-4 py-3 rounded-lg border border-gray-300 text-sm text-gray-800 outline-none focus:ring-2 focus:ring-[#004aac] focus:border-[#004aac] transition-all placeholder-gray-400"
-                />
-              </div>
-              <p className="text-xs text-gray-400 mt-1.5">
-                Shown to admins during verification. Helps applicants trust your
-                listings.
-              </p>
-            </div>
+              <div className="mt-4 space-y-2.5">
+                {prefilled && (
+                  <div className="flex items-start gap-2 text-xs font-semibold text-[#3B82F6] bg-[#3B82F6]/10 rounded-xl px-3.5 py-2.5">
+                    <IoCheckmarkOutline size={16} className="shrink-0 mt-0.5" />
+                    <span>{isSwitchMode ? "Loaded your existing employer details." : "Imported from your profile — you can customize your work email on the left."}</span>
+                  </div>
+                )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  First name <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={form.firstName}
-                    onChange={(e) => set("firstName")(e.target.value)}
-                    required
-                    readOnly={prefilled && !isSwitchMode}
-                    className={`w-full px-4 py-3 rounded-lg border text-sm text-gray-800 outline-none transition-all
-                      ${prefilled && !isSwitchMode
-                        ? "bg-gray-50 border-gray-200 text-gray-600 cursor-default"
-                        : "border-gray-300 focus:ring-2 focus:ring-[#004aac] focus:border-[#004aac]"
-                      }`}
-                  />
-                  {prefilled && !isSwitchMode && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#004aac]">
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  Last name <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={form.lastName}
-                    onChange={(e) => set("lastName")(e.target.value)}
-                    required
-                    readOnly={prefilled && !isSwitchMode}
-                    className={`w-full px-4 py-3 rounded-lg border text-sm text-gray-800 outline-none transition-all
-                      ${prefilled && !isSwitchMode
-                        ? "bg-gray-50 border-gray-200 text-gray-600 cursor-default"
-                        : "border-gray-300 focus:ring-2 focus:ring-[#004aac] focus:border-[#004aac]"
-                      }`}
-                  />
-                  {prefilled && !isSwitchMode && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#004aac]">
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    </span>
-                  )}
+                <div className="flex items-start gap-2 text-xs text-[#4A4A48] bg-[#FCFCFA] border border-[#EFEFEA] rounded-xl px-3.5 py-2.5 leading-relaxed">
+                  <IoAlertCircleOutline size={16} className="text-black shrink-0 mt-0.5" />
+                  <span>After submission, our team reviews your company details. Job posting unlocks once <b className="text-black">verified</b>.</span>
                 </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                Work email <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => set("email")(e.target.value)}
-                  required
-                  readOnly={prefilled && !isSwitchMode}
-                  className={`w-full px-4 py-3 rounded-lg border text-sm text-gray-800 outline-none transition-all
-                    ${prefilled && !isSwitchMode
-                      ? "bg-gray-50 border-gray-200 text-gray-600 cursor-default"
-                      : "border-gray-300 focus:ring-2 focus:ring-[#004aac] focus:border-[#004aac]"
-                    }`}
-                />
-                {prefilled && !isSwitchMode && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#004aac]">
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="relative">
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                Phone number
-              </label>
-              <PhoneInput
-                value={form.phone}
-                onChange={set("phone")}
-                dialCode={form.dialCode}
-                onDialChange={set("dialCode")}
+            <div className="hidden lg:flex my-6 rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-4 items-center justify-center">
+              <img
+                src={authAvatar.src || authAvatar}
+                alt="Hiring team"
+                className="w-full max-h-64 object-contain"
               />
-              <p className="text-xs text-gray-400 mt-1.5">
-                For account management communication. Not visible to jobseekers.
-              </p>
             </div>
 
-            <label className="flex items-start gap-3 cursor-pointer mt-1">
-              <div
-                onClick={() =>
-                  setForm((f) => ({ ...f, dataConsent: !f.dataConsent }))
-                }
-                className={`mt-0.5 w-5 h-5 shrink-0 rounded border-2 flex items-center justify-center transition-colors cursor-pointer
-                  ${form.dataConsent
-                    ? "bg-[#004aac] border-[#004aac]"
-                    : "border-gray-400 bg-white"
-                  }`}
-              >
-                {form.dataConsent && (
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="3.5"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-sm text-gray-600 leading-snug">
-                By clicking this box, you agree to receive relevant applicant
-                data from Jobs Abroad — including CVs, contact details, and
-                match alerts — directly to your registered email and phone
-                number.
-              </span>
-            </label>
-
-            <label className="flex items-start gap-3 cursor-pointer">
-              <div
-                onClick={() =>
-                  setForm((f) => ({ ...f, termsConsent: !f.termsConsent }))
-                }
-                className={`mt-0.5 w-5 h-5 shrink-0 rounded border-2 flex items-center justify-center transition-colors cursor-pointer
-                  ${form.termsConsent
-                    ? "bg-[#004aac] border-[#004aac]"
-                    : "border-gray-400 bg-white"
-                  }`}
-              >
-                {form.termsConsent && (
-                  <svg
-                    width="11"
-                    height="11"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="white"
-                    strokeWidth="3.5"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-sm text-gray-600 leading-snug">
-                I agree to the{" "}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setActivePolicyPanel("terms");
-                  }}
-                  className="text-[#004aac] font-semibold hover:underline"
-                >
-                  Terms of Service
-                </button>{" "}
-                and{" "}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setActivePolicyPanel("privacy");
-                  }}
-                  className="text-[#004aac] font-semibold hover:underline"
-                >
-                  Privacy Policy
-                </button>
-              </span>
-            </label>
-
-            {error && (
-              <p className="text-sm text-red-600 font-medium">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={!form.termsConsent || submitting}
-              className={`w-full py-3.5 rounded-lg text-sm font-semibold transition-all mt-2
-                ${form.termsConsent && !submitting
-                  ? "bg-[#004aac] hover:bg-[#003b8a] text-white shadow-sm hover:shadow-md"
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
-                }`}
-            >
-              {submitting ? "Saving…" : "Continue"}
-            </button>
-          </form>
+            <div className="hidden lg:grid grid-cols-2 gap-3 pt-4 border-t border-[#EFEFEA]">
+              {EMPLOYER_HIGHLIGHTS.map(([title, desc]) => (
+                <div key={title}>
+                  <p className="text-xs font-bold text-black">{title}</p>
+                  <p className="text-[11px] text-[#6B7280] mt-0.5">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      <PolicyPanel
-        content={activePolicyPanel ? policyContent[activePolicyPanel] : null}
-        onClose={() => setActivePolicyPanel(null)}
-      />
-    </>
+      <PolicyPanel content={policy ? policyContent[policy] : null} onClose={() => setPolicy(null)} />
+    </div>
   );
 }
 
 export default function EmployerOnboarding() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#eef1f8]">
-          <div className="w-6 h-6 border-2 border-[#004aac] border-t-transparent rounded-full animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]"><div className="w-6 h-6 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" /></div>}>
       <EmployerOnboardingInner />
     </Suspense>
   );

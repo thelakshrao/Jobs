@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import PolicyPanel from "@/components/Policypanel";
 import policyContent from "@/components/Policycontent";
 
-const BRAND_BLUE = "#004AAC";
+const BRAND_BLUE = "#3B82F6";
 
 const DashPolicyStrip = () => {
   const [activePanel, setActivePanel] = useState(null);

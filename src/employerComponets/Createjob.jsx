@@ -1,1508 +1,388 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { auth, db } from "@/lib/firebase";
 import { collection, addDoc, updateDoc, doc, getDoc } from "firebase/firestore";
 import { canPostJob, canEditJob } from "@/lib/employerRoles";
-import {
-  ChevronRight,
-  ChevronLeft,
-  Check,
-  Save,
-  Send,
-  X,
-  Globe,
-  Building2,
-  Briefcase,
-  DollarSign,
-  FileText,
-  AlertCircle,
-  Search,
-  Plus,
-} from "lucide-react";
-import {
-  COUNTRIES,
-  LANGUAGES,
-  INDUSTRIES,
-  JOB_TITLE_SUGGESTIONS,
-  JOB_TITLES_BY_INDUSTRY,
-  DEPARTMENT_SUGGESTIONS,
-  WORK_TYPES,
-  JOB_TYPES,
-  EXP_LEVELS,
-  URGENCY_OPTIONS,
-  PAY_STRUCTURES,
-  CURRENCIES,
-  ALL_PERKS,
-} from "@/app/employer/dashboard/create-job/constants";
+import { Briefcase, HardHat, Car, Bike, Hammer, Zap, Wrench, Utensils, Sparkles, Shield, Package, Ruler, UserPlus, AlertCircle, Check } from "lucide-react";
+import * as C from "@/app/employer/dashboard/create-job/constants";
 import DetailSectionsEditor from "@/components/jobs/DetailSectionsEditor";
+import { legacyToSections, buildPlainDescription, validateSections } from "@/lib/jobSections";
 import {
-  legacyToSections,
-  buildPlainDescription,
-  validateSections,
-} from "@/lib/jobSections";
+  StepRail, StepProgress, FieldCard, Field, Input, ChoiceTile, SegmentedControl,
+  SearchableSelect, SkillTagInput, LivePreviewCard, MobilePreviewDrawer, StickyFooter, cls,
+} from "@/employerComponets/jobWizard/WizardPrimitives";
+
+const ICONS = { Car, Bike, HardHat, Hammer, Zap, Wrench, Utensils, Sparkles, Shield, Package, Ruler, UserPlus };
+const SALARY_UNITS = ["LPA", "CTC", "Per Month", "Per Week", "Per Day", "Per Hour"];
+const TA = "w-full px-3.5 py-2.5 text-[14px] text-[#0A0A0A] bg-white rounded-[10px] border border-[#E8E8E3] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 focus:border-[#3B82F6]";
+const today = new Date().toISOString().split("T")[0];
 
 const STEPS = [
-  { id: 1, label: "Context", icon: Globe },
-  { id: 2, label: "Details", icon: Briefcase },
-  { id: 3, label: "Terms", icon: Building2 },
-  { id: 4, label: "Compensation", icon: DollarSign },
-  { id: 5, label: "Review", icon: FileText },
+  { id: 1, label: "Basics", desc: "Role and location", tip: "Be specific about the role and the place. Clear posts attract the right people." },
+  { id: 2, label: "Requirements", desc: "Who you want", tip: "List only what is truly needed. Long wish-lists scare good applicants away." },
+  { id: 3, label: "Pay & Benefits", desc: "Pay, perks, timeline", tip: "Showing the pay usually brings more applications than leaving it open." },
+  { id: 4, label: "Description & Review", desc: "Final check", tip: "Check the preview. That is exactly what applicants will see." },
 ];
 
-const INITIAL_FORM = {
-  targetCountry: "",
-  language: "English",
-  companyName: "",
-  industry: "",
-  customIndustry: "",
-  title: "",
-  workType: "On-site",
-  city: "",
-  state: "",
-  addressLine: "",
-  department: "",
-  jobType: "Full-time",
-  experienceLevel: "",
-  vacancies: 1,
-  jobStartDate: "",
-  applicationDeadline: "",
-  urgency: "Medium",
-  payStructure: "Salary Range",
-  currencies: [],
-  salaryUnit: "LPA",
-  salaryMin: "",
-  salaryMax: "",
-  fixedSalary: "",
-  hourlyRate: "",
-  perks: [],
-  detailSections: legacyToSections({}),
-  description: "",
-  requirements: "",
-  benefits: "",
+const INITIAL = {
+  hiringTrack: null, title: "", industry: "", workType: "On-site", jobType: "Full-time",
+  targetCountry: "India", state: "", city: "", addressLine: "", language: "English",
+  department: "", experienceLevel: "", education: "", skills: [], noticePeriod: "", vacancies: 1,
+  payStructure: "Salary Range", currencies: ["INR"], currencySymbol: "₹", salaryUnit: "LPA",
+  salaryMin: "", salaryMax: "", fixedSalary: "", hourlyRate: "", perks: [],
+  jobStartDate: "", applicationDeadline: "", urgency: "Medium",
+  contactMethods: ["in_app"], contactPhone: "",
+  skilled: { workerType: "", engagement: "", shift: "", duration: "", experience: "", facilities: [], documents: [] },
+  detailSections: legacyToSections({}), description: "",
 };
 
-const createInitialForm = (overrides = {}) => ({
-  ...INITIAL_FORM,
-  detailSections: legacyToSections({}),
-  ...overrides,
+const withTrack = (f, t) => ({
+  ...f, hiringTrack: t,
+  ...(t === "skilled"
+    ? { workType: "On-site", jobType: "", payStructure: "Fixed", salaryUnit: "Per Day" }
+    : { jobType: "Full-time", payStructure: "Salary Range", salaryUnit: "LPA" }),
 });
 
-function cls(...args) {
-  return args.filter(Boolean).join(" ");
-}
+const hasPay = (f) =>
+  f.payStructure === "Negotiable" ||
+  !!(f.payStructure === "Salary Range" ? f.salaryMin && f.salaryMax : f.payStructure === "Fixed" ? f.fixedSalary : f.hourlyRate);
 
-function Label({ children, required }) {
-  return (
-    <label className="block text-sm font-semibold text-slate-700 mb-2">
-      {children}
-      {required && <span className="text-red-400 ml-0.5">*</span>}
-    </label>
-  );
-}
+// Returns a list of problems for one step. Empty list = step is fine.
+const check = (f, s) => {
+  const e = [], k = f.skilled, sk = f.hiringTrack === "skilled";
+  const need = (ok, msg) => { if (!ok) e.push(msg); };
+  if (s === 1) {
+    if (sk) { need(k.workerType, "Choose the type of worker"); need(k.engagement, "Choose the type of work"); }
+    else { need(f.industry, "Choose an industry"); need(f.title.trim(), "Enter the job title"); }
+    need(f.targetCountry, "Choose a country");
+    if (sk || f.workType !== "Remote") { need(f.state, "Enter the state"); need(f.city, "Enter the city"); }
+  }
+  if (s === 2) {
+    if (sk) { need(k.shift, "Choose a shift"); need(k.duration, "Choose how long the work lasts"); }
+    else { need(f.experienceLevel, "Choose an experience level"); need(f.skills.length >= 3, "Add at least 3 skills"); }
+  }
+  if (s === 3) {
+    need(hasPay(f), "Enter the pay (or choose Negotiable)");
+    need(f.contactMethods.length, "Choose at least one contact method");
+    if (f.contactMethods.some((m) => m !== "in_app")) need(f.contactPhone.trim(), "Enter a phone number");
+    if (f.payStructure === "Salary Range" && +f.salaryMin > +f.salaryMax && f.salaryMax) e.push("Minimum pay is higher than maximum");
+    if (f.applicationDeadline && f.applicationDeadline < today) e.push("Deadline is in the past");
+    if (f.jobStartDate && f.applicationDeadline && f.jobStartDate < f.applicationDeadline) e.push("Start date is before the deadline");
+  }
+  return e;
+};
 
-function Input({ className, ...props }) {
-  return (
-    <input
-      className={cls(
-        "w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl",
-        "placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#003882]/40 focus:border-transparent transition-all",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+const api = (path, body) =>
+  fetch(`https://countriesnow.space/api/v0.1/countries/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then((r) => r.json()).then((d) => d?.data).catch(() => null);
 
-function Textarea({ className, ...props }) {
-  return (
-    <textarea
-      className={cls(
-        "w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl resize-none",
-        "placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#003882]/40 focus:border-transparent transition-all",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function ToggleGroup({ options, value, onChange }) {
+function Chips({ opts, value, onChange }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {options.map((opt) => (
-        <button
-          key={opt}
-          type="button"
-          onClick={() => onChange(opt)}
-          className={cls(
-            "px-4 py-2.5 text-sm font-semibold rounded-xl border transition-all",
-            value === opt
-              ? "bg-[#003882] text-white border-[#003882] shadow-sm"
-              : "bg-white text-slate-700 border-slate-200 hover:border-slate-400 hover:bg-slate-50",
-          )}
-        >
-          {opt}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SearchableSelect({
-  options,
-  value,
-  onChange,
-  placeholder,
-  allowCustom,
-  customLabel,
-}) {
-  const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
-  const [showCustom, setShowCustom] = useState(false);
-  const [customValue, setCustomValue] = useState("");
-
-  const filtered = options.filter((o) =>
-    o.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  return (
-    <div className="relative">
-      <div
-        className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl cursor-pointer flex items-center justify-between"
-        onClick={() => setOpen((p) => !p)}
-      >
-        <span className={value ? "text-slate-900" : "text-slate-400"}>
-          {value || placeholder}
-        </span>
-        <Search size={14} className="text-slate-400" />
-      </div>
-      {open && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="p-2 border-b border-slate-100">
-            <input
-              autoFocus
-              type="text"
-              placeholder="Search..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-slate-50 border border-slate-200 outline-none focus:ring-2 focus:ring-slate-300"
-            />
-          </div>
-          <div className="max-h-48 overflow-y-auto">
-            {filtered.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => {
-                  onChange(opt);
-                  setOpen(false);
-                  setSearch("");
-                }}
-                className={cls(
-                  "w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 transition-colors",
-                  value === opt
-                    ? "bg-[#e8eefb] text-[#003882] font-semibold"
-                    : "text-slate-700",
-                )}
-              >
-                {opt}
-              </button>
-            ))}
-            {filtered.length === 0 && (
-              <p className="px-4 py-3 text-sm text-slate-400">
-                No results found
-              </p>
-            )}
-          </div>
-          {allowCustom && (
-            <div className="border-t border-slate-100 p-2">
-              {!showCustom ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCustom(true)}
-                  className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg font-semibold"
-                >
-                  <Plus size={13} /> Add "{customLabel || "custom"}"
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <input
-                    autoFocus
-                    type="text"
-                    placeholder={`Enter custom ${customLabel || "value"}...`}
-                    value={customValue}
-                    onChange={(e) => setCustomValue(e.target.value)}
-                    className="flex-1 px-3 py-2 text-sm rounded-lg bg-slate-50 border border-slate-200 outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (customValue.trim()) {
-                        onChange(customValue.trim());
-                        setOpen(false);
-                        setShowCustom(false);
-                        setCustomValue("");
-                        setSearch("");
-                      }
-                    }}
-                    className="px-3 py-2 bg-[#003882] text-white text-sm font-semibold rounded-lg hover:bg-[#002a61]"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AutocompleteInput({ suggestions, value, onChange, placeholder }) {
-  const [show, setShow] = useState(false);
-  const filtered = suggestions.filter(
-    (s) =>
-      s.toLowerCase().includes(value.toLowerCase()) &&
-      s.toLowerCase() !== value.toLowerCase(),
-  );
-
-  return (
-    <div className="relative">
-      <Input
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setShow(true);
-        }}
-        onFocus={() => setShow(true)}
-        onBlur={() => setTimeout(() => setShow(false), 150)}
-        placeholder={placeholder}
-      />
-      {show && value.length > 0 && filtered.length > 0 && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 max-h-48 overflow-y-auto">
-          {filtered.slice(0, 8).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onMouseDown={() => {
-                onChange(s);
-                setShow(false);
-              }}
-              className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CurrencySelect({ selected, onChange }) {
-  const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
-  const filtered = CURRENCIES.filter(
-    (c) =>
-      c.code.toLowerCase().includes(search.toLowerCase()) ||
-      c.name.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  const toggle = (code) => {
-    onChange(
-      selected.includes(code)
-        ? selected.filter((c) => c !== code)
-        : [...selected, code],
-    );
-  };
-
-  return (
-    <div className="relative">
-      <div
-        className="w-full px-4 py-3 text-sm bg-white border border-slate-200 rounded-xl cursor-pointer flex items-center justify-between min-h-12 flex-wrap gap-1"
-        onClick={() => setOpen((p) => !p)}
-      >
-        {selected.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {selected.map((code) => {
-              const c = CURRENCIES.find((x) => x.code === code);
-              return (
-                <span
-                  key={code}
-                  className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
-                >
-                  {c?.symbol} {code}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      toggle(code);
-                    }}
-                    className="hover:text-red-400"
-                  >
-                    <X size={10} />
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        ) : (
-          <span className="text-slate-400">Select currency...</span>
-        )}
-        <Search size={14} className="text-slate-400 shrink-0" />
-      </div>
-      {open && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="p-2 border-b border-slate-100">
-            <input
-              autoFocus
-              type="text"
-              placeholder="Search currency..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-slate-50 border border-slate-200 outline-none"
-            />
-          </div>
-          <div className="max-h-52 overflow-y-auto">
-            {filtered.map((c) => (
-              <label
-                key={c.code}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(c.code)}
-                  onChange={() => toggle(c.code)}
-                  className="accent-[#003882]"
-                />
-                <span className="text-sm font-semibold text-slate-700 w-10">
-                  {c.code}
-                </span>
-                <span className="text-sm text-slate-500">{c.name}</span>
-                <span className="ml-auto text-sm text-slate-400">
-                  {c.symbol}
-                </span>
-              </label>
-            ))}
-          </div>
-          <div className="p-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="w-full py-2 bg-[#003882] hover:bg-[#002a61] text-white text-sm font-semibold rounded-lg transition-colors"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function StepBar({ current }) {
-  return (
-    <div className="flex items-center gap-0 mb-8">
-      {STEPS.map((step, idx) => {
-        const Icon = step.icon;
-        const done = current > step.id;
-        const active = current === step.id;
+      {opts.map((o) => {
+        const id = o.id || o, on = value.includes(id);
         return (
-          <div
-            key={step.id}
-            className="flex items-center flex-1 last:flex-none"
-          >
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className={cls(
-                  "w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all",
-                  done
-                    ? "bg-[#003882] border-[#003882] text-white"
-                    : active
-                      ? "bg-white border-[#003882] text-[#003882]"
-                      : "bg-white border-slate-200 text-slate-400",
-                )}
-              >
-                {done ? (
-                  <Check size={16} strokeWidth={2.5} />
-                ) : (
-                  <Icon size={16} />
-                )}
-              </div>
-              <span
-                className={cls(
-                  "text-xs font-semibold hidden sm:block",
-                  active
-                    ? "text-[#003882]"
-                    : done
-                      ? "text-slate-500"
-                      : "text-slate-400",
-                )}
-              >
-                {step.label}
-              </span>
-            </div>
-            {idx < STEPS.length - 1 && (
-              <div
-                className={cls(
-                  "flex-1 h-0.5 mx-2 mb-5",
-                  done ? "bg-[#003882]" : "bg-slate-200",
-                )}
-              />
-            )}
-          </div>
+          <button key={id} type="button" aria-pressed={on} onClick={() => onChange(toggleIn(value, id))}
+            className={cls("min-h-10 px-3.5 py-2 rounded-[10px] border text-[13px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors",
+              on ? "bg-[#0A0A0A] text-white border-[#0A0A0A]" : "bg-white text-[#0A0A0A] border-[#E8E8E3] hover:border-[#0A0A0A]/40")}>
+            {on && <Check size={12} />}{o.label || o}
+          </button>
         );
       })}
     </div>
   );
 }
 
-function Step1({ form, setForm, employerData }) {
-  const update = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          Context & Localization
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Set the target market and framing before anything else.
-        </p>
-      </div>
-
-      <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 flex items-center gap-3">
-        <Building2 size={16} className="text-slate-500 shrink-0" />
-        <div>
-          <p className="text-xs text-slate-500 font-semibold">Posting as</p>
-          <p className="text-sm font-bold text-slate-900">
-            {employerData?.company || form.companyName || "Your Company"}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <div>
-          <Label required>Country</Label>
-          <SearchableSelect
-            options={COUNTRIES}
-            value={form.targetCountry}
-            onChange={update("targetCountry")}
-            placeholder="Select country..."
-          />
-          <p className="text-xs text-slate-500 mt-1.5">
-            The country of the office you are hiring for. Example: if your company has offices in Canada and India and this role is for the India office, choose India.
-          </p>
-        </div>
-        <div>
-          <Label required>Job Posting Language</Label>
-          <SearchableSelect
-            options={LANGUAGES}
-            value={form.language}
-            onChange={update("language")}
-            placeholder="Select language..."
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <Label required>Industry</Label>
-          <SearchableSelect
-            options={INDUSTRIES}
-            value={form.industry}
-            onChange={update("industry")}
-            placeholder="Search or select industry..."
-            allowCustom
-            customLabel="industry"
-          />
-        </div>
-      </div>
-    </div>
-  );
+// List if we have one from the API, plain text box if the API is down.
+function Pick({ opts, value, onChange, placeholder }) {
+  return opts.length
+    ? <SearchableSelect options={opts} value={value} onChange={onChange} placeholder={placeholder} />
+    : <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />;
 }
 
-function Step2({ form, setForm }) {
-  const update = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
-  const titleSuggestions =
-    JOB_TITLES_BY_INDUSTRY[form.industry] || JOB_TITLE_SUGGESTIONS;
-  const [states, setStates] = useState([]);
-  const [cities, setCities] = useState([]);
-  const [loadingStates, setLoadingStates] = useState(false);
-  const [loadingCities, setLoadingCities] = useState(false);
-  const prevCountryRef = useRef(null);
-  const prevStateRef = useRef(null);
-
+function LocationFields({ f, setForm, remote }) {
+  const [states, setStates] = useState([]), [cities, setCities] = useState([]);
+  const up = (p) => setForm((x) => ({ ...x, ...p }));
+  useEffect(() => { api("states", { country: f.targetCountry }).then((d) => setStates(d?.states?.map((s) => s.name) || [])); }, [f.targetCountry]);
   useEffect(() => {
-    if (!form.targetCountry || form.workType === "Remote") return;
-    const countryChanged =
-      prevCountryRef.current !== null &&
-      prevCountryRef.current !== form.targetCountry;
-    prevCountryRef.current = form.targetCountry;
-    setStates([]);
-    setCities([]);
-    if (countryChanged) {
-      setForm((f) => ({ ...f, state: "", city: "", addressLine: "" }));
-    }
-    setLoadingStates(true);
-    fetch("https://countriesnow.space/api/v0.1/countries/states", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ country: form.targetCountry }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.data?.states) {
-          setStates(data.data.states.map((s) => s.name));
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoadingStates(false));
-  }, [form.targetCountry, form.workType]);
-
-  useEffect(() => {
-    if (!form.state || !form.targetCountry || form.workType === "Remote")
-      return;
-    const stateChanged =
-      prevStateRef.current !== null && prevStateRef.current !== form.state;
-    prevStateRef.current = form.state;
-    setCities([]);
-    if (stateChanged) {
-      setForm((f) => ({ ...f, city: "" }));
-    }
-    setLoadingCities(true);
-    fetch("https://countriesnow.space/api/v0.1/countries/state/cities", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ country: form.targetCountry, state: form.state }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.data) setCities(data.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingCities(false));
-  }, [form.state, form.targetCountry, form.workType]);
-
+    if (!f.state) { setCities([]); return; }
+    api("state/cities", { country: f.targetCountry, state: f.state }).then((d) => setCities(d || []));
+  }, [f.state, f.targetCountry]);
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Basic Job Details</h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Core information about the role and location.
-        </p>
-      </div>
-      <div>
-        <Label required>Job Title</Label>
-        <AutocompleteInput
-          suggestions={titleSuggestions}
-          value={form.title}
-          onChange={update("title")}
-          placeholder="e.g. Full Stack Developer, Data Scientist..."
-        />
-        <p className="text-xs text-slate-400 mt-1.5">
-          {form.industry
-            ? `Showing suggestions for ${form.industry}`
-            : "Start typing to see suggestions"}
-        </p>
-      </div>
-      <div>
-        <Label>Department</Label>
-        <AutocompleteInput
-          suggestions={DEPARTMENT_SUGGESTIONS}
-          value={form.department}
-          onChange={update("department")}
-          placeholder="e.g. Engineering, Marketing..."
-        />
-      </div>
-      <div>
-        <Label>Work Location Type</Label>
-        <ToggleGroup
-          options={WORK_TYPES}
-          value={form.workType}
-          onChange={(v) => setForm((f) => ({ ...f, workType: v }))}
-        />
-      </div>
-      {form.workType !== "Remote" && (
-        <div className="space-y-4">
-          {!form.targetCountry && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs font-semibold text-amber-700">
-              Please select a Country in Step 1 to load states and cities.
-            </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div>
-              <Label>State / Region</Label>
-              {states.length > 0 ? (
-                <SearchableSelect
-                  options={states}
-                  value={form.state}
-                  onChange={(val) => setForm((f) => ({ ...f, state: val }))}
-                  placeholder={
-                    loadingStates ? "Loading states..." : "Select state..."
-                  }
-                />
-              ) : (
-                <Input
-                  placeholder={
-                    loadingStates ? "Loading states..." : "e.g. Maharashtra"
-                  }
-                  value={form.state}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, state: e.target.value }))
-                  }
-                  disabled={loadingStates}
-                />
-              )}
-            </div>
-            <div>
-              <Label>City</Label>
-              {cities.length > 0 ? (
-                <SearchableSelect
-                  options={cities}
-                  value={form.city}
-                  onChange={(val) => setForm((f) => ({ ...f, city: val }))}
-                  placeholder={
-                    loadingCities ? "Loading cities..." : "Select city..."
-                  }
-                />
-              ) : (
-                <Input
-                  placeholder={
-                    loadingCities
-                      ? "Loading cities..."
-                      : form.state
-                        ? "e.g. Pune"
-                        : "Select state first"
-                  }
-                  value={form.city}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, city: e.target.value }))
-                  }
-                  disabled={
-                    loadingCities || (!form.state && cities.length === 0)
-                  }
-                />
-              )}
-            </div>
+    <FieldCard title="Where is the work?">
+      <Field label="Country">
+        <SearchableSelect options={C.COUNTRIES} value={f.targetCountry} onChange={(v) => up({ targetCountry: v, state: "", city: "" })} placeholder="Select country" />
+      </Field>
+      {!remote && (
+        <>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="State / Region"><Pick opts={states} value={f.state} onChange={(v) => up({ state: v, city: "" })} placeholder="Select state" /></Field>
+            <Field label="City"><Pick opts={cities} value={f.city} onChange={(v) => up({ city: v })} placeholder="Select city" /></Field>
           </div>
-          <div>
-            <Label>Address Line</Label>
-            <Input
-              placeholder="e.g. 4th Floor, Tech Park, Whitefield"
-              value={form.addressLine || ""}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, addressLine: e.target.value }))
-              }
-            />
-            <p className="text-xs text-slate-400 mt-1.5">
-              Building, street, or area name
-            </p>
-          </div>
-        </div>
+          <Field label="Address or site name" optional helper="Building, street or site name">
+            <Input value={f.addressLine} onChange={(e) => up({ addressLine: e.target.value })} />
+          </Field>
+        </>
       )}
-    </div>
+    </FieldCard>
   );
 }
 
-function Step3({ form, setForm }) {
-  const update = (key) => (e) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          Employment Terms & Urgency
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Define the timeline and hiring urgency.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <div>
-          <Label>Job Type</Label>
-          <select
-            value={form.jobType}
-            onChange={update("jobType")}
-            className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#003882]/40 appearance-none"
-          >
-            {JOB_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label>Experience Level</Label>
-          <select
-            value={form.experienceLevel}
-            onChange={update("experienceLevel")}
-            className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#003882]/40 appearance-none"
-          >
-            <option value="">Select level...</option>
-            {EXP_LEVELS.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label>Number of Vacancies</Label>
-          <Input
-            type="number"
-            min={1}
-            value={form.vacancies}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, vacancies: Number(e.target.value) }))
-            }
-          />
-        </div>
-        <div>
-          <Label>Hiring Urgency</Label>
-          <select
-            value={form.urgency}
-            onChange={update("urgency")}
-            className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#003882]/40 appearance-none"
-          >
-            {URGENCY_OPTIONS.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label>Job Start Date</Label>
-          <Input
-            type="date"
-            value={form.jobStartDate}
-            onChange={update("jobStartDate")}
-          />
-          <p className="text-xs text-slate-400 mt-1.5">
-            When the selected candidate is expected to start work
-          </p>
-        </div>
-        <div>
-          <Label>Application Deadline</Label>
-          <Input
-            type="date"
-            value={form.applicationDeadline}
-            onChange={update("applicationDeadline")}
-          />
-          <p className="text-xs text-slate-400 mt-1.5">
-            Last date for candidates to apply for this role
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const SALARY_UNIT_OPTIONS = [
-  "LPA",
-  "CTC",
-  "Per Month",
-  "Per Week",
-  "Per Day",
-  "Per Hour",
-];
-
-function SalaryUnitToggle({ value, onChange }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {SALARY_UNIT_OPTIONS.map((unit) => (
-        <button
-          key={unit}
-          type="button"
-          onClick={() => onChange(unit)}
-          className={cls(
-            "px-4 py-2 text-xs font-semibold rounded-xl border transition-all",
-            value === unit
-              ? "bg-[#003882] text-white border-[#003882]"
-              : "bg-white text-slate-700 border-slate-200 hover:border-slate-400",
-          )}
-        >
-          {unit}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Step4({ form, setForm }) {
-  const update = (key) => (e) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-  const togglePerk = (p) =>
-    setForm((f) => ({
-      ...f,
-      perks: f.perks.includes(p)
-        ? f.perks.filter((x) => x !== p)
-        : [...f.perks, p],
-    }));
-
-  const primaryCurrency = form.currencies[0] || "";
-  const currencySymbol =
-    CURRENCIES.find((c) => c.code === primaryCurrency)?.symbol ||
-    primaryCurrency;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          Compensation & Perks
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Tell candidates what they'll earn and enjoy.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <div>
-          <Label>Pay Structure</Label>
-          <select
-            value={form.payStructure}
-            onChange={update("payStructure")}
-            className="w-full px-4 py-3 text-sm text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#003882]/40 appearance-none"
-          >
-            {PAY_STRUCTURES.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <Label>Currency</Label>
-          <CurrencySelect
-            selected={form.currencies}
-            onChange={(v) => setForm((f) => ({ ...f, currencies: v }))}
-          />
-        </div>
-      </div>
-
-      {form.payStructure === "Salary Range" && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <Label>Salary Unit</Label>
-            <SalaryUnitToggle
-              value={form.salaryUnit}
-              onChange={(v) => setForm((f) => ({ ...f, salaryUnit: v }))}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-5">
-            <div>
-              <Label>
-                Min Salary{currencySymbol ? ` (${currencySymbol})` : ""}{" "}
-                {form.salaryUnit}
-              </Label>
-              <Input
-                type="number"
-                placeholder="50000"
-                value={form.salaryMin}
-                onChange={update("salaryMin")}
-              />
-            </div>
-            <div>
-              <Label>
-                Max Salary{currencySymbol ? ` (${currencySymbol})` : ""}{" "}
-                {form.salaryUnit}
-              </Label>
-              <Input
-                type="number"
-                placeholder="80000"
-                value={form.salaryMax}
-                onChange={update("salaryMax")}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {form.payStructure === "Fixed" && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <Label>Salary Unit</Label>
-            <SalaryUnitToggle
-              value={form.salaryUnit}
-              onChange={(v) => setForm((f) => ({ ...f, salaryUnit: v }))}
-            />
-          </div>
-          <div>
-            <Label>
-              Fixed Annual Salary{currencySymbol ? ` (${currencySymbol})` : ""}{" "}
-              {form.salaryUnit}
-            </Label>
-            <Input
-              type="number"
-              placeholder="65000"
-              value={form.fixedSalary}
-              onChange={update("fixedSalary")}
-            />
-          </div>
-        </div>
-      )}
-
-      {form.payStructure === "Hourly" && (
-        <div>
-          <Label>
-            Hourly Rate{currencySymbol ? ` (${currencySymbol})` : ""}
-          </Label>
-          <Input
-            type="number"
-            placeholder="45"
-            value={form.hourlyRate}
-            onChange={update("hourlyRate")}
-          />
-        </div>
-      )}
-
-      {form.payStructure === "Negotiable" && (
-        <div className="bg-slate-50 rounded-xl px-4 py-3 text-sm text-slate-500 border border-slate-200">
-          Salary will be discussed during the interview process.
-        </div>
-      )}
-
-      <div>
-        <Label>Benefits & Perks</Label>
-        <div className="flex flex-wrap gap-2 mt-1">
-          {ALL_PERKS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => togglePerk(p)}
-              className={cls(
-                "flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-full border transition-all",
-                form.perks.includes(p)
-                  ? "bg-[#003882] text-white border-[#003882]"
-                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-400",
-              )}
-            >
-              {form.perks.includes(p) && <Check size={10} />}
-              {p}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Step5({
-  form,
-  setForm,
-  employerData,
-  sectionErrors,
-  setSectionErrors,
-}) {
-  const sections =
-    Array.isArray(form.detailSections) && form.detailSections.length > 0
-      ? form.detailSections
-      : legacyToSections(form);
-
-  const handleSectionsChange = (newSections) => {
-    setForm((f) => ({ ...f, detailSections: newSections }));
-    if (sectionErrors?.length > 0 && setSectionErrors) {
-      setSectionErrors([]);
-    }
-  };
-
-  const location =
-    form.workType === "Remote"
-      ? "Remote"
-      : [form.city, form.state].filter(Boolean).join(", ") || "—";
-  const primaryCurrency = form.currencies[0] || "";
-  const currencySymbol =
-    CURRENCIES.find((c) => c.code === primaryCurrency)?.symbol ||
-    primaryCurrency;
-
-  const salary = (() => {
-    if (form.payStructure === "Negotiable") return "Negotiable";
-    if (
-      form.payStructure === "Salary Range" &&
-      form.salaryMin &&
-      form.salaryMax
-    )
-      return `${currencySymbol} ${Number(form.salaryMin).toLocaleString()} – ${Number(form.salaryMax).toLocaleString()} ${form.salaryUnit}`;
-    if (form.payStructure === "Fixed" && form.fixedSalary)
-      return `${currencySymbol} ${Number(form.fixedSalary).toLocaleString()} ${form.salaryUnit}`;
-    if (form.payStructure === "Hourly" && form.hourlyRate)
-      return `${currencySymbol} ${form.hourlyRate} / hr`;
-    return "—";
-  })();
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">
-          Role Definition & Review
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Write the job details and review everything before publishing.
-        </p>
-      </div>
-
-      <DetailSectionsEditor
-        sections={sections}
-        onChange={handleSectionsChange}
-      />
-
-      {sectionErrors && sectionErrors.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-1.5">
-          <p className="text-xs font-bold text-red-700">
-            Please correct the following section issues:
-          </p>
-          <ul className="list-disc list-inside text-xs text-red-600 space-y-1">
-            {sectionErrors.map((err, i) => (
-              <li key={i}>{err}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-          Job Preview Summary
-        </p>
-
-        {employerData && (
-          <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
-            <div className="w-9 h-9 rounded-full bg-[#003882] flex items-center justify-center shrink-0">
-              <span className="text-white text-sm font-bold">
-                {employerData.firstName?.[0]}
-                {employerData.lastName?.[0]}
-              </span>
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">
-                {employerData.firstName} {employerData.lastName}
-              </p>
-              <p className="text-xs text-slate-500">
-                {employerData.email} · {employerData.company}
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-          {[
-            ["Company", employerData?.company || "—"],
-            ["Title", form.title || "—"],
-            ["Industry", form.industry || "—"],
-            ["Location", location],
-            ["Type", form.jobType],
-            ["Experience", form.experienceLevel || "—"],
-            ["Vacancies", form.vacancies],
-            ["Urgency", form.urgency],
-            ["Job Start Date", form.jobStartDate || "—"],
-            ["Application Deadline", form.applicationDeadline || "—"],
-            ["Compensation", salary],
-            ["Country", form.targetCountry || "—"],
-          ].map(([label, val]) => (
-            <div key={label}>
-              <span className="text-slate-400 text-xs font-semibold">
-                {label}
-              </span>
-              <p className="text-slate-800 font-semibold truncate">{val}</p>
-            </div>
-          ))}
-        </div>
-
-        {form.perks.length > 0 && (
-          <div>
-            <span className="text-slate-400 text-xs font-semibold">Perks</span>
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {form.perks.map((p) => (
-                <span
-                  key={p}
-                  className="bg-slate-200 text-slate-700 text-xs font-semibold px-2 py-0.5 rounded-full"
-                >
-                  {p}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {Array.isArray(sections) &&
-          sections.some((s) => s.title?.trim() || s.body?.trim()) && (
-            <div className="space-y-3 pt-3 border-t border-slate-200">
-              <span className="text-slate-400 text-xs font-semibold">
-                Detail Sections Preview
-              </span>
-              {sections
-                .filter((s) => s.title?.trim() || s.body?.trim())
-                .map((s, idx) => (
-                  <div key={s.id || idx}>
-                    <p className="text-xs font-bold text-slate-800">
-                      {s.title || `Section ${idx + 1}`}
-                    </p>
-                    {s.body && (
-                      <p className="text-slate-700 text-xs mt-0.5 whitespace-pre-line leading-relaxed line-clamp-4">
-                        {s.body}
-                      </p>
-                    )}
-                  </div>
-                ))}
-            </div>
-          )}
-      </div>
-    </div>
-  );
-}
-
-export default function CreateJob({ draftId }) {
+export default function CreateJob({ draftId, initialTrack }) {
   const router = useRouter();
+  const [form, setForm] = useState(() => (["professional", "skilled"].includes(initialTrack) ? withTrack(INITIAL, initialTrack) : INITIAL));
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState(() => ({
-    ...INITIAL_FORM,
-    detailSections: legacyToSections({}),
-  }));
-  const [currentDraftId, setCurrentDraftId] = useState(draftId || null);
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [saveMsg, setSaveMsg] = useState("");
-  const [error, setError] = useState("");
-  const [sectionErrors, setSectionErrors] = useState([]);
-  const [showLeaveWarning, setShowLeaveWarning] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
-  const [employerData, setEmployerData] = useState(null);
+  const [id, setId] = useState(draftId || null);
+  const [existing, setExisting] = useState(null);
+  const [emp, setEmp] = useState(null);
+  const [errs, setErrs] = useState([]);
+  const [busy, setBusy] = useState("");
+  const [saved, setSaved] = useState("");
+  const [hi, setHi] = useState(false);
+  const [loading, setLoading] = useState(!!draftId);
 
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (!user) return;
-      try {
-        const snap = await getDoc(doc(db, "employers", user.uid));
-        if (snap.exists()) {
-          const data = snap.data();
-          setEmployerData(data);
-          setForm((f) => ({ ...f, companyName: data.company || "" }));
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const [existingJob, setExistingJob] = useState(null);
+  useEffect(() => auth.onAuthStateChanged(async (u) => {
+    if (!u) return;
+    const s = await getDoc(doc(db, "employers", u.uid)).catch(() => null);
+    if (s?.exists()) { const d = s.data(); setEmp(d); setForm((f) => ({ ...f, contactPhone: f.contactPhone || d.phone || "" })); }
+  }), []);
 
   useEffect(() => {
     if (!draftId) return;
-    const load = async () => {
-      const snap = await getDoc(doc(db, "jobs", draftId));
-      if (snap.exists()) {
-        const d = snap.data();
-        setExistingJob({ id: snap.id, ...d });
-        const sections =
-          Array.isArray(d.detailSections) && d.detailSections.length > 0
-            ? d.detailSections
-            : legacyToSections(d);
-        setForm((prev) => ({
-          ...prev,
-          ...d,
-          detailSections: sections,
-        }));
-      }
-    };
-    load();
+    getDoc(doc(db, "jobs", draftId)).then((s) => {
+      if (!s.exists()) return;
+      const d = s.data();
+      setExisting({ id: s.id, ...d });
+      setForm({
+        ...INITIAL,
+        // only copy fields the form knows about, so counters/timestamps are never overwritten
+        ...Object.fromEntries(Object.keys(INITIAL).filter((k) => k in d).map((k) => [k, d[k]])),
+        hiringTrack: d.hiringTrack || "professional",
+        skilled: { ...INITIAL.skilled, ...d.skilled },
+        detailSections: d.detailSections?.length ? d.detailSections : legacyToSections(d),
+      });
+    }).finally(() => setLoading(false));
   }, [draftId]);
 
-  const updateForm = useCallback((updater) => {
-    setForm(updater);
-    setIsDirty(true);
-  }, []);
+  const sk = form.hiringTrack === "skilled", k = form.skilled, ps = form.payStructure;
+  const set = (key) => (v) => setForm((f) => ({ ...f, [key]: v }));
+  const ev = (key) => (e) => set(key)(e.target.value);
+  const setK = (key) => (v) => setForm((f) => ({ ...f, skilled: { ...f.skilled, [key]: v } }));
+  const loc = (arr) => arr.map((o) => ({ id: o.id, label: hi ? o.hi : o.en }));
+  const keep = existing?.status || "Draft"; // never flip a live job back to Draft
+  const issues = [1, 2, 3].flatMap((s) => check(form, s)).concat(sk ? [] : validateSections(form.detailSections));
+  const errorSteps = step === 4 ? [1, 2, 3].filter((s) => check(form, s).length) : errs.length ? [step] : [];
 
-  const saveDraft = async (formData, silent = false) => {
-    const user = auth.currentUser;
-    if (!user) return;
-    const myRole = employerData?.companyRole || "Owner";
-    if (!canPostJob(myRole)) {
-      if (!silent) setError("Viewers cannot create or edit jobs.");
-      return;
-    }
-    if (existingJob && !canEditJob(myRole, existingJob, user.uid)) {
-      if (!silent)
-        setError("You only have permission to edit jobs that you posted.");
-      return;
-    }
-    if (!silent) setSaving(true);
+  const go = (s) => { setErrs([]); setStep(s); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+  const persist = async (status) => {
+    const u = auth.currentUser;
+    if (!u) return false;
+    const role = emp?.companyRole || "Owner";
+    if (!canPostJob(role) || (existing && !canEditJob(role, existing, u.uid))) { setErrs(["You don't have permission to edit this job."]); return false; }
+    const cid = emp?.companyId || u.uid, now = new Date().toISOString();
+    const sections = sk ? (form.description.trim() ? [{ id: "desc", title: "Job Description", body: form.description.trim() }] : []) : form.detailSections;
+    const payload = {
+      ...form,
+      title: form.title.trim() || k.workerType,
+      industry: sk ? C.SKILLED_WORKER_ROLES.find((r) => r.id === k.workerType)?.industry || "" : form.industry,
+      detailSections: sections, description: buildPlainDescription(sections), requirements: "", benefits: "",
+      companyName: emp?.company || "", status, companyId: cid, employerUid: cid, postedBy: existing?.postedBy || u.uid,
+      updatedAt: now, type: form.jobType,
+      location: form.workType === "Remote" ? "Remote" : [form.city, form.state].filter(Boolean).join(", "),
+      ...(status === "Open" ? { publishedAt: now } : {}),
+    };
     try {
-      const companyId = employerData?.companyId || user.uid;
-      const sections =
-        Array.isArray(formData.detailSections) &&
-        formData.detailSections.length > 0
-          ? formData.detailSections
-          : legacyToSections(formData);
-      const payload = {
-        ...formData,
-        detailSections: sections,
-        description: buildPlainDescription(sections),
-        requirements: "",
-        benefits: "",
-        status: "Draft",
-        companyId,
-        employerUid: companyId,
-        postedBy: existingJob?.postedBy || user.uid,
-        updatedAt: new Date().toISOString(),
-        location:
-          formData.workType === "Remote"
-            ? "Remote"
-            : [formData.city, formData.state].filter(Boolean).join(", "),
-        type: formData.jobType,
-      };
-      if (currentDraftId) {
-        await updateDoc(doc(db, "jobs", currentDraftId), payload);
-      } else {
-        const ref = await addDoc(collection(db, "jobs"), {
-          ...payload,
-          createdAt: new Date().toISOString(),
-          applicants: 0,
-          starred: false,
-        });
-        setCurrentDraftId(ref.id);
-      }
-      if (!silent) {
-        setSaveMsg("Draft saved");
-        setTimeout(() => setSaveMsg(""), 2500);
-      }
-      setIsDirty(false);
-    } catch (err) {
-      console.error(err);
-      setError("Failed to save draft.");
-    } finally {
-      if (!silent) setSaving(false);
-    }
+      if (id) await updateDoc(doc(db, "jobs", id), payload);
+      else setId((await addDoc(collection(db, "jobs"), { ...payload, createdAt: now, applicants: 0, starred: false })).id);
+      return true;
+    } catch (err) { console.error(err); setErrs(["Could not save. Please try again."]); return false; }
   };
 
-  const handleNext = async () => {
-    setError("");
-    setSectionErrors([]);
-    if (step === 1 && (!form.targetCountry.trim() || !form.industry)) {
-      setError("Please fill in all required fields.");
-      return;
-    }
-    if (step === 2 && !form.title.trim()) {
-      setError("Job title is required.");
-      return;
-    }
-    if (step === 5) {
-      const sections =
-        Array.isArray(form.detailSections) && form.detailSections.length > 0
-          ? form.detailSections
-          : legacyToSections(form);
-      const errors = validateSections(sections);
-      if (errors.length > 0) {
-        setSectionErrors(errors);
-        setError("Please complete and fix all required detail sections.");
-        return;
-      }
-    }
-    await saveDraft(form, true);
-    setStep((s) => Math.min(s + 1, 5));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const next = async () => {
+    const e = check(form, step);
+    setErrs(e);
+    if (e.length || busy) return;
+    setBusy("next");
+    const ok = await persist(keep);
+    setBusy("");
+    if (ok) go(step + 1);
   };
+  const saveDraft = async () => { setBusy("save"); if (await persist(keep)) setSaved("Saved just now"); setBusy(""); };
+  const publish = async () => { setBusy("publish"); if (await persist("Open")) router.push("/employer/dashboard"); setBusy(""); };
 
-  const handleBack = () => {
-    setError("");
-    setSectionErrors([]);
-    setStep((s) => Math.max(s - 1, 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  if (loading) return <div className="min-h-[60vh] flex items-center justify-center"><div className="w-6 h-6 border-2 border-[#0A0A0A] border-t-transparent rounded-full animate-spin" /></div>;
 
-  const handlePublish = async () => {
-    setError("");
-    setSectionErrors([]);
-    const sections =
-      Array.isArray(form.detailSections) && form.detailSections.length > 0
-        ? form.detailSections
-        : legacyToSections(form);
-    const errors = validateSections(sections);
-    if (errors.length > 0) {
-      setSectionErrors(errors);
-      setError("Please complete and fix all required detail sections.");
-      return;
-    }
-    const user = auth.currentUser;
-    if (!user) return;
-    const myRole = employerData?.companyRole || "Owner";
-    if (!canPostJob(myRole)) {
-      setError("Viewers cannot create or publish jobs.");
-      return;
-    }
-    if (existingJob && !canEditJob(myRole, existingJob, user.uid)) {
-      setError("You only have permission to edit jobs that you posted.");
-      return;
-    }
-    setPublishing(true);
-    try {
-      const companyId = employerData?.companyId || user.uid;
-      const payload = {
-        ...form,
-        detailSections: sections,
-        description: buildPlainDescription(sections),
-        requirements: "",
-        benefits: "",
-        status: "Open",
-        companyId,
-        employerUid: companyId,
-        postedBy: existingJob?.postedBy || user.uid,
-        updatedAt: new Date().toISOString(),
-        publishedAt: new Date().toISOString(),
-        location:
-          form.workType === "Remote"
-            ? "Remote"
-            : [form.city, form.state].filter(Boolean).join(", "),
-        type: form.jobType,
-      };
-      if (currentDraftId) {
-        await updateDoc(doc(db, "jobs", currentDraftId), payload);
-      } else {
-        await addDoc(collection(db, "jobs"), {
-          ...payload,
-          createdAt: new Date().toISOString(),
-          applicants: 0,
-          starred: false,
-        });
-      }
-      router.push("/employer/dashboard");
-    } catch (err) {
-      console.error(err);
-      setError("Failed to publish job.");
-    } finally {
-      setPublishing(false);
-    }
-  };
+  if (!form.hiringTrack) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-14">
+        <h1 className="text-[32px] font-semibold text-[#0A0A0A] tracking-tight">What kind of hiring are you doing?</h1>
+        <p className="text-[14px] text-[#6B7280] mt-1.5 mb-8">Pick one. You can post the other type any time.</p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <ChoiceTile icon={Briefcase} title="Office & professional roles" subtitle="Developers, accountants, managers, designers" onClick={() => setForm((f) => withTrack(f, "professional"))} />
+          <ChoiceTile icon={HardHat} title="Skilled workers & daily work" subtitle="Drivers, delivery partners, construction labour, cooks, maids, security guards, electricians" onClick={() => setForm((f) => withTrack(f, "skilled"))} />
+        </div>
+      </div>
+    );
+  }
 
-  const stepProps = {
-    form,
-    setForm: updateForm,
-    employerData,
-    sectionErrors,
-    setSectionErrors,
-  };
+  const Amt = (label, key) => <Field label={label}><Input type="number" min={0} value={form[key]} onChange={ev(key)} /></Field>;
 
   return (
-    <div
-      className="min-h-screen bg-[#e8eaed]"
-      style={{ fontFamily: "'Inter', 'DM Sans', system-ui, sans-serif" }}
-    >
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-14 z-20">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() =>
-              isDirty
-                ? setShowLeaveWarning(true)
-                : router.push("/employer/dashboard")
-            }
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <X size={16} className="text-slate-500" />
-          </button>
-          <div>
-            <h1 className="text-sm font-bold text-[#003882]">
-              {currentDraftId ? "Continue Draft" : "Create Job Posting"}
-            </h1>
-            {currentDraftId && (
-              <span className="text-[10px] text-slate-400 font-medium">
-                Draft · Auto-saved
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {saveMsg && (
-            <span className="text-xs text-green-600 font-semibold flex items-center gap-1">
-              <Check size={12} /> {saveMsg}
-            </span>
-          )}
-          <button
-            onClick={() => saveDraft(form)}
-            disabled={saving}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
-          >
-            <Save size={13} />
-            {saving ? "Saving…" : "Save Draft"}
-          </button>
-        </div>
-      </div>
+    <div className="flex" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+      <StepRail steps={STEPS} current={step} completedSteps={STEPS.map((s) => s.id).filter((i) => i < step)} errorSteps={errorSteps}
+        onStepClick={go} title="Post a job" subtitle={sk ? "4 simple steps, about 2 minutes." : "4 simple steps, about 5 minutes."}
+        autosaveLabel={saved || "Saves when you click Next"} />
 
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <StepBar current={step} />
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-          {step === 1 && <Step1 {...stepProps} />}
-          {step === 2 && <Step2 {...stepProps} />}
-          {step === 3 && <Step3 {...stepProps} />}
-          {step === 4 && <Step4 {...stepProps} />}
-          {step === 5 && <Step5 {...stepProps} />}
-
-          {error && (
-            <div className="mt-5 flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-sm font-semibold px-4 py-3 rounded-xl">
-              <AlertCircle size={14} /> {error}
+      <div className="flex-1 min-w-0">
+        <div className="max-w-5xl mx-auto px-4 sm:px-8 py-8 flex gap-8 items-start">
+          <div className="flex-1 min-w-0 max-w-2xl space-y-5">
+            <StepProgress current={step} total={4} stepTitle={STEPS[step - 1].label} errorSteps={errorSteps} onStepClick={go} />
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="text-[28px] font-semibold text-[#0A0A0A] tracking-tight">{STEPS[step - 1].label}</h1>
+              <div className="flex gap-2 shrink-0">
+                {step === 1 && !id && <button type="button" onClick={() => set("hiringTrack")(null)} className="text-[12.5px] font-medium text-[#6B7280] hover:text-[#0A0A0A] border border-[#E8E8E3] bg-white rounded-lg px-3 py-1.5 cursor-pointer">Change type</button>}
+                {sk && <button type="button" onClick={() => setHi((h) => !h)} className="text-[12.5px] font-semibold text-[#0A0A0A] border border-[#E8E8E3] bg-white rounded-lg px-3 py-1.5 cursor-pointer">{hi ? "English" : "हिन्दी"}</button>}
+              </div>
             </div>
-          )}
+            <MobilePreviewDrawer form={form} companyName={emp?.company} />
 
-          <div className="flex items-center justify-between mt-8 pt-6 border-t border-slate-100">
-            <button
-              onClick={handleBack}
-              disabled={step === 1}
-              className="flex items-center gap-1.5 px-5 py-3 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-30"
-            >
-              <ChevronLeft size={15} /> Back
-            </button>
-            {step < 5 ? (
-              <button
-                onClick={handleNext}
-                className="flex items-center gap-1.5 px-6 py-3 text-sm font-semibold text-white bg-[#003882] hover:bg-[#002a61] rounded-xl transition-colors shadow-sm"
-              >
-                Next <ChevronRight size={15} />
-              </button>
+            {/* STEP 1 — BASICS */}
+            {step === 1 && (sk ? (
+              <>
+                <FieldCard title="What work do you need?" subtitle="Tap one">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {C.SKILLED_WORKER_ROLES.map((r) => (
+                      <ChoiceTile key={r.id} icon={ICONS[r.icon]} title={hi ? r.hi : r.en} selected={k.workerType === r.id} onClick={() => setK("workerType")(r.id)} />
+                    ))}
+                  </div>
+                </FieldCard>
+                <FieldCard title="How will they work?">
+                  <Field label="Type of work">
+                    <SegmentedControl large options={loc(C.SKILLED_ENGAGEMENT_TYPES)} value={k.engagement}
+                      onChange={(v) => setForm((f) => ({ ...f, jobType: v, skilled: { ...f.skilled, engagement: v } }))} />
+                  </Field>
+                  <Field label="Job title" optional helper="Leave blank to use the worker type">
+                    <Input value={form.title} onChange={ev("title")} placeholder={k.workerType || "e.g. Driver for family"} />
+                  </Field>
+                </FieldCard>
+              </>
             ) : (
-              <button
-                onClick={handlePublish}
-                disabled={publishing}
-                className="flex items-center gap-2 px-7 py-3 text-sm font-semibold text-white bg-[#003882] hover:bg-[#002a61] rounded-xl transition-colors shadow-sm disabled:opacity-60"
-              >
-                <Send size={14} />
-                {publishing ? "Publishing…" : "Publish Job"}
-              </button>
+              <FieldCard title="About the role">
+                <Field label="Industry"><SearchableSelect options={C.INDUSTRIES} value={form.industry} onChange={set("industry")} placeholder="Search industry" allowCustom customLabel="industry" /></Field>
+                <Field label="Job title" helper={form.industry ? `Suggestions for ${form.industry}` : "Start typing for suggestions"}>
+                  <Input list="titles" value={form.title} onChange={ev("title")} placeholder="e.g. Full Stack Developer" />
+                  <datalist id="titles">{(C.JOB_TITLES_BY_INDUSTRY[form.industry] || C.JOB_TITLE_SUGGESTIONS).map((t) => <option key={t} value={t} />)}</datalist>
+                </Field>
+                <Field label="Department" optional>
+                  <Input list="depts" value={form.department} onChange={ev("department")} placeholder="e.g. Engineering" />
+                  <datalist id="depts">{C.DEPARTMENT_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
+                </Field>
+                <Field label="Work mode"><SegmentedControl options={C.WORK_TYPES} value={form.workType} onChange={set("workType")} /></Field>
+                <Field label="Job type"><SegmentedControl options={C.JOB_TYPES} value={form.jobType} onChange={set("jobType")} /></Field>
+              </FieldCard>
+            ))}
+            {step === 1 && <LocationFields f={form} setForm={setForm} remote={!sk && form.workType === "Remote"} />}
+
+            {/* STEP 2 — REQUIREMENTS */}
+            {step === 2 && (sk ? (
+              <>
+                <FieldCard title="Work schedule">
+                  <Field label="Shift"><SegmentedControl large options={loc(C.SKILLED_SHIFTS)} value={k.shift} onChange={setK("shift")} /></Field>
+                  <Field label="How long is the work?"><SegmentedControl large options={loc(C.SKILLED_DURATIONS)} value={k.duration} onChange={setK("duration")} /></Field>
+                  <Field label="Workers needed"><Input type="number" min={1} value={form.vacancies} onChange={(e) => set("vacancies")(Math.max(1, Number(e.target.value)))} /></Field>
+                </FieldCard>
+                <FieldCard title="What should the worker have?">
+                  <Field label="Experience" optional><SegmentedControl large options={loc(C.SKILLED_EXPERIENCE_OPTIONS)} value={k.experience} onChange={setK("experience")} /></Field>
+                  <Field label="Documents" optional><Chips opts={loc(C.SKILLED_DOCUMENTS)} value={k.documents} onChange={setK("documents")} /></Field>
+                </FieldCard>
+              </>
+            ) : (
+              <FieldCard title="Who are you looking for?">
+                <Field label="Experience level"><SegmentedControl options={C.EXP_LEVELS} value={form.experienceLevel} onChange={set("experienceLevel")} /></Field>
+                <Field label="Key skills" helper="Add at least 3. Press Enter after each."><SkillTagInput tags={form.skills} onChange={set("skills")} /></Field>
+                <Field label="Education" optional><SearchableSelect options={C.EDUCATION_OPTIONS} value={form.education} onChange={set("education")} placeholder="Select education" /></Field>
+                <Field label="Notice period" optional><SearchableSelect options={C.NOTICE_PERIOD_OPTIONS} value={form.noticePeriod} onChange={set("noticePeriod")} placeholder="Select notice period" /></Field>
+                <Field label="Vacancies"><Input type="number" min={1} value={form.vacancies} onChange={(e) => set("vacancies")(Math.max(1, Number(e.target.value)))} /></Field>
+              </FieldCard>
+            ))}
+
+            {/* STEP 3 — PAY, BENEFITS, TIMELINE */}
+            {step === 3 && (
+              <>
+                <FieldCard title="Pay">
+                  {!sk && <Field label="Pay type"><SegmentedControl options={C.PAY_STRUCTURES} value={ps} onChange={set("payStructure")} /></Field>}
+                  <Field label="Currency">
+                    <SearchableSelect options={C.CURRENCIES.map((c) => c.code)} value={form.currencies[0]} placeholder="Currency"
+                      onChange={(v) => setForm((f) => ({ ...f, currencies: [v], currencySymbol: C.CURRENCIES.find((c) => c.code === v).symbol }))} />
+                  </Field>
+                  {(sk || ["Salary Range", "Fixed"].includes(ps)) && (
+                    <Field label={sk ? "Pay per" : "Salary unit"}>
+                      <SegmentedControl large={sk} options={sk ? loc(C.SKILLED_PAY_UNITS) : SALARY_UNITS} value={form.salaryUnit}
+                        onChange={sk ? (v) => setForm((f) => ({ ...f, salaryUnit: v, payStructure: v === "Negotiable" ? "Negotiable" : "Fixed" })) : set("salaryUnit")} />
+                    </Field>
+                  )}
+                  {ps === "Salary Range" ? <div className="grid grid-cols-2 gap-4">{Amt("Minimum", "salaryMin")}{Amt("Maximum", "salaryMax")}</div>
+                    : ps === "Fixed" ? Amt("Amount", "fixedSalary") : ps === "Hourly" ? Amt("Hourly rate", "hourlyRate") : null}
+                </FieldCard>
+                <FieldCard title={sk ? "What do you provide?" : "Benefits & perks"} subtitle="Optional">
+                  <Chips opts={sk ? loc(C.SKILLED_FACILITIES) : C.ALL_PERKS} value={sk ? k.facilities : form.perks} onChange={sk ? setK("facilities") : set("perks")} />
+                </FieldCard>
+                <FieldCard title="Timeline & contact">
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <Field label="Start date" optional helper="Blank means immediately"><Input type="date" value={form.jobStartDate} onChange={ev("jobStartDate")} /></Field>
+                    <Field label="Application deadline" optional><Input type="date" min={today} value={form.applicationDeadline} onChange={ev("applicationDeadline")} /></Field>
+                  </div>
+                  <Field label="Hiring urgency" optional><SegmentedControl options={C.URGENCY_OPTIONS} value={form.urgency} onChange={set("urgency")} /></Field>
+                  <Field label="How can applicants reach you?"><Chips opts={loc(C.CONTACT_METHODS)} value={form.contactMethods} onChange={set("contactMethods")} /></Field>
+                  {form.contactMethods.some((m) => m !== "in_app") && (
+                    <Field label="Phone number" helper="Shown publicly on the job post"><Input type="tel" value={form.contactPhone} onChange={ev("contactPhone")} /></Field>
+                  )}
+                </FieldCard>
+              </>
+            )}
+
+            {/* STEP 4 — DESCRIPTION & REVIEW */}
+            {step === 4 && (
+              <>
+                {sk ? (
+                  <FieldCard title="Anything else workers should know?" subtitle="Optional">
+                    <textarea rows={5} className={TA} value={form.description} onChange={ev("description")} placeholder="Work details, site rules, timings…" />
+                  </FieldCard>
+                ) : (
+                  <DetailSectionsEditor sections={form.detailSections} onChange={set("detailSections")} />
+                )}
+                <FieldCard title="Post language">
+                  <SearchableSelect options={C.LANGUAGES} value={form.language} onChange={set("language")} placeholder="Select language" />
+                </FieldCard>
+                <FieldCard title="Before you publish">
+                  {issues.length ? (
+                    <ul className="space-y-1.5">{issues.map((m, i) => <li key={i} className="text-[13px] text-[#DC2626] flex items-center gap-1.5"><AlertCircle size={13} className="shrink-0" />{m}</li>)}</ul>
+                  ) : (
+                    <p className="text-[13.5px] text-[#0A0A0A] flex items-center gap-1.5"><Check size={14} className="text-[#3B82F6]" />All required details are filled. Check the preview, then publish.</p>
+                  )}
+                </FieldCard>
+              </>
+            )}
+
+            {errs.length > 0 && (
+              <div className="flex gap-2 bg-red-50 border border-red-200 text-[#DC2626] text-[13px] font-medium px-4 py-3 rounded-xl">
+                <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                <ul className="space-y-0.5">{errs.map((m) => <li key={m}>{m}</li>)}</ul>
+              </div>
             )}
           </div>
+
+          <aside className="hidden xl:block w-80 shrink-0 sticky top-20">
+            <LivePreviewCard form={form} companyName={emp?.company} tip={STEPS[step - 1].tip} />
+          </aside>
         </div>
 
-        <p className="text-center text-xs text-slate-400 mt-4 font-medium">
-          Step {step} of {STEPS.length} — {STEPS[step - 1].label}
-        </p>
+        <StickyFooter step={step} totalSteps={4} onSaveDraft={saveDraft} onBack={() => go(step - 1)} onNext={next} onPublish={publish}
+          saving={busy === "save"} publishing={busy === "publish"} canPublish={!issues.length && !busy} publishNote={issues[0]} />
       </div>
-
-      {showLeaveWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#003882]/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full">
-            <h2 className="text-base font-bold text-slate-900 mb-2">
-              Save before leaving?
-            </h2>
-            <p className="text-sm text-slate-500 mb-5 leading-relaxed">
-              You have unsaved changes. Your progress will be saved as a draft
-              so you can come back anytime.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={async () => {
-                  await saveDraft(form);
-                  router.push("/employer/dashboard");
-                }}
-                className="flex-1 py-2.5 text-sm font-semibold text-white bg-[#003882] hover:bg-[#002a61] rounded-xl transition-colors"
-              >
-                Save as Draft
-              </button>
-              <button
-                onClick={() => router.push("/employer/dashboard")}
-                className="flex-1 py-2.5 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-              >
-                Discard
-              </button>
-            </div>
-            <button
-              onClick={() => setShowLeaveWarning(false)}
-              className="w-full mt-2 py-2 text-xs text-slate-400 hover:text-slate-600 transition-colors"
-            >
-              Keep editing
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
