@@ -114,8 +114,6 @@ function Fields({ d, set, fields }) {
     ));
 }
 
-// Input with a suggestion list underneath. items: [{ label, hint }]. The list sits in the
-// page flow (not floating), so the card's rounded overflow never clips it.
 function Suggest({ value, set, items, onPick, ph, label, onEnter, onOpen, after }) {
     const [open, setOpen] = useState(false);
     return (
@@ -245,7 +243,6 @@ export default function ResumeCenterCard({
     const groups = order.map((g) => [g, skills.filter((s) => groupOf(s, custom) === g)]).filter(([, l]) => l.length);
     const flat = groups.length === 1 && groups[0][0] === "Other";
 
-    // Suggestions: skills (library + approved community skills) and companies (public `companies` collection)
     const skillItems = suggestSkills(skill, community, 8, skills.map(norm))
         .map((s) => ({ label: s.name, hint: s.group, group: s.group, community: s.community }));
     const cq = (exp.draft.company || "").toLowerCase().trim();
@@ -317,7 +314,6 @@ export default function ResumeCenterCard({
         setLang("");
     };
 
-    // ── skills ──
     const saveSkills = async (next, own) => {
         const nextAbout = { ...about, skills: next, ...(own && { customSkills: { ...custom, [own.name]: own.group } }) };
         if (await save({ about: nextAbout })) setAbout(nextAbout);
@@ -329,7 +325,6 @@ export default function ResumeCenterCard({
         if (skills.length >= MAX_SKILLS) return setErr(`You can add up to ${MAX_SKILLS} skills.`);
         saveSkills([...skills, name], own);
     };
-    // Enter / Add button: known skill → add it (with the proper spelling); unknown → ask for a category
     const submitSkillText = () => {
         const t = skill.trim();
         if (!t) return;

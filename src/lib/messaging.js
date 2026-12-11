@@ -24,7 +24,6 @@ export async function getOrCreateConversation(
   const companyId = options.companyId || null;
   const companyName = options.companyName || "";
 
-  // Check if existing conversation matches participants
   const q = query(
     collection(db, "conversations"),
     where("participants", "array-contains", myUid),
@@ -34,14 +33,12 @@ export async function getOrCreateConversation(
     d.data().participants?.includes(otherUid),
   );
   if (existing) {
-    // If companyId is missing on existing, patch it if we have it
     if (companyId && !existing.data().companyId) {
-      updateDoc(existing.ref, { companyId, companyName }).catch(() => {});
+      updateDoc(existing.ref, { companyId, companyName }).catch(() => { });
     }
     return existing.id;
   }
 
-  // Also check if company already has a conversation with this applicant
   if (companyId) {
     try {
       const compQ = query(
@@ -54,7 +51,6 @@ export async function getOrCreateConversation(
       );
       if (compExisting) return compExisting.id;
     } catch (e) {
-      // Ignore if index / query not ready
     }
   }
 
@@ -117,7 +113,6 @@ export async function sendMessage(conversationId, text, recipientUid) {
         "Someone";
     }
   } catch (e) {
-    // Graceful fallback without crashing
   }
 
   await createNotification(recipientUid, {
@@ -181,7 +176,7 @@ export function listenToEmployerConversations(uid, companyId, onData) {
     },
   );
 
-  let unsub2 = () => {};
+  let unsub2 = () => { };
   if (companyId) {
     const q2 = query(
       collection(db, "conversations"),
@@ -195,7 +190,6 @@ export function listenToEmployerConversations(uid, companyId, onData) {
         mergeAndEmit();
       },
       (err) => {
-        // Query may fail before index or if collection is empty
         console.warn("listenToEmployerConversations q2 fallback:", err?.message);
       },
     );

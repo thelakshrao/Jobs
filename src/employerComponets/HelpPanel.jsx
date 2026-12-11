@@ -46,17 +46,14 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
   const [activeTab, setActiveTab] = useState("query"); // "query" | "feedback" | "meet"
   const [user, setUser] = useState(null);
 
-  // Query state
   const [querySubject, setQuerySubject] = useState("");
   const [queryEmail, setQueryEmail] = useState("");
   const [queryMessage, setQueryMessage] = useState("");
 
-  // Feedback state
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
-  // Google Meet request state
   const [meetName, setMeetName] = useState("");
   const [meetEmail, setMeetEmail] = useState("");
   const [meetDate, setMeetDate] = useState("");

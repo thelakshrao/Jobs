@@ -21,11 +21,6 @@ function writeSeen(uid, ids) {
     } catch { }
 }
 
-// Returns how many recommended jobs the person has not looked at yet.
-// - Jobs and the profile are watched live, so a new matching job shows up
-//   without reloading the page.
-// - "Seen" is remembered on this device, per user.
-// - Being on the Recommended jobs page marks everything shown there as seen.
 export default function useNewRecommendedJobs(pathname) {
     const [uid, setUid] = useState(null);
     const [userData, setUserData] = useState(null);
@@ -78,11 +73,9 @@ export default function useNewRecommendedJobs(pathname) {
 
     const onRecommendedPage = pathname === RECOMMENDED_PATH;
 
-    // Looking at the list marks all of it as seen
     useEffect(() => {
         if (!uid || !onRecommendedPage || !userData || !jobs) return;
         const current = new Set(recommendedIds);
-        // Keep earlier ids only while the job still exists, so the list stays small
         const stillOpen = new Set(jobs.map((j) => j.id));
         const next = new Set(
             [...seen].filter((id) => stillOpen.has(id)).concat(recommendedIds),

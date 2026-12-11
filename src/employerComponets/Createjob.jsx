@@ -48,7 +48,6 @@ const hasPay = (f) =>
   f.payStructure === "Negotiable" ||
   !!(f.payStructure === "Salary Range" ? f.salaryMin && f.salaryMax : f.payStructure === "Fixed" ? f.fixedSalary : f.hourlyRate);
 
-// Returns a list of problems for one step. Empty list = step is fine.
 const check = (f, s) => {
   const e = [], k = f.skilled, sk = f.hiringTrack === "skilled";
   const need = (ok, msg) => { if (!ok) e.push(msg); };
@@ -95,7 +94,6 @@ function Chips({ opts, value, onChange }) {
   );
 }
 
-// List if we have one from the API, plain text box if the API is down.
 function Pick({ opts, value, onChange, placeholder }) {
   return opts.length
     ? <SearchableSelect options={opts} value={value} onChange={onChange} placeholder={placeholder} />
@@ -157,7 +155,6 @@ export default function CreateJob({ draftId, initialTrack }) {
       setExisting({ id: s.id, ...d });
       setForm({
         ...INITIAL,
-        // only copy fields the form knows about, so counters/timestamps are never overwritten
         ...Object.fromEntries(Object.keys(INITIAL).filter((k) => k in d).map((k) => [k, d[k]])),
         hiringTrack: d.hiringTrack || "professional",
         skilled: { ...INITIAL.skilled, ...d.skilled },

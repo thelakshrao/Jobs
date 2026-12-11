@@ -29,7 +29,6 @@ const toIso = (v) => (v?.toDate ? v.toDate().toISOString() : v);
 const grab = (col, field, id) =>
   getDocs(query(collection(db, col), where(field, "==", id))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })));
 
-// Old "projects" documents, reshaped so the rest of this page treats them like skilled jobs.
 const fromProject = (p) => ({
   ...p, legacy: true, hiringTrack: "skilled", createdAt: toIso(p.createdAt),
   status: p.deadline && p.deadline < today ? "Closed" : "Open",
@@ -134,8 +133,6 @@ export default function PostedJobs() {
 
       const by = (col, field, id) => grab(col, field, id).catch(() => []);
 
-      // Everything this employer has received, so project applications are found
-      // whichever field links them (jobId or projectId)
       const [poolA, poolP] = await Promise.all([
         by("applications", "employerUid", companyId),
         by("projectApplications", "employerUid", companyId),
@@ -164,7 +161,6 @@ export default function PostedJobs() {
   }), []);
 
   const list = jobs.filter((j) => j.hiringTrack === track);
-  // For legacy projects, fall back to the project's own `applicants` counter if the lookup found nothing
   const appCount = (j) => appsByJob[j.id]?.length || (j.legacy ? Number(j.applicants) || 0 : 0);
   const countBy = (s) => list.filter((j) => j.status === s).length;
   const daysLeft = (j) => Math.ceil((new Date(j.applicationDeadline) - new Date()) / 864e5);
@@ -362,7 +358,6 @@ export default function PostedJobs() {
     );
   };
 
-  // Status pill (dropdown for real jobs, plain pill for legacy projects)
   const StatusControl = ({ job }) => {
     const cfg = STATUS_CONFIG[job.status] || STATUS_CONFIG.Draft;
     const pill = `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${cfg.pill}`;

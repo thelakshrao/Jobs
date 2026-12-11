@@ -277,7 +277,6 @@ export default function AppliedJobDetailCard({
                     const el = detailSectionRef.current;
                     if (!el) return;
 
-                    // Find nearest scrollable parent container (the center column)
                     let scrollParent = el.parentElement;
                     while (scrollParent && scrollParent !== document.body) {
                         const overflowY = window.getComputedStyle(scrollParent).overflowY;

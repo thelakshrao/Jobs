@@ -30,7 +30,6 @@ function getTimestampMs(val) {
 
 const getNumericSalary = (j) => Number(j.salaryMax || j.salaryMin || j.fixedSalary || j.hourlyRate || 0);
 
-// Open job whose deadline hasn't passed (was written twice, for logged-in and logged-out)
 const isLive = (job, today) =>
   !["closed", "draft"].includes(job.status) &&
   !(job.applicationDeadline && job.applicationDeadline < today);
@@ -167,7 +166,6 @@ export default function DashboardHome() {
     else if (!selectedJob || !filteredJobs.some((j) => j.id === selectedJob.id)) setSelectedJob(filteredJobs[0]);
   }, [filteredJobs, selectedJob]);
 
-  // One load path for logged-in and logged-out (was two copy-pasted branches)
   useEffect(() => {
     const unsub = auth.onAuthStateChanged(async (user) => {
       const today = new Date().toISOString().split("T")[0];
@@ -190,7 +188,6 @@ export default function DashboardHome() {
           setUserProfile(data);
           setExperiences(exps);
           setSimpleEmployers(data.simpleEmployers || []);
-          // Same inputs as the profile page, so both percentages always match
           setStrengthPercent(
             getStrength(
               computeCompletedItems({

@@ -60,7 +60,6 @@ function AdminResetPasswordInner() {
       return;
     }
 
-    // No link — this must be the forced first-login flow.
     const unsubscribe = auth.onAuthStateChanged((user) => {
       if (!user) {
         router.replace("/admin");
