@@ -21,10 +21,8 @@ import ResumeCenterCard from "@/profileComponents/ResumeCenterCard";
 import DashboardFooterLinks from "@/dashboardComponents/DashboardFooterLinks";
 import { computeCompletedItems } from "@/lib/Computecompleteditems";
 
-// Strength keys that live inside another section of the card
 const SECTION = { photo: "basicInfo", links: "basicInfo" };
 
-// One overlay shared by both modals
 const Overlay = ({ onClose, children }) => (
   <div
     className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/45"
@@ -39,7 +37,6 @@ const Overlay = ({ onClose, children }) => (
   </div>
 );
 
-// Used in the login modal AND the logged-out header
 function AuthButtons({ className = "" }) {
   const router = useRouter();
   return [
@@ -184,7 +181,6 @@ export default function ProfileSlugPage() {
     return !isLoggedIn;
   };
 
-  // Row click passes its key; "Improve profile" passes nothing, so use the first missing item
   const goToMissing = (k) => {
     const key = typeof k === "string" ? k : STRENGTH_ITEMS.find((i) => !completedItems[i.key])?.key;
     const el = key && document.getElementById(`sec-${SECTION[key] || key}`);
@@ -302,8 +298,6 @@ export default function ProfileSlugPage() {
                 onOpenProfileStrength={() => setStrengthOpen(true)}
               />
             </main>
-
-            {/* Owner-only helpers. Visitors/recruiters never see these. */}
             {isOwner && (
               <aside className="space-y-4 lg:col-span-4 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto">
                 <ProfileStrength completedItems={completedItems} onImprove={goToMissing} />

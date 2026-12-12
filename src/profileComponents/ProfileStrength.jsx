@@ -14,7 +14,6 @@ const LINE = "#ECECE6";
 const CARD = { background: "#FCFCFA", border: `1px solid ${LINE}`, boxShadow: "0 2px 14px rgba(15,23,42,0.03)" };
 const IMPROVE_BTN = "w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-[#141413] hover:opacity-90 cursor-pointer";
 
-// Keys must match what computeCompletedItems returns
 export const STRENGTH_ITEMS = [
   { key: "basicInfo", label: "Basic info filled", Icon: IoPersonOutline },
   { key: "photo", label: "Profile photo added", Icon: IoCameraOutline },
@@ -28,7 +27,6 @@ export const STRENGTH_ITEMS = [
   { key: "desiredRoles", label: "3+ desired roles", Icon: IoBriefcaseOutline },
 ];
 
-// One place for the maths (dashboard and profile card both use it)
 export const getStrength = (done = {}) =>
   Math.round((100 * STRENGTH_ITEMS.filter((i) => done[i.key]).length) / STRENGTH_ITEMS.length);
 
@@ -64,7 +62,6 @@ function StrengthBar({ percent }) {
   );
 }
 
-// Unfinished rows are buttons: click one to jump to that section
 function Checklist({ items, done, small, onGo }) {
   return (
     <ul className="w-full flex flex-col gap-0.5">
@@ -107,7 +104,6 @@ export default function ProfileStrength({ completedItems = {}, onImprove, defaul
 
   return (
     <>
-      {/* Desktop card */}
       <div className="hidden lg:block rounded-[24px] p-6 w-full" style={CARD}>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[15px] font-bold" style={{ color: BLACK }}>Profile strength</h3>
@@ -124,8 +120,6 @@ export default function ProfileStrength({ completedItems = {}, onImprove, defaul
         <Checklist items={items} done={completedItems} onGo={onImprove} />
         {improve && <div className="mt-5">{improve}</div>}
       </div>
-
-      {/* Mobile: collapsible bar */}
       <div className="lg:hidden w-full rounded-2xl overflow-hidden" style={CARD}>
         <div
           role="button" tabIndex={0} aria-expanded={open}

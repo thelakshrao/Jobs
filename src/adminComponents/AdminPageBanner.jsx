@@ -2,20 +2,6 @@
 import Image from "next/image";
 
 const BRAND = "#003882";
-
-/**
- * Shared banner for admin pages — subtle full-width background photo, brand gradient, copy on the left.
- * Reused across dashboard, jobs, employers, staff, etc. so every page shares one
- * consistent "feel" instead of each page inventing its own header.
- *
- * Props:
- *  - eyebrow:   small pill label above the title (e.g. today's date, a count)
- *  - title:     main heading
- *  - subtitle:  one-line description under the title
- *  - image:     imported image (from src/images) shown faintly in the background
- *  - imageAlt:  alt text for the image
- *  - right:     optional node rendered on the far right (e.g. a "+ Add Staff" button)
- */
 export default function AdminPageBanner({
   eyebrow,
   title,

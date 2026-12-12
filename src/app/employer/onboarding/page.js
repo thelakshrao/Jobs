@@ -184,7 +184,6 @@ function EmployerOnboardingInner() {
 
       <div className="max-w-5xl mx-auto pt-28 pb-14 px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: Clean Onboarding Form */}
           <div className="lg:col-span-7 bg-white rounded-3xl border border-[#EFEFEA] shadow-sm px-6 py-8 sm:px-8 sm:py-10">
             <h1 className="text-2xl sm:text-3xl font-bold text-black">
               {isSwitchMode ? "Update employer profile" : "Create an employer account"}
@@ -285,8 +284,6 @@ function EmployerOnboardingInner() {
               </button>
             </form>
           </div>
-
-          {/* Right: Visual Panel + Notes */}
           <div className="lg:col-span-5 lg:sticky lg:top-28 flex flex-col justify-between bg-white rounded-3xl border border-[#EFEFEA] p-6 sm:p-8 overflow-hidden">
             <div>
               <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#3B82F6]/10 text-[#3B82F6]">

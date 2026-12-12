@@ -270,9 +270,9 @@ export function NativeSelect({
 export function StreamField({ label, value, onChange }) {
   const tags = value
     ? value
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
     : [];
   const [custom, setCustom] = useState("");
   const addTag = (tag) => {
@@ -695,13 +695,11 @@ export function LocationField({ country, state, city, onChange }) {
 
   const cities = useMemo(() => {
     if (!countryObj) return [];
-    // country has states -> only load cities once a state is picked
     if (states.length > 0) {
       return stateObj
         ? City.getCitiesOfState(countryObj.isoCode, stateObj.isoCode) || []
         : [];
     }
-    // country has no states (e.g. Singapore, UAE) -> load cities directly
     return City.getCitiesOfCountry(countryObj.isoCode) || [];
   }, [countryObj, stateObj, states.length]);
 

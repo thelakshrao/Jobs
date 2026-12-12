@@ -22,9 +22,9 @@ export function useNotifications() {
   }, []);
 
   useEffect(() => {
-    let unsubCount = () => {};
-    let unsubNotifs = () => {};
-    let unsubFCM = () => {};
+    let unsubCount = () => { };
+    let unsubNotifs = () => { };
+    let unsubFCM = () => { };
 
     const unsubAuth = auth.onAuthStateChanged((user) => {
       if (!user) return;
@@ -32,7 +32,6 @@ export function useNotifications() {
       unsubCount = listenToUnreadCount(user.uid, setUnreadCount);
       unsubNotifs = listenToNotifications(user.uid, setNotifications);
       unsubFCM = onForegroundMessage((payload) => {
-        // tab is open — you can show a custom toast here later
         console.log("Foreground message:", payload);
       });
     });

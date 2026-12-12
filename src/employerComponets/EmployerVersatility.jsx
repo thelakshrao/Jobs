@@ -218,7 +218,6 @@ export default function TalentCategories() {
               delay: index * 0.18,
               ease: [0.22, 1, 0.36, 1],
             }}
-            /* zoom only, the card never moves up */
             whileHover={{
               scale: 1.025,
               transition: { duration: 0.3, delay: 0 },

@@ -46,17 +46,14 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
   const [activeTab, setActiveTab] = useState("query"); // "query" | "feedback" | "meet"
   const [user, setUser] = useState(null);
 
-  // Query state
   const [querySubject, setQuerySubject] = useState("");
   const [queryEmail, setQueryEmail] = useState("");
   const [queryMessage, setQueryMessage] = useState("");
 
-  // Feedback state
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
-  // Google Meet request state
   const [meetName, setMeetName] = useState("");
   const [meetEmail, setMeetEmail] = useState("");
   const [meetDate, setMeetDate] = useState("");
@@ -328,7 +325,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </button>
                 </div>
               ) : activeTab === "query" ? (
-                /* TAB 1: SEND A QUERY */
                 <form onSubmit={handleSubmitQuery} className="mt-4 space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -385,7 +381,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </div>
                 </form>
               ) : activeTab === "feedback" ? (
-                /* TAB 2: SHARE FEEDBACK (MAX 5 STARS + MESSAGE) */
                 <form
                   onSubmit={handleSubmitFeedback}
                   className="mt-4 space-y-3.5"
@@ -453,7 +448,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </div>
                 </form>
               ) : (
-                /* TAB 3: REQUEST A GOOGLE MEET */
                 <form onSubmit={handleSubmitMeet} className="mt-4 space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>

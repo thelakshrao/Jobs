@@ -3,57 +3,44 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import premiumImg from "@/images/premium.jpg";
 import logo3 from "@/images/mainlogo.png";
+import authAvatar from "@/images/login-team.png";
 import {
   IoLockClosedOutline,
   IoEyeOffOutline,
   IoEyeOutline,
   IoChevronBackOutline,
+  IoShieldCheckmarkOutline,
 } from "react-icons/io5";
 import { FiArrowRight } from "react-icons/fi";
 import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
-import { auth, db } from "@/lib/firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
-import { useSearchParams, useRouter } from "next/navigation";
+import { auth, db } from "@/lib/firebase";
 
-const BRAND_BLUE = "#004AAC";
+const BRAND_BLUE = "#0A84FF";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
   visible: (i = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.52, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.52, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] },
   }),
 };
 
-const leftFade = {
-  hidden: { opacity: 0, x: -30 },
-  visible: (i = 0) => ({
-    opacity: 1,
-    x: 0,
-    transition: { duration: 0.6, delay: i * 0.13, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
-
-const quotes = [
-  {
-    text: "Your skill is your passport. We help you use it anywhere in the world.",
-    author: "Jobs Abroad",
-  },
-  {
-    text: "Every great career begins with one brave step across a border.",
-    author: "Jobs Abroad",
-  },
-  {
-    text: "Great careers aren't found by chance — they're built with the right support.",
-    author: "Jobs Abroad",
-  },
+const offers = [
+  "A dedicated 1:1 career consultant, just for you",
+  "We search and apply for jobs on your behalf",
+  "Direct referrals that lead to real interview calls",
+  "100% money-back guarantee if we don't deliver",
 ];
 
-function ResetPasswordForm() {
+const inputClass =
+  "flex items-center gap-3 rounded-full border border-black/15 bg-white px-4 py-2.5 transition-colors focus-within:border-[#0A84FF]";
+
+function ResetPasswordInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const oobCode = searchParams.get("oobCode");
@@ -136,308 +123,262 @@ function ResetPasswordForm() {
 
   if (checkingAccountType) {
     return (
-      <div className="relative z-10 flex items-center justify-center py-20">
-        <div className="w-6 h-6 border-2 border-[#004AAC] border-t-transparent rounded-full animate-spin" />
+      <div className="flex min-h-screen w-full items-center justify-center bg-[#FCFCFA]">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-black/10 border-t-[#0A84FF]" />
       </div>
     );
   }
 
   return (
-    <motion.div
-      initial="hidden"
-      animate="visible"
-      className="relative z-10 w-full max-w-sm sm:max-w-md"
-    >
-      <motion.div
-        custom={0}
-        variants={fadeUp}
-        className="hidden md:flex justify-center mb-8"
-      >
-        <div className="inline-flex">
-          <Image
-            src={logo3}
-            alt="Jobs Abroad"
-            width={120}
-            height={36}
-            className="object-contain h-10 w-auto"
-          />
-        </div>
-      </motion.div>
-
-      <motion.h1
-        custom={1}
-        variants={fadeUp}
-        className="font-display text-[#0A0E17] text-3xl sm:text-4xl font-semibold mb-1.5 tracking-tight text-center"
-      >
-        New Password
-      </motion.h1>
-      <motion.p
-        custom={2}
-        variants={fadeUp}
-        className="text-gray-400 text-sm mb-8 text-center"
-      >
-        Choose a strong new password for your account.
-      </motion.p>
-
-      {error && (
-        <motion.p
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-red-600 text-sm mb-4 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5"
-        >
-          {error}
-        </motion.p>
-      )}
-      {message && (
-        <motion.p
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-green-700 text-sm mb-4 bg-green-50 border border-green-100 rounded-xl px-4 py-2.5"
-        >
-          {message}
-        </motion.p>
-      )}
-
-      <form onSubmit={handleResetSubmit} className="space-y-5">
-        <motion.div custom={3} variants={fadeUp}>
-          <label className="block text-[#0A0E17] text-sm font-medium mb-2">
-            New Password
-          </label>
-          <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-5 py-3.5 focus-within:border-[#004AAC] focus-within:bg-white transition-all">
-            <IoLockClosedOutline className="text-gray-400 shrink-0" size={18} />
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="At least 6 characters"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              className="flex-1 bg-transparent text-[#0A0E17] placeholder-gray-400 text-sm outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-            >
-              {showPassword ? (
-                <IoEyeOutline size={18} />
-              ) : (
-                <IoEyeOffOutline size={18} />
-              )}
-            </button>
-          </div>
-        </motion.div>
-
-        <motion.div custom={4} variants={fadeUp}>
-          <label className="block text-[#0A0E17] text-sm font-medium mb-2">
-            Confirm Password
-          </label>
-          <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-full px-5 py-3.5 focus-within:border-[#004AAC] focus-within:bg-white transition-all">
-            <IoLockClosedOutline className="text-gray-400 shrink-0" size={18} />
-            <input
-              type={showConfirm ? "text" : "password"}
-              placeholder="Re-enter your password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className="flex-1 bg-transparent text-[#0A0E17] placeholder-gray-400 text-sm outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirm(!showConfirm)}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-            >
-              {showConfirm ? (
-                <IoEyeOutline size={18} />
-              ) : (
-                <IoEyeOffOutline size={18} />
-              )}
-            </button>
-          </div>
-        </motion.div>
-
-        <motion.div custom={5} variants={fadeUp}>
-          <button
-            type="submit"
-            disabled={loading}
-            className="group w-full bg-[#004AAC] hover:bg-[#003785] text-white font-bold text-sm py-4 rounded-full flex items-center justify-center gap-3 transition-all duration-300 shadow-lg shadow-[#004AAC]/20 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:scale-100 cursor-pointer"
-          >
-            {loading ? "Updating..." : "Update Password"}
-            {!loading && (
-              <FiArrowRight
-                size={18}
-                className="group-hover:translate-x-1 transition-transform"
-              />
-            )}
-          </button>
-        </motion.div>
-
-        <motion.div custom={6} variants={fadeUp} className="text-center">
-          <Link
-            href="/login"
-            className="text-gray-400 text-sm hover:text-[#004AAC] flex items-center justify-center gap-2 transition-colors"
-          >
-            <IoChevronBackOutline /> Back to Login
-          </Link>
-        </motion.div>
-      </form>
-    </motion.div>
-  );
-}
-
-const ResetPassword = () => {
-  return (
-    <div className="relative w-full min-h-screen bg-white flex flex-col md:flex-row font-sans">
-      <div className="hidden md:block w-1/2 p-4 lg:p-6">
-        <div className="relative w-full h-full rounded-4xl overflow-hidden">
-          <Image
-            src={premiumImg}
-            alt="Jobs Abroad"
-            fill
-            className="object-cover"
-            priority
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(0,74,172,0.88) 0%, rgba(0,74,172,0.4) 45%, rgba(0,74,172,0.08) 70%)",
-            }}
-          />
-          <div className="relative z-10 h-full flex flex-col justify-between p-8 lg:p-10">
-            <motion.div
-              custom={0}
-              variants={leftFade}
-              initial="hidden"
-              animate="visible"
-              className="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 inline-flex self-start"
-            >
-              <Image
-                src={logo3}
-                alt="Jobs Abroad Logo"
-                width={130}
-                height={40}
-                className="object-contain h-8 w-auto"
-              />
-            </motion.div>
-
-            <div className="space-y-8">
-              <motion.div
-                custom={1}
-                variants={leftFade}
-                initial="hidden"
-                animate="visible"
-              >
-                <p className="text-white/60 text-xs font-semibold tracking-widest uppercase mb-3">
-                  Account Security
-                </p>
-                <h2 className="font-display text-white text-3xl lg:text-4xl font-semibold leading-tight">
-                  Secure Your <br />
-                  <span className="text-[#004aac]">Account.</span>
-                </h2>
-                <p className="text-white/85 text-sm mt-4 max-w-xs">
-                  Choose a strong password to protect your professional profile
-                  and global opportunities.
-                </p>
-              </motion.div>
-
-              <div className="space-y-5">
-                {quotes.map((q, i) => (
-                  <motion.div
-                    key={i}
-                    custom={2 + i}
-                    variants={leftFade}
-                    initial="hidden"
-                    animate="visible"
-                  >
-                    <p className="text-white/85 text-sm leading-relaxed italic">
-                      &ldquo;{q.text}&rdquo;
-                    </p>
-                    <p className="text-[#004acc] text-xs font-semibold mt-1.5">
-                      — {q.author}
-                    </p>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-
-            <motion.p
-              custom={6}
-              variants={leftFade}
-              initial="hidden"
-              animate="visible"
-              className="text-white/40 text-xs"
-            >
-              © {new Date().getFullYear()} Jobs Abroad. All rights reserved.
-            </motion.p>
-          </div>
-        </div>
-      </div>
-
-      <div className="md:hidden relative w-full h-72 sm:h-80 overflow-hidden">
-        <Image
-          src={premiumImg}
-          alt="Jobs Abroad"
-          fill
-          className="object-cover"
-          priority
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(to bottom, rgba(0,74,172,0.55) 0%, rgba(0,74,172,0.55) 55%, rgba(0,74,172,0.92) 100%)",
-          }}
-        />
-        <div className="relative z-10 h-full flex flex-col items-center justify-center px-6 text-center">
-          <motion.div
-            custom={0}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-            className="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 inline-flex mb-6"
-          >
+    <div className="relative min-h-screen w-full bg-[#FCFCFA] font-sans text-black">
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
+        <header>
+          <Link href="/" className="inline-block">
             <Image
               src={logo3}
               alt="Jobs Abroad"
-              width={120}
-              height={36}
-              className="object-contain h-7 w-auto"
+              width={140}
+              height={44}
+              priority
+              className="h-8 w-auto object-contain sm:h-9"
             />
-          </motion.div>
-          <motion.h1
-            custom={1}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-            className="font-display text-white text-2xl sm:text-3xl font-semibold tracking-tight mb-2"
-          >
-            New Password
-          </motion.h1>
-          <motion.p
-            custom={2}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-            className="text-white/85 text-sm max-w-xs"
-          >
-            Choose a strong new password for your account.
-          </motion.p>
-        </div>
-      </div>
+          </Link>
+        </header>
 
-      <div className="relative z-10 w-full md:w-1/2 flex items-center justify-center px-6 sm:px-10 lg:px-16 py-10 md:py-12 -mt-8 md:mt-0 rounded-t-3xl md:rounded-none bg-white">
-        <Suspense
-          fallback={
-            <div className="relative z-10 text-gray-400 text-sm">
-              Loading...
+        <main className="grid flex-1 grid-cols-1 items-center gap-8 py-5 md:grid-cols-2 md:gap-8 lg:gap-14">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            className="mx-auto w-full max-w-sm"
+          >
+            <motion.span
+              custom={0}
+              variants={fadeUp}
+              className="inline-flex items-center gap-2 rounded-full border border-black/15 bg-white px-3 py-1 text-[11px] font-bold tracking-wider text-black uppercase"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#0A84FF]" />
+              Reset password
+            </motion.span>
+
+            <motion.h1
+              custom={1}
+              variants={fadeUp}
+              className="mt-3 font-[family-name:var(--font-serif)] text-[clamp(1.6rem,3.6vw,2.25rem)] leading-[1.08] font-normal tracking-tight text-black"
+            >
+              Fresh start.{" "}
+              <span className="text-[#0A84FF]">Set a new password.</span>
+            </motion.h1>
+            <motion.p
+              custom={2}
+              variants={fadeUp}
+              className="mt-2.5 mb-5 text-[13px] leading-relaxed text-black/70"
+            >
+              Choose a strong new password to get back into your account and
+              continue your job search.
+            </motion.p>
+
+            {error && (
+              <motion.p
+                custom={0}
+                variants={fadeUp}
+                className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-sm text-red-600"
+              >
+                {error}
+              </motion.p>
+            )}
+
+            {message && (
+              <motion.p
+                custom={0}
+                variants={fadeUp}
+                className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700"
+              >
+                {message}
+              </motion.p>
+            )}
+
+            <form onSubmit={handleResetSubmit} className="space-y-3">
+              <motion.div custom={3} variants={fadeUp}>
+                <label className="mb-1.5 block text-[11px] font-bold tracking-wider text-black uppercase">
+                  New Password
+                </label>
+                <div className={inputClass}>
+                  <IoLockClosedOutline
+                    className="shrink-0 text-black/40"
+                    size={17}
+                  />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="At least 6 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    autoComplete="new-password"
+                    className="flex-1 bg-transparent text-[13px] text-black outline-none placeholder:text-black/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="cursor-pointer text-black/40 transition-colors hover:text-black"
+                  >
+                    {showPassword ? (
+                      <IoEyeOutline size={17} />
+                    ) : (
+                      <IoEyeOffOutline size={17} />
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+
+              <motion.div custom={4} variants={fadeUp}>
+                <label className="mb-1.5 block text-[11px] font-bold tracking-wider text-black uppercase">
+                  Confirm Password
+                </label>
+                <div className={inputClass}>
+                  <IoLockClosedOutline
+                    className="shrink-0 text-black/40"
+                    size={17}
+                  />
+                  <input
+                    type={showConfirm ? "text" : "password"}
+                    placeholder="Re-enter your new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    autoComplete="new-password"
+                    className="flex-1 bg-transparent text-[13px] text-black outline-none placeholder:text-black/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm(!showConfirm)}
+                    aria-label={showConfirm ? "Hide password" : "Show password"}
+                    className="cursor-pointer text-black/40 transition-colors hover:text-black"
+                  >
+                    {showConfirm ? (
+                      <IoEyeOutline size={17} />
+                    ) : (
+                      <IoEyeOffOutline size={17} />
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+
+              <motion.div custom={5} variants={fadeUp} className="pt-1">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="group flex w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-[#0A84FF] py-3 text-[13px] font-semibold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? "Updating..." : "Update Password"}
+                  {!loading && (
+                    <FiArrowRight
+                      size={18}
+                      className="transition-transform group-hover:translate-x-1"
+                    />
+                  )}
+                </button>
+              </motion.div>
+
+              <motion.div custom={6} variants={fadeUp} className="pt-1 text-center">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0A84FF] transition-colors hover:text-black"
+                >
+                  <IoChevronBackOutline size={14} /> Back to Log In
+                </Link>
+              </motion.div>
+
+              <motion.div
+                custom={7}
+                variants={fadeUp}
+                className="flex items-start gap-2.5 rounded-2xl border border-black/10 bg-white/70 px-4 py-3 text-[11px] leading-relaxed text-black/65"
+              >
+                <IoShieldCheckmarkOutline
+                  size={16}
+                  className="mt-0.5 shrink-0 text-[#0A84FF]"
+                />
+                <p>
+                  Your details stay private. We only use them to run your job
+                  search, and we protect them as carefully as we can. Read our{" "}
+                  <Link
+                    href="/privacy"
+                    className="font-semibold text-black underline"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
+              </motion.div>
+            </form>
+          </motion.div>
+
+          <motion.aside
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/15 bg-white p-5 sm:p-6 md:max-w-none"
+          >
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-black/15 bg-[#FCFCFA] px-3 py-1 text-[11px] font-bold tracking-wider text-black uppercase">
+              <span className="h-2 w-2 rounded-full bg-[#0A84FF]" />
+              Why JobsAbroad
+            </span>
+
+            <h2 className="mt-3 font-[family-name:var(--font-serif)] text-[clamp(1.35rem,2.6vw,1.85rem)] leading-[1.1] font-normal tracking-tight text-black">
+              You study.
+              <br />
+              <span style={{ color: BRAND_BLUE }}>We handle the job hunt.</span>
+            </h2>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-black/70">
+              JobsAbroad pairs you with a real career consultant who finds and
+              applies to international jobs for you, every day, until an
+              interview call is in your hands.
+            </p>
+
+            <ul className="mt-4 space-y-2">
+              {offers.map((item) => (
+                <li key={item} className="flex items-start gap-2.5 text-xs">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A84FF]">
+                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                      <path
+                        d="M1 4L3.5 6.5L9 1"
+                        stroke="white"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <span className="text-black/85">{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4 flex flex-1 items-end">
+              <Image
+                src={authAvatar}
+                alt="People from every profession ready to work abroad"
+                className="h-auto w-full object-contain mix-blend-multiply"
+                priority
+              />
             </div>
-          }
-        >
-          <ResetPasswordForm />
-        </Suspense>
+          </motion.aside>
+        </main>
       </div>
     </div>
   );
-};
+}
 
-export default ResetPassword;
+export default function ResetPassword() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen w-full items-center justify-center bg-[#FCFCFA]">
+          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-black/10 border-t-[#0A84FF]" />
+        </div>
+      }
+    >
+      <ResetPasswordInner />
+    </Suspense>
+  );
+}

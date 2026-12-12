@@ -16,7 +16,6 @@ export function computeCompletedItems({
   resumeURL = "",
 }) {
   const fresher = about.isFresher === true;
-  // Freshers count as done: the old freelance fields can't be edited any more
   const experience = fresher || has(experiences, "title", "company");
 
   return {

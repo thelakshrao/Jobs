@@ -41,7 +41,6 @@ export default function DetailSectionsView({
   const TitleTag = style.titleTag || "h2";
   const sections = job.detailSections;
 
-  // If poster-defined detailSections are present and non-empty, render them
   if (Array.isArray(sections) && sections.length > 0) {
     const validSections = sections.filter(
       (s) => s && (s.title?.trim() || s.body?.trim()),
@@ -61,7 +60,6 @@ export default function DetailSectionsView({
     }
   }
 
-  // Fallback to legacy fields
   const hasLegacy = job.description || job.requirements || job.benefits;
   if (!hasLegacy) return null;
 

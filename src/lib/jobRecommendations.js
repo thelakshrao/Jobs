@@ -1,12 +1,3 @@
-// Recommended jobs: a plain points-based score.
-//
-// No Firebase and no React in this file, so the same code can move to a
-// backend API later without any change.
-//
-// Usage:
-//   const profile = buildProfile(userDocData);
-//   const list = getRecommendedJobs(jobs, profile);
-//   // list = [{ job, score, reason, reasons[] }, ...] best first
 
 export const MIN_SCORE = 30;
 
@@ -23,12 +14,9 @@ const POINTS = {
   maxRecency: 5,
 };
 
-// A job with no title match must still match at least this many skills
 const SKILL_ONLY_MIN = 3;
 
-// ---------------------------------------------------------------- text helpers
 
-// Spellings that should count as the same word
 const PHRASE_ALIASES = [
   [/\bfront[\s-]*end\b/g, "frontend"],
   [/\bback[\s-]*end\b/g, "backend"],
@@ -61,9 +49,6 @@ const WORD_ALIASES = {
   analysts: "analyst",
 };
 
-// Words that describe the kind of job but not the field. Two jobs are not
-// related just because both say "manager" ("Social Media Manager" must not
-// match "Project Manager"). Only the other words decide the field.
 const GROUP_WORDS = new Set([
   "developer",
   "designer",
@@ -82,7 +67,6 @@ const GROUP_WORDS = new Set([
   "architect",
 ]);
 
-// Words that carry no meaning for matching
 const NOISE_WORDS = new Set([
   "senior",
   "junior",
@@ -116,8 +100,6 @@ const NOISE_WORDS = new Set([
   "w",
 ]);
 
-// Tech words, used so a broad "Software Developer" role is close to any
-// technical developer job (and the other way round)
 const TECH_WORDS = new Set([
   "frontend",
   "backend",
@@ -167,7 +149,6 @@ function tokenize(input) {
     .map((w) => WORD_ALIASES[w] || w);
 }
 
-// "Senior Frontend Developer" -> { specific: {frontend}, groups: {developer} }
 function titleParts(title) {
   const specific = new Set();
   const groups = new Set();
@@ -181,14 +162,12 @@ function titleParts(title) {
 
 const hasTech = (set) => [...set].some((w) => TECH_WORDS.has(w));
 
-// "exact" | "close" | null
 export function matchTitles(jobTitle, role) {
   const j = titleParts(jobTitle);
   const r = titleParts(role);
   if (!j.specific.size && !j.groups.size) return null;
   if (!r.specific.size && !r.groups.size) return null;
 
-  // Role like "Manager" with no field word: compare the kind of job only
   if (!r.specific.size) {
     return [...r.groups].some((g) => j.groups.has(g)) && !j.specific.size
       ? "exact"
@@ -196,8 +175,6 @@ export function matchTitles(jobTitle, role) {
   }
 
   const overlap = [...r.specific].filter((w) => j.specific.has(w));
-  // Same kind of job (developer / analyst ...). A job with no kind word and
-  // extra field words ("Data Entry Operator" vs "Data Analyst") is not exact.
   const groupsCompatible = !r.groups.size
     ? true
     : j.groups.size
@@ -209,7 +186,6 @@ export function matchTitles(jobTitle, role) {
   }
   if (overlap.length > 0) return "close";
 
-  // Broad "Software Developer" role vs any technical developer job
   const roleBroad = r.specific.size === 1 && r.specific.has("software");
   const jobBroad = j.specific.size === 1 && j.specific.has("software");
   if (roleBroad && hasTech(j.specific) && groupsCompatible) return "close";
@@ -218,7 +194,6 @@ export function matchTitles(jobTitle, role) {
   return null;
 }
 
-// ------------------------------------------------------------------- the profile
 
 const yearsBetween = (start, end) => {
   const a = new Date(start).getTime();
@@ -227,7 +202,6 @@ const yearsBetween = (start, end) => {
   return (b - a) / (365.25 * 24 * 3600 * 1000);
 };
 
-// Reads the shape saved on users/{uid} by the profile pages.
 export function buildProfile(user = {}) {
   const about = user.about || {};
   const experiences = Array.isArray(user.experiences) ? user.experiences : [];
@@ -274,7 +248,6 @@ export function profileHasSignal(profile) {
   return !!(profile && (profile.roles.length || profile.historyTitles.length));
 }
 
-// ----------------------------------------------------------------- the job text
 
 function jobText(job) {
   const parts = [
@@ -299,9 +272,7 @@ function toDate(v) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-// ------------------------------------------------------------------- experience
 
-// [min, max] years that each level in EXP_LEVELS stands for
 function levelRange(level) {
   const s = String(level || "").toLowerCase();
   if (!s) return null;
@@ -326,7 +297,6 @@ function experiencePoints(job, profile) {
   return POINTS.experienceMiss;
 }
 
-// ------------------------------------------------------------------ preferences
 
 function preferencePoints(job, profile) {
   const jobCountry = normalizeText(job.targetCountry);
@@ -352,7 +322,6 @@ function recencyPoints(job) {
   return 0;
 }
 
-// ---------------------------------------------------------------------- scoring
 
 function bestMatch(jobTitle, candidates) {
   let best = { level: null, value: null };
@@ -368,7 +337,6 @@ export function scoreJob(job, profile) {
   let score = 0;
   const reasons = [];
 
-  // 1. Roles the person picked. If none, the titles from the profile are used.
   const roleList = profile.roles.length ? profile.roles : profile.historyTitles;
   const role = bestMatch(job.title, roleList);
   let titleSignal = false;
@@ -382,7 +350,6 @@ export function scoreJob(job, profile) {
     );
   }
 
-  // 2. Past titles, current title and freelance role (only when roles were picked)
   if (profile.roles.length) {
     const hist = bestMatch(job.title, profile.historyTitles);
     if (hist.level) {
@@ -392,7 +359,6 @@ export function scoreJob(job, profile) {
     }
   }
 
-  // 3. Skills found in the job text
   const text = jobText(job);
   const matchedSkills = [];
   for (const skill of profile.skills) {
@@ -405,8 +371,6 @@ export function scoreJob(job, profile) {
     reasons.push(`Skills match: ${matchedSkills.slice(0, 3).join(", ")}`);
   }
 
-  // A job that is only a "close" title match must also match a skill
-  // ("Data Entry Operator" must not appear for a Data Analyst role)
   const strongTitle =
     role.level === "exact" ||
     (profile.roles.length > 0 &&
@@ -415,12 +379,10 @@ export function scoreJob(job, profile) {
     return { job, score: 0, reason: "", reasons: [], matchedSkills };
   }
 
-  // Without any title match, only a strong skill overlap can qualify
   if (!titleSignal && matchedSkills.length < SKILL_ONLY_MIN) {
     return { job, score: 0, reason: "", reasons: [], matchedSkills };
   }
 
-  // 4. Experience level, 5. preferences, 6. newer jobs
   const exp = experiencePoints(job, profile);
   score += exp;
   if (exp > 0) reasons.push("Fits your experience level");

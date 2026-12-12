@@ -12,11 +12,20 @@ import {
   StepRail, StepProgress, FieldCard, Field, Input, ChoiceTile, SegmentedControl,
   SearchableSelect, SkillTagInput, LivePreviewCard, MobilePreviewDrawer, StickyFooter, cls,
 } from "@/employerComponets/jobWizard/WizardPrimitives";
+import SuggestInput from "@/employerComponets/jobWizard/SuggestInput";
 
 const ICONS = { Car, Bike, HardHat, Hammer, Zap, Wrench, Utensils, Sparkles, Shield, Package, Ruler, UserPlus };
 const SALARY_UNITS = ["LPA", "CTC", "Per Month", "Per Week", "Per Day", "Per Hour"];
 const TA = "w-full px-3.5 py-2.5 text-[14px] text-[#0A0A0A] bg-white rounded-[10px] border border-[#E8E8E3] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 focus:border-[#3B82F6]";
 const today = new Date().toISOString().split("T")[0];
+
+// Job title suggestions: every base title also as "Junior …" and "Senior …".
+// Titles of the chosen industry come first.
+const LEVELS = ["", "Junior ", "Senior "];
+const titleOptions = (industry) => [...new Set(
+  [...(C.JOB_TITLES_BY_INDUSTRY[industry] || []), ...C.JOB_TITLE_SUGGESTIONS, "Software Developer", "Java Developer", "Python Developer"]
+    .flatMap((t) => LEVELS.map((l) => l + t))
+)];
 
 const STEPS = [
   { id: 1, label: "Basics", desc: "Role and location", tip: "Be specific about the role and the place. Clear posts attract the right people." },
@@ -48,7 +57,6 @@ const hasPay = (f) =>
   f.payStructure === "Negotiable" ||
   !!(f.payStructure === "Salary Range" ? f.salaryMin && f.salaryMax : f.payStructure === "Fixed" ? f.fixedSalary : f.hourlyRate);
 
-// Returns a list of problems for one step. Empty list = step is fine.
 const check = (f, s) => {
   const e = [], k = f.skilled, sk = f.hiringTrack === "skilled";
   const need = (ok, msg) => { if (!ok) e.push(msg); };
@@ -95,7 +103,6 @@ function Chips({ opts, value, onChange }) {
   );
 }
 
-// List if we have one from the API, plain text box if the API is down.
 function Pick({ opts, value, onChange, placeholder }) {
   return opts.length
     ? <SearchableSelect options={opts} value={value} onChange={onChange} placeholder={placeholder} />
@@ -157,7 +164,6 @@ export default function CreateJob({ draftId, initialTrack }) {
       setExisting({ id: s.id, ...d });
       setForm({
         ...INITIAL,
-        // only copy fields the form knows about, so counters/timestamps are never overwritten
         ...Object.fromEntries(Object.keys(INITIAL).filter((k) => k in d).map((k) => [k, d[k]])),
         hiringTrack: d.hiringTrack || "professional",
         skilled: { ...INITIAL.skilled, ...d.skilled },
@@ -248,14 +254,13 @@ export default function CreateJob({ draftId, initialTrack }) {
               </div>
             </div>
             <MobilePreviewDrawer form={form} companyName={emp?.company} />
-
-            {/* STEP 1 — BASICS */}
             {step === 1 && (sk ? (
               <>
-                <FieldCard title="What work do you need?" subtitle="Tap one">
+                <FieldCard title="What work do you need?" subtitle="Tap one. Tap again to un-select.">
                   <div className="grid sm:grid-cols-2 gap-3">
                     {C.SKILLED_WORKER_ROLES.map((r) => (
-                      <ChoiceTile key={r.id} icon={ICONS[r.icon]} title={hi ? r.hi : r.en} selected={k.workerType === r.id} onClick={() => setK("workerType")(r.id)} />
+                      <ChoiceTile key={r.id} icon={ICONS[r.icon]} title={hi ? r.hi : r.en} selected={k.workerType === r.id}
+                        onClick={() => setK("workerType")(k.workerType === r.id ? "" : r.id)} />
                     ))}
                   </div>
                 </FieldCard>
@@ -272,21 +277,17 @@ export default function CreateJob({ draftId, initialTrack }) {
             ) : (
               <FieldCard title="About the role">
                 <Field label="Industry"><SearchableSelect options={C.INDUSTRIES} value={form.industry} onChange={set("industry")} placeholder="Search industry" allowCustom customLabel="industry" /></Field>
-                <Field label="Job title" helper={form.industry ? `Suggestions for ${form.industry}` : "Start typing for suggestions"}>
-                  <Input list="titles" value={form.title} onChange={ev("title")} placeholder="e.g. Full Stack Developer" />
-                  <datalist id="titles">{(C.JOB_TITLES_BY_INDUSTRY[form.industry] || C.JOB_TITLE_SUGGESTIONS).map((t) => <option key={t} value={t} />)}</datalist>
+                <Field label="Job title" helper="Type a few letters, for example “jun” or “react”">
+                  <SuggestInput value={form.title} onChange={set("title")} options={titleOptions(form.industry)} placeholder="e.g. Full Stack Developer" />
                 </Field>
                 <Field label="Department" optional>
-                  <Input list="depts" value={form.department} onChange={ev("department")} placeholder="e.g. Engineering" />
-                  <datalist id="depts">{C.DEPARTMENT_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
+                  <SuggestInput value={form.department} onChange={set("department")} options={C.DEPARTMENT_SUGGESTIONS} placeholder="e.g. Engineering" />
                 </Field>
                 <Field label="Work mode"><SegmentedControl options={C.WORK_TYPES} value={form.workType} onChange={set("workType")} /></Field>
                 <Field label="Job type"><SegmentedControl options={C.JOB_TYPES} value={form.jobType} onChange={set("jobType")} /></Field>
               </FieldCard>
             ))}
             {step === 1 && <LocationFields f={form} setForm={setForm} remote={!sk && form.workType === "Remote"} />}
-
-            {/* STEP 2 — REQUIREMENTS */}
             {step === 2 && (sk ? (
               <>
                 <FieldCard title="Work schedule">
@@ -295,7 +296,7 @@ export default function CreateJob({ draftId, initialTrack }) {
                   <Field label="Workers needed"><Input type="number" min={1} value={form.vacancies} onChange={(e) => set("vacancies")(Math.max(1, Number(e.target.value)))} /></Field>
                 </FieldCard>
                 <FieldCard title="What should the worker have?">
-                  <Field label="Experience" optional><SegmentedControl large options={loc(C.SKILLED_EXPERIENCE_OPTIONS)} value={k.experience} onChange={setK("experience")} /></Field>
+                  <Field label="Experience" optional><SegmentedControl clearable large options={loc(C.SKILLED_EXPERIENCE_OPTIONS)} value={k.experience} onChange={setK("experience")} /></Field>
                   <Field label="Documents" optional><Chips opts={loc(C.SKILLED_DOCUMENTS)} value={k.documents} onChange={setK("documents")} /></Field>
                 </FieldCard>
               </>
@@ -308,8 +309,6 @@ export default function CreateJob({ draftId, initialTrack }) {
                 <Field label="Vacancies"><Input type="number" min={1} value={form.vacancies} onChange={(e) => set("vacancies")(Math.max(1, Number(e.target.value)))} /></Field>
               </FieldCard>
             ))}
-
-            {/* STEP 3 — PAY, BENEFITS, TIMELINE */}
             {step === 3 && (
               <>
                 <FieldCard title="Pay">
@@ -335,7 +334,7 @@ export default function CreateJob({ draftId, initialTrack }) {
                     <Field label="Start date" optional helper="Blank means immediately"><Input type="date" value={form.jobStartDate} onChange={ev("jobStartDate")} /></Field>
                     <Field label="Application deadline" optional><Input type="date" min={today} value={form.applicationDeadline} onChange={ev("applicationDeadline")} /></Field>
                   </div>
-                  <Field label="Hiring urgency" optional><SegmentedControl options={C.URGENCY_OPTIONS} value={form.urgency} onChange={set("urgency")} /></Field>
+                  <Field label="Hiring urgency" optional><SegmentedControl clearable options={C.URGENCY_OPTIONS} value={form.urgency} onChange={set("urgency")} /></Field>
                   <Field label="How can applicants reach you?"><Chips opts={loc(C.CONTACT_METHODS)} value={form.contactMethods} onChange={set("contactMethods")} /></Field>
                   {form.contactMethods.some((m) => m !== "in_app") && (
                     <Field label="Phone number" helper="Shown publicly on the job post"><Input type="tel" value={form.contactPhone} onChange={ev("contactPhone")} /></Field>
@@ -343,8 +342,6 @@ export default function CreateJob({ draftId, initialTrack }) {
                 </FieldCard>
               </>
             )}
-
-            {/* STEP 4 — DESCRIPTION & REVIEW */}
             {step === 4 && (
               <>
                 {sk ? (

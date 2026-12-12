@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useMemo, Suspense } from "react";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { auth, db } from "@/lib/firebase";
 import {
   collection,
@@ -10,107 +10,148 @@ import {
   doc,
   getDoc,
   updateDoc,
+  arrayUnion,
   serverTimestamp,
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { canManageApplicants } from "@/lib/employerRoles";
-import EmployerSidebar from "@/employerComponets/EmployerSidebar";
+import EmployerSidebar, { useSidebarPad } from "@/employerComponets/EmployerSidebar";
 import DashboardNavbar from "@/employerComponets/DashboardNavbar";
-import DetailSectionsView from "@/components/jobs/DetailSectionsView";
+import ApplicantDrawer from "@/employerComponets/ApplicantDrawer";
+import JobDetailsDrawer from "@/employerComponets/JobDetailsDrawer";
+import JobSwitcher from "@/employerComponets/JobSwitcher";
+import HiringCalendarPanel from "@/employerComponets/HiringCalendarPanel";
 import {
-  User,
-  MapPin,
-  Mail,
+  Search,
+  Download,
+  ChevronDown,
+  ChevronRight,
   Phone,
-  FileText,
-  Briefcase,
-  ExternalLink,
   Check,
-  ChevronLeft,
-  Info,
   X,
-  Calendar,
-  Globe,
+  Info,
   Users,
-  Banknote,
-  Clock,
-  Building2 as Building2Icon,
+  Eye,
 } from "lucide-react";
 
-const STATUS_COLORS = {
-  Applied: { bg: "#f1f5f9", text: "#0f172a", border: "#cbd5e1" },
-  "Application Viewed": { bg: "#eff6ff", text: "#1e40af", border: "#93c5fd" },
-  Shortlisted: { bg: "#fefce8", text: "#854d0e", border: "#fde047" },
-  Rejected: { bg: "#fef2f2", text: "#991b1b", border: "#fca5a5" },
+const STATUS_PILLS = {
+  Applied: { bg: "#f4f4f5", text: "#18181b", border: "#e4e4e7" },
+  Shortlisted: { bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe" },
+  Interview: { bg: "#fefce8", text: "#854d0e", border: "#fef08a" },
+  Hired: { bg: "#ecfdf5", text: "#065f46", border: "#a7f3d0" },
+  Rejected: { bg: "#fef2f2", text: "#991b1b", border: "#fecaca" },
 };
 
-function formatSalary(job) {
-  const currency = job.currencies?.[0] || "INR";
-  if (job.payStructure === "Negotiable") return "Negotiable";
-  if (job.payStructure === "Salary Range" && job.salaryMin && job.salaryMax)
-    return `${currency} ${Number(job.salaryMin).toLocaleString()} – ${Number(job.salaryMax).toLocaleString()}`;
-  if (job.payStructure === "Fixed" && job.fixedSalary)
-    return `${currency} ${Number(job.fixedSalary).toLocaleString()} / yr`;
-  if (job.payStructure === "Hourly" && job.hourlyRate)
-    return `${currency} ${job.hourlyRate} / hr`;
+const TABS = ["All", "New", "Shortlisted", "Interview", "Hired", "Rejected"];
+
+function toMs(v) {
+  if (!v) return 0;
+  const d = v?.toDate ? v.toDate() : new Date(v);
+  const t = d.getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function asText(val) {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "string" || typeof val === "number") return String(val);
+  if (Array.isArray(val)) return val.map(asText).filter(Boolean).join(", ");
+  if (typeof val === "object") {
+    return (
+      val.text ||
+      val.label ||
+      val.name ||
+      val.title ||
+      val.value ||
+      val.summary ||
+      val.description ||
+      ""
+    );
+  }
   return "";
 }
 
 function getTitle(app) {
-  return app.type === "project" ? app.projectTitle : app.jobTitle;
+  return asText(app.jobTitle || app.projectTitle);
 }
+
 function getRefId(app) {
-  return app.type === "project" ? app.projectId : app.jobId;
+  return app.jobId || app.projectId || "";
 }
 
-export default function EmployerApplicantsPage() {
+function computeMatch(job, app) {
+  const need = job?.skills || [];
+  if (need.length === 0) return { score: null, checks: [] };
+
+  const profileSkills = app?.profile?.skills || app?.skills || [];
+  const has = (Array.isArray(profileSkills) ? profileSkills : [])
+    .map((s) => asText(s).toLowerCase())
+    .filter(Boolean);
+
+  const checks = need.map((skill) => {
+    const label = asText(skill);
+    return {
+      label,
+      matched: has.includes(label.toLowerCase()),
+    };
+  });
+
+  const score = Math.round(
+    (100 * checks.filter((c) => c.matched).length) / need.length,
+  );
+  return { score, checks };
+}
+
+function timeAgo(dateVal) {
+  if (!dateVal) return "—";
+  const d = dateVal?.toDate ? dateVal.toDate() : new Date(dateVal);
+  if (isNaN(d.getTime())) return "—";
+  const diffMins = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMins < 60) return `${Math.max(1, diffMins)}m ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs}h ago`;
+  const diffDays = Math.floor(diffHrs / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function ApplicantsContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const pad = useSidebarPad();
+
+  const paramJobId =
+    searchParams.get("jobId") || searchParams.get("projectId") || "";
+  const rawTab = searchParams.get("tab");
+  const paramTab = TABS.includes(rawTab) ? rawTab : "All";
+  const paramAppId = searchParams.get("a") || "";
+  const paramPanel = searchParams.get("panel") || "";
+  const paramRoleOpen = searchParams.get("role") === "1";
+
   const [checking, setChecking] = useState(true);
-  const [applications, setApplications] = useState([]);
-  const [viewType, setViewType] = useState("job");
-  const [selectedJob, setSelectedJob] = useState(null);
-  const [selectedApp, setSelectedApp] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [mobileView, setMobileView] = useState("jobs");
-  const [jobDetail, setJobDetail] = useState(null);
-  const [loadingJobDetail, setLoadingJobDetail] = useState(false);
-
-  const openJobDetail = async (id, type = "job") => {
-    if (!id) return;
-    setLoadingJobDetail(true);
-    try {
-      const colName = type === "project" ? "projects" : "jobs";
-      const snap = await getDoc(doc(db, colName, id));
-      if (snap.exists()) setJobDetail({ id: snap.id, ...snap.data() });
-    } catch (err) {
-      console.error("Detail fetch error:", err);
-    } finally {
-      setLoadingJobDetail(false);
-    }
-  };
-
-  const markAsViewed = async (appId) => {
-    try {
-      await updateDoc(doc(db, "applications", appId), {
-        applicationViewedAt: serverTimestamp(),
-      });
-      setApplications((prev) =>
-        prev.map((a) =>
-          a.id === appId ? { ...a, applicationViewedAt: new Date() } : a,
-        ),
-      );
-      setSelectedApp((prev) =>
-        prev?.id === appId
-          ? { ...prev, applicationViewedAt: new Date() }
-          : prev,
-      );
-    } catch (e) {
-      console.error("markAsViewed error:", e);
-    }
-  };
-
+  const [applications, setApplications] = useState([]);
+  const [jobsMap, setJobsMap] = useState({});
   const [companyRole, setCompanyRole] = useState("Owner");
+  const [employerName, setEmployerName] = useState("Hiring Team");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedRowId, setExpandedRowId] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const updateUrlParams = (updates) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if ("jobId" in updates) params.delete("projectId");
+    Object.entries(updates).forEach(([k, v]) => {
+      if (v === null || v === undefined || v === "") {
+        params.delete(k);
+      } else {
+        params.set(k, v);
+      }
+    });
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -126,34 +167,92 @@ export default function EmployerApplicantsPage() {
       const empData = empDoc.data() || {};
       const companyId = empData.companyId || user.uid;
       setCompanyRole(empData.companyRole || "Owner");
+      setEmployerName(empData.name || empData.companyName || "Hiring Team");
       setChecking(false);
+
       try {
-        const snap = await getDocs(
-          query(
-            collection(db, "applications"),
-            where("employerUid", "==", companyId),
-          ),
-        );
-        let apps = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        apps.sort((a, b) => {
-          const dateA = a.appliedAt?.toDate
-            ? a.appliedAt.toDate()
-            : new Date(a.appliedAt || 0);
-          const dateB = b.appliedAt?.toDate
-            ? b.appliedAt.toDate()
-            : new Date(b.appliedAt || 0);
-          return dateA - dateB;
+        const [appsSnap, projAppsSnap, jobsSnap, projectsSnap] =
+          await Promise.all([
+            getDocs(
+              query(
+                collection(db, "applications"),
+                where("employerUid", "==", companyId),
+              ),
+            ),
+            getDocs(
+              query(
+                collection(db, "projectApplications"),
+                where("employerUid", "==", companyId),
+              ),
+            ),
+            getDocs(
+              query(
+                collection(db, "jobs"),
+                where("employerUid", "==", companyId),
+              ),
+            ),
+            getDocs(
+              query(
+                collection(db, "projects"),
+                where("employerUid", "==", companyId),
+              ),
+            ),
+          ]);
+
+        const jMap = {};
+        jobsSnap.docs.forEach((d) => {
+          jMap[d.id] = { id: d.id, type: "job", ...d.data() };
         });
-        setApplications(apps);
-        const firstJobApp = apps.find((a) => (a.type || "job") === "job");
-        if (firstJobApp) {
-          setSelectedJob(getTitle(firstJobApp));
-          setSelectedApp(firstJobApp);
-        } else if (apps.length > 0) {
-          setViewType("project");
-          setSelectedJob(getTitle(apps[0]));
-          setSelectedApp(apps[0]);
-        }
+        projectsSnap.docs.forEach((d) => {
+          jMap[d.id] = { id: d.id, type: "project", ...d.data() };
+        });
+        setJobsMap(jMap);
+
+        const rawApps = [
+          ...appsSnap.docs.map((d) => ({
+            id: d.id,
+            _collection: "applications",
+            ...d.data(),
+          })),
+          ...projAppsSnap.docs.map((d) => ({
+            id: d.id,
+            type: "project",
+            _collection: "projectApplications",
+            ...d.data(),
+          })),
+        ];
+
+        const uniqueUids = [
+          ...new Set(
+            rawApps
+              .map((a) => a.applicantUid || a.userId || a.uid)
+              .filter(Boolean),
+          ),
+        ];
+
+        const profileMap = new Map();
+        await Promise.all(
+          uniqueUids.map(async (uid) => {
+            try {
+              const userSnap = await getDoc(doc(db, "users", uid));
+              if (userSnap.exists()) {
+                profileMap.set(uid, userSnap.data());
+              }
+            } catch (err) {
+              console.error(`Failed to load user profile ${uid}:`, err);
+            }
+          }),
+        );
+
+        const mergedApps = rawApps.map((app) => {
+          const uid = app.applicantUid || app.userId || app.uid;
+          return {
+            ...app,
+            profile: uid ? profileMap.get(uid) || {} : {},
+          };
+        });
+
+        setApplications(mergedApps);
       } catch (err) {
         console.error("Applicants fetch error:", err);
       } finally {
@@ -163,788 +262,909 @@ export default function EmployerApplicantsPage() {
     return () => unsub();
   }, []);
 
+  const { jobOptions, countsMap } = useMemo(() => {
+    const map = new Map();
+    const counts = {};
+
+    Object.values(jobsMap).forEach((j) => {
+      map.set(j.id, j);
+      counts[j.id] = 0;
+    });
+
+    applications.forEach((a) => {
+      const refId = getRefId(a);
+      if (!refId) return;
+      counts[refId] = (counts[refId] || 0) + 1;
+      if (!map.has(refId)) {
+        map.set(refId, {
+          id: refId,
+          title: getTitle(a) || "Untitled Role",
+          type: a.type || "job",
+          status: "Open",
+        });
+      }
+    });
+
+    const sorted = Array.from(map.values()).sort(
+      (a, b) => toMs(b.createdAt) - toMs(a.createdAt),
+    );
+    return { jobOptions: sorted, countsMap: counts };
+  }, [jobsMap, applications]);
+
+  const activeJobId =
+    paramJobId &&
+      (loading || jobOptions.some((j) => j.id === paramJobId))
+      ? paramJobId
+      : jobOptions[0]?.id || "";
+  const activeJob =
+    jobsMap[activeJobId] ||
+    jobOptions.find((j) => j.id === activeJobId) ||
+    null;
+
+  const isSkilledRole =
+    activeJob?.hiringTrack === "skilled" || activeJob?.type === "project";
+  const showMatchColumn = !isSkilledRole && (activeJob?.skills?.length || 0) > 0;
+
+  const jobApps = useMemo(() => {
+    return applications.filter((a) => getRefId(a) === activeJobId);
+  }, [applications, activeJobId]);
+
+  const stats = useMemo(() => {
+    return {
+      total: jobApps.length,
+      viewedCount: jobApps.filter((a) => Boolean(a.applicationViewedAt)).length,
+      newCount: jobApps.filter(
+        (a) => !a.applicationViewedAt && a.status !== "Rejected",
+      ).length,
+      shortlisted: jobApps.filter((a) => a.status === "Shortlisted").length,
+      interview: jobApps.filter((a) => a.status === "Interview").length,
+      hired: jobApps.filter((a) => a.status === "Hired").length,
+      rejected: jobApps.filter((a) => a.status === "Rejected").length,
+    };
+  }, [jobApps]);
+
+  const filteredApps = useMemo(() => {
+    let list = [...jobApps];
+
+    if (paramTab === "New") {
+      list = list.filter(
+        (a) => !a.applicationViewedAt && a.status !== "Rejected",
+      );
+    } else if (paramTab !== "All") {
+      list = list.filter((a) => a.status === paramTab);
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter((a) => {
+        const p = a.profile || {};
+        const nestedExp =
+          p.experience && !Array.isArray(p.experience) && typeof p.experience === "object"
+            ? p.experience
+            : {};
+        const skills = p.skills || nestedExp.skills || a.skills || [];
+        return (
+          asText(a.applicantName || p.name || p.fullName)
+            .toLowerCase()
+            .includes(q) ||
+          asText(p.city || p.country || a.applicantLocation)
+            .toLowerCase()
+            .includes(q) ||
+          asText(
+            p.headline ||
+            p.title ||
+            nestedExp.currentRole ||
+            nestedExp.targetRole ||
+            a.lastJobTitle,
+          )
+            .toLowerCase()
+            .includes(q) ||
+          (Array.isArray(skills) ? skills : []).some((s) =>
+            asText(s).toLowerCase().includes(q),
+          )
+        );
+      });
+    }
+
+    return list
+      .map((app) => ({
+        ...app,
+        _match: computeMatch(activeJob, app),
+      }))
+      .sort((a, b) => {
+        const scoreA = a._match.score ?? -1;
+        const scoreB = b._match.score ?? -1;
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return toMs(b.appliedAt) - toMs(a.appliedAt);
+      });
+  }, [jobApps, paramTab, searchQuery, activeJob]);
+
+  const avgMatchScore = useMemo(() => {
+    if (!showMatchColumn || filteredApps.length === 0) return null;
+    const valid = filteredApps
+      .map((a) => a._match?.score)
+      .filter((s) => typeof s === "number");
+    if (valid.length === 0) return null;
+    return Math.round(valid.reduce((acc, s) => acc + s, 0) / valid.length);
+  }, [filteredApps, showMatchColumn]);
+
+  const selectedIndex = filteredApps.findIndex((a) => a.id === paramAppId);
+  const selectedApp =
+    !paramRoleOpen && paramAppId
+      ? selectedIndex >= 0
+        ? filteredApps[selectedIndex]
+        : jobApps.find((a) => a.id === paramAppId) || null
+      : null;
+
+  const markAsViewed = async (appId) => {
+    const target = applications.find((a) => a.id === appId);
+    const colName = target?._collection || "applications";
+    try {
+      await updateDoc(doc(db, colName, appId), {
+        applicationViewedAt: serverTimestamp(),
+      });
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === appId ? { ...a, applicationViewedAt: new Date() } : a,
+        ),
+      );
+    } catch (e) {
+      console.error("markAsViewed error:", e);
+    }
+  };
+
   const updateStatus = async (appId, status) => {
     if (!canManageApplicants(companyRole)) {
       alert("Viewers cannot change applicant status.");
       return;
     }
+    const target = applications.find((a) => a.id === appId);
+    const colName = target?._collection || "applications";
     setUpdatingStatus(true);
     try {
-      const timestampField =
-        status === "Shortlisted"
-          ? "shortlistedAt"
-          : status === "Rejected"
-            ? "rejectedAt"
-            : null;
+      const timestampMap = {
+        Shortlisted: "shortlistedAt",
+        Interview: "interviewAt",
+        Hired: "hiredAt",
+        Rejected: "rejectedAt",
+      };
+      const tsField = timestampMap[status] || null;
+      const payload = {
+        status,
+        statusUpdatedAt: serverTimestamp(),
+        applicationViewedAt: serverTimestamp(),
+      };
+      if (tsField) payload[tsField] = serverTimestamp();
 
-      const payload = { status, statusUpdatedAt: serverTimestamp() };
-      if (timestampField) payload[timestampField] = serverTimestamp();
-
-      await updateDoc(doc(db, "applications", appId), payload);
+      await updateDoc(doc(db, colName, appId), payload);
       setApplications((prev) =>
-        prev.map((a) => (a.id === appId ? { ...a, status } : a)),
-      );
-      setSelectedApp((prev) =>
-        prev?.id === appId ? { ...prev, status } : prev,
+        prev.map((a) =>
+          a.id === appId
+            ? {
+              ...a,
+              status,
+              applicationViewedAt: a.applicationViewedAt || new Date(),
+              ...(tsField ? { [tsField]: new Date() } : {}),
+            }
+            : a,
+        ),
       );
     } catch (e) {
-      console.error(e);
+      console.error("Status update error:", e);
+    } finally {
+      setUpdatingStatus(false);
     }
-    setUpdatingStatus(false);
   };
 
-  function timeAgo(dateStr) {
-    if (!dateStr) return "";
-    const d = dateStr?.toDate ? dateStr.toDate() : new Date(dateStr);
-    if (isNaN(d.getTime())) return "";
-    const diff = (new Date() - d) / (1000 * 60 * 60 * 24);
-    if (diff < 1) return "Today";
-    if (diff < 2) return "Yesterday";
-    if (diff < 7) return `${Math.floor(diff)}d ago`;
-    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-  }
-
-  const typedApplications = applications.filter(
-    (a) => (a.type || "job") === viewType,
-  );
-  const jobs = [
-    ...new Map(typedApplications.map((a) => [getTitle(a), a])).values(),
-  ];
-  const jobApplicants = typedApplications.filter(
-    (a) => getTitle(a) === selectedJob,
-  );
-
-  const switchView = (type) => {
-    setViewType(type);
-    setSelectedJob(null);
-    setSelectedApp(null);
-    setMobileView("jobs");
+  const saveNote = async (appId, text) => {
+    const target = applications.find((a) => a.id === appId);
+    const colName = target?._collection || "applications";
+    const newNote = {
+      text,
+      author: employerName,
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await updateDoc(doc(db, colName, appId), {
+        notes: arrayUnion(newNote),
+      });
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === appId ? { ...a, notes: [...(a.notes || []), newNote] } : a,
+        ),
+      );
+    } catch (e) {
+      console.error("Save note error:", e);
+    }
   };
+
+  const exportCsv = () => {
+    const headers = [
+      "Name",
+      "Email",
+      "Phone",
+      "City",
+      "Experience",
+      "Match %",
+      "Status",
+    ];
+    const rows = filteredApps.map((a) => {
+      const p = a.profile || {};
+      const nestedExp =
+        p.experience && !Array.isArray(p.experience) && typeof p.experience === "object"
+          ? p.experience
+          : {};
+      const city =
+        [asText(p.city), asText(p.country)].filter(Boolean).join(", ") ||
+        asText(a.applicantLocation);
+      const exp =
+        asText(p.experienceYears ?? nestedExp.experienceYears ?? a.experienceYears);
+      return [
+        `"${asText(a.applicantName || p.name || p.fullName)}"`,
+        `"${asText(a.applicantEmail || p.email)}"`,
+        `"${asText(a.applicantPhone || p.phone)}"`,
+        `"${city}"`,
+        `"${exp}"`,
+        `"${a._match?.score ?? ""}"`,
+        `"${a.status || "Applied"}"`,
+      ];
+    });
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `applicants-${activeJobId || "export"}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (filteredApps.length === 0) return;
+
+      if (e.key.toLowerCase() === "j") {
+        const nextIdx = Math.min(filteredApps.length - 1, selectedIndex + 1);
+        updateUrlParams({ a: filteredApps[nextIdx].id, panel: null, role: null });
+      } else if (e.key.toLowerCase() === "k") {
+        const prevIdx = Math.max(
+          0,
+          selectedIndex <= 0 ? 0 : selectedIndex - 1,
+        );
+        updateUrlParams({ a: filteredApps[prevIdx].id, panel: null, role: null });
+      } else if (e.key.toLowerCase() === "s" && selectedApp) {
+        updateStatus(selectedApp.id, "Shortlisted");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [filteredApps, selectedIndex, selectedApp]);
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#e8eaed]">
-        <div className="w-6 h-6 border-2 border-slate-700 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
-
-  const ViewToggle = () => (
-    <div className="flex gap-1.5 mb-3 px-1">
-      {["job", "project"].map((t) => (
-        <button
-          key={t}
-          onClick={() => switchView(t)}
-          className="flex-1 text-xs font-black px-3 py-2 rounded-xl border transition-colors"
-          style={{
-            backgroundColor: viewType === t ? "#003882" : "#ffffff",
-            color: viewType === t ? "#fff" : "#475569",
-            borderColor: viewType === t ? "#003882" : "#e2e8f0",
-          }}
-        >
-          {t === "job" ? "Jobs" : "Projects"}
-        </button>
-      ))}
-    </div>
-  );
-
-  const DetailPanel = () => (
-    <div
-      className="rounded-2xl border overflow-hidden"
-      style={{
-        backgroundColor:
-          selectedApp?.status === "Rejected" ? "#fff5f5" : "#ffffff",
-        borderColor: selectedApp?.status === "Rejected" ? "#fca5a5" : "#e2e8f0",
-        boxShadow: "0 2px 16px rgba(0,0,0,0.06)",
-      }}
-    >
-      <div className="px-5 py-5 border-b border-slate-100">
-        <div className="flex items-start gap-4">
-          {selectedApp.applicantPhotoURL ? (
-            <img
-              src={selectedApp.applicantPhotoURL}
-              alt={selectedApp.applicantName}
-              className="w-14 h-14 rounded-xl object-cover shrink-0 border-2 border-slate-100"
-            />
-          ) : (
-            <div className="w-14 h-14 rounded-xl bg-[#003882] flex items-center justify-center shrink-0">
-              <span className="text-white text-xl font-black">
-                {selectedApp.applicantName?.[0]?.toUpperCase() || "?"}
-              </span>
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <h2 className="text-xl font-black text-slate-900 leading-tight">
-              {selectedApp.applicantName || "Applicant"}
-            </h2>
-            <p className="text-sm font-bold text-slate-500 mt-0.5">
-              Applied for{" "}
-              <span className="text-slate-900">{getTitle(selectedApp)}</span>
-            </p>
-            <p className="text-xs font-semibold text-slate-400 mt-0.5">
-              {timeAgo(selectedApp.appliedAt)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 mt-4">
-          {["Applied", "Shortlisted", "Rejected"].map((s) => {
-            const active = selectedApp.status === s;
-            return (
-              <button
-                key={s}
-                onClick={() => updateStatus(selectedApp.id, s)}
-                disabled={updatingStatus}
-                className="flex items-center gap-1.5 text-xs font-black px-3.5 py-1.5 rounded-xl border transition-all disabled:opacity-50"
-                style={{
-                  backgroundColor: active
-                    ? s === "Rejected"
-                      ? "#ef4444"
-                      : "#003882"
-                    : s === "Rejected"
-                      ? "#fff5f5"
-                      : "#f8fafc",
-                  color: active
-                    ? "#ffffff"
-                    : s === "Rejected"
-                      ? "#dc2626"
-                      : "#475569",
-                  borderColor: active
-                    ? s === "Rejected"
-                      ? "#dc2626"
-                      : "#003882"
-                    : s === "Rejected"
-                      ? "#fca5a5"
-                      : "#e2e8f0",
-                }}
-              >
-                {active && <Check size={11} />}
-                {s}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-            Contact
-          </p>
-          <div className="flex flex-col gap-2">
-            {[
-              {
-                icon: <Mail size={13} />,
-                label: "Email",
-                value: selectedApp.applicantEmail,
-              },
-              {
-                icon: <Phone size={13} />,
-                label: "Phone",
-                value: selectedApp.applicantPhone,
-              },
-              {
-                icon: <MapPin size={13} />,
-                label: "Location",
-                value: selectedApp.applicantLocation,
-              },
-            ]
-              .filter((i) => i.value)
-              .map(({ icon, label, value }) => (
-                <div
-                  key={label}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-100"
-                >
-                  <span className="text-slate-400 shrink-0">{icon}</span>
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-wide">
-                      {label}
-                    </p>
-                    <p className="text-sm font-black text-slate-900 truncate">
-                      {value}
-                    </p>
-                  </div>
-                </div>
-              ))}
-          </div>
-        </div>
-        <div className="flex flex-col gap-3">
-          {selectedApp.resumeURL && (
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                Resume
-              </p>
-              <a
-                href={selectedApp.resumeURL}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => markAsViewed(selectedApp.id)}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"
-              >
-                <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                  <FileText size={16} className="text-slate-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-black text-slate-900">
-                    View Resume
-                  </p>
-                  <p className="text-xs font-semibold text-slate-400">
-                    Click to open
-                  </p>
-                </div>
-                <ExternalLink size={13} className="text-slate-400" />
-              </a>
-            </div>
-          )}
-          {selectedApp.applicantSlug && (
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                Profile
-              </p>
-              <a
-                href={`/dashboard/${selectedApp.applicantSlug}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => markAsViewed(selectedApp.id)}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"
-              >
-                <div className="w-9 h-9 rounded-lg bg-[#003882] flex items-center justify-center shrink-0">
-                  <User size={16} className="text-white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-black text-slate-900">
-                    View Profile
-                  </p>
-                  <p className="text-xs font-semibold text-slate-400">
-                    Open full profile
-                  </p>
-                </div>
-                <ExternalLink size={13} className="text-slate-400" />
-              </a>
-            </div>
-          )}
-          {(selectedApp.lastCompany || selectedApp.lastJobTitle) && (
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                Experience
-              </p>
-              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="w-9 h-9 rounded-lg bg-slate-200 flex items-center justify-center shrink-0">
-                  <Briefcase size={15} className="text-slate-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-black text-slate-900">
-                    {selectedApp.lastJobTitle || "—"}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-500">
-                    {selectedApp.lastCompany || "—"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
 
   return (
     <>
       <EmployerSidebar />
       <DashboardNavbar />
-      <main className="md:ml-64 pt-14 pb-16 md:pb-0 min-h-screen bg-[#e8eaed]">
-        <div className="pt-5 pb-10 px-4 sm:px-6 h-[calc(100vh-56px)] flex flex-col">
-          <div className="mb-5 shrink-0">
-            <h1 className="text-2xl font-black text-[#003882]">Applicants</h1>
-            <p className="text-sm font-semibold text-slate-500 mt-0.5">
-              {loading
-                ? "Loading…"
-                : `${applications.length} application${applications.length !== 1 ? "s" : ""} received`}
-            </p>
+      <main className={`${pad} pt-14 pb-16 min-h-screen bg-[#FCFCFA]`}>
+        <div className="w-full px-4 sm:px-6 pt-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h1 className="text-2xl font-black text-black tracking-tight">
+                Applicants
+              </h1>
+              <p className="text-xs font-medium text-neutral-500 mt-0.5">
+                Review candidates, compare matches, and move applicants through your pipeline.
+              </p>
+            </div>
+            <div className="text-[11px] font-medium text-neutral-400 hidden lg:block">
+              Shortcuts:{" "}
+              <kbd className="px-1.5 py-0.5 bg-white text-black rounded border border-[#ECECE7]">
+                J
+              </kbd>{" "}
+              /{" "}
+              <kbd className="px-1.5 py-0.5 bg-white text-black rounded border border-[#ECECE7]">
+                K
+              </kbd>{" "}
+              navigate ·{" "}
+              <kbd className="px-1.5 py-0.5 bg-white text-black rounded border border-[#ECECE7]">
+                S
+              </kbd>{" "}
+              shortlist
+            </div>
           </div>
-
-          {loading ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="w-7 h-7 border-[3px] border-slate-300 border-t-[#003882] rounded-full animate-spin" />
-            </div>
-          ) : applications.length === 0 ? (
-            <div className="bg-[#e8eaed] rounded-2xl border border-slate-200 flex flex-col items-center justify-center py-24 px-6 text-center">
-              <User size={40} className="text-slate-200 mb-4" />
-              <p className="text-lg font-black text-slate-900 mb-1">
-                No applicants yet
-              </p>
-              <p className="text-sm font-semibold text-slate-400">
-                Applications will appear here when candidates apply.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="hidden md:flex gap-3 items-stretch flex-1 min-h-0">
-                <div className="w-52 shrink-0 flex flex-col gap-1.5 h-full overflow-y-auto pr-1">
-                  <div className="sticky top-0 bg-[#e8eaed] z-10 pb-1">
-                    <ViewToggle />
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1">
-                      {viewType === "job" ? "Jobs" : "Projects"}
-                    </p>
-                  </div>
-                  {jobs.length === 0 && (
-                    <p className="text-xs font-semibold text-slate-400 px-1 py-3">
-                      No {viewType === "job" ? "job" : "project"} applicants
-                      yet.
-                    </p>
-                  )}
-                  {jobs.map((job) => {
-                    const title = getTitle(job);
-                    const count = typedApplications.filter(
-                      (a) => getTitle(a) === title,
-                    ).length;
-                    const active = selectedJob === title;
-                    return (
-                      <div
-                        key={title}
-                        className="w-full rounded-xl transition-all shrink-0 overflow-hidden"
-                        style={{
-                          backgroundColor: active ? "#003882" : "#ffffff",
-                          border: `1.5px solid ${active ? "#003882" : "#e2e8f0"}`,
-                        }}
-                      >
-                        <button
-                          onClick={() => {
-                            setSelectedJob(title);
-                            setSelectedApp(null);
-                          }}
-                          className="w-full text-left px-3.5 py-3"
-                        >
-                          <p
-                            className={`text-sm font-black truncate ${active ? "text-white" : "text-slate-900"}`}
-                          >
-                            {title}
-                          </p>
-                          <p
-                            className={`text-xs font-bold mt-0.5 ${active ? "text-slate-300" : "text-slate-400"}`}
-                          >
-                            {count} applicant{count !== 1 ? "s" : ""}
-                          </p>
-                        </button>
-                        <button
-                          onClick={() => openJobDetail(getRefId(job), viewType)}
-                          className={`w-full flex items-center justify-center gap-1.5 text-xs font-bold px-3.5 py-2 border-t transition-colors ${
-                            active
-                              ? "text-slate-300 border-white/10 hover:bg-white/5 hover:text-white"
-                              : "text-slate-500 border-slate-100 hover:bg-slate-50 hover:text-[#003882]"
-                          }`}
-                        >
-                          <Info size={12} />
-                          {viewType === "job"
-                            ? "Job details"
-                            : "Project details"}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div
-                  className="w-px self-stretch shrink-0"
-                  style={{ backgroundColor: "#b9bec7" }}
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5 mb-3">
+                <JobSwitcher
+                  jobs={jobOptions}
+                  activeJobId={activeJobId}
+                  countsMap={countsMap}
+                  onSelect={(id) =>
+                    updateUrlParams({
+                      jobId: id,
+                      tab: "All",
+                      a: null,
+                      panel: null,
+                      role: null,
+                    })
+                  }
                 />
 
-                <div className="w-60 shrink-0 flex flex-col gap-1.5 h-full overflow-y-auto pr-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1 truncate sticky top-0 bg-[#e8eaed] z-10 py-1">
-                    {selectedJob || `Select a ${viewType}`}
-                  </p>
-                  {jobApplicants.map((app) => {
-                    const displayStatus =
-                      app.applicationViewedAt && app.status === "Applied"
-                        ? "Application Viewed"
-                        : app.status;
-                    const sc =
-                      STATUS_COLORS[displayStatus] || STATUS_COLORS.Applied;
-                    const active = selectedApp?.id === app.id;
+                {activeJob && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateUrlParams({ role: "1", a: null, panel: null })
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-700 bg-white border border-[#ECECE7] px-3.5 py-2 rounded-xl hover:text-black hover:border-neutral-300 shadow-2xs"
+                  >
+                    <Info size={13} /> Role Details
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
+                {[
+                  { label: "Total", value: stats.total, accent: "#000000" },
+                  { label: "New", value: stats.newCount, accent: "#3B82F6" },
+                  {
+                    label: "Shortlisted",
+                    value: stats.shortlisted,
+                    accent: "#000000",
+                  },
+                  {
+                    label: "Interview",
+                    value: stats.interview,
+                    accent: "#000000",
+                  },
+                  { label: "Hired", value: stats.hired, accent: "#059669" },
+                ].map((card) => (
+                  <div
+                    key={card.label}
+                    className="bg-white rounded-xl border border-[#ECECE7] px-4 py-3 shadow-2xs"
+                  >
+                    <p className="text-[11px] font-semibold text-neutral-500">
+                      {card.label}
+                    </p>
+                    <p
+                      className="text-xl font-black mt-0.5"
+                      style={{ color: card.accent }}
+                    >
+                      {loading ? "—" : card.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="bg-white rounded-t-2xl border border-b-0 border-[#ECECE7] px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                  {TABS.map((t) => {
+                    const countMap = {
+                      All: stats.total,
+                      New: stats.newCount,
+                      Shortlisted: stats.shortlisted,
+                      Interview: stats.interview,
+                      Hired: stats.hired,
+                      Rejected: stats.rejected,
+                    };
+                    const active = paramTab === t;
                     return (
                       <button
-                        key={app.id}
-                        onClick={() => setSelectedApp(app)}
-                        className="w-full text-left px-3.5 py-3 rounded-xl transition-all shrink-0"
-                        style={{
-                          backgroundColor:
-                            app.status === "Rejected"
-                              ? "#fef2f2"
-                              : active
-                                ? "#f1f5f9"
-                                : "#ffffff",
-                          border: `1.5px solid ${
-                            app.status === "Rejected"
-                              ? "#fca5a5"
-                              : active
-                                ? "#94a3b8"
-                                : "#e2e8f0"
-                          }`,
-                        }}
+                        key={t}
+                        onClick={() =>
+                          updateUrlParams({
+                            tab: t,
+                            a: null,
+                            panel: null,
+                            role: null,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full transition-colors whitespace-nowrap ${active
+                          ? "bg-black text-white"
+                          : "text-neutral-600 hover:bg-neutral-100"
+                          }`}
                       >
-                        <div className="flex items-center gap-2 mb-1">
-                          {app.applicantPhotoURL ? (
-                            <img
-                              src={app.applicantPhotoURL}
-                              alt=""
-                              className="w-6 h-6 rounded-full object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="w-6 h-6 rounded-full bg-slate-700 flex items-center justify-center shrink-0">
-                              <span className="text-white text-[9px] font-black">
-                                {app.applicantName?.[0]?.toUpperCase() || "?"}
-                              </span>
-                            </div>
-                          )}
-                          <p className="text-sm font-black text-slate-900 truncate flex-1">
-                            {app.applicantName || "Applicant"}
-                          </p>
-                          <span
-                            className="text-[9px] font-black px-1.5 py-0.5 rounded-full shrink-0"
-                            style={{
-                              backgroundColor: sc.bg,
-                              color: sc.text,
-                              border: `1px solid ${sc.border}`,
-                            }}
-                          >
-                            {displayStatus}
-                          </span>
-                        </div>
-                        {app.applicantLocation && (
-                          <p className="text-xs font-semibold text-slate-400 flex items-center gap-1 truncate">
-                            <MapPin size={9} /> {app.applicantLocation}
-                          </p>
-                        )}
-                        <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                          {timeAgo(app.appliedAt)}
-                        </p>
+                        <span>{t}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full ${active
+                            ? "bg-white/20 text-white"
+                            : "bg-neutral-100 text-neutral-500"
+                            }`}
+                        >
+                          {countMap[t]}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div
-                  className="w-px self-stretch shrink-0"
-                  style={{ backgroundColor: "#b9bec7" }}
-                />
-
-                <div className="flex-1 min-w-0 h-full overflow-y-auto pr-1">
-                  {selectedApp ? (
-                    <DetailPanel />
-                  ) : (
-                    <div className="h-full flex items-center justify-center">
-                      <p className="text-sm font-bold text-slate-400">
-                        Select an applicant to view details
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="md:hidden flex-1 min-h-0 overflow-y-auto">
-                {mobileView === "jobs" && (
-                  <div className="flex flex-col gap-2">
-                    <ViewToggle />
-                    {jobs.length === 0 && (
-                      <p className="text-xs font-semibold text-slate-400 px-1 py-3">
-                        No {viewType === "job" ? "job" : "project"} applicants
-                        yet.
-                      </p>
-                    )}
-                    {jobs.map((job) => {
-                      const title = getTitle(job);
-                      const count = typedApplications.filter(
-                        (a) => getTitle(a) === title,
-                      ).length;
-                      return (
-                        <div
-                          key={title}
-                          className="w-full rounded-2xl bg-white border border-slate-200 overflow-hidden"
-                          style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.05)" }}
-                        >
-                          <button
-                            onClick={() => {
-                              setSelectedJob(title);
-                              setSelectedApp(null);
-                              setMobileView("applicants");
-                            }}
-                            className="w-full text-left px-4 py-4 flex items-center justify-between"
-                          >
-                            <div>
-                              <p className="text-base font-black text-slate-900">
-                                {title}
-                              </p>
-                              <p className="text-sm font-bold text-slate-400 mt-0.5">
-                                {count} applicant{count !== 1 ? "s" : ""}
-                              </p>
-                            </div>
-                            <div className="w-8 h-8 rounded-full bg-[#003882] flex items-center justify-center shrink-0">
-                              <ChevronLeft
-                                size={16}
-                                className="text-white rotate-180"
-                              />
-                            </div>
-                          </button>
-                          <button
-                            onClick={() =>
-                              openJobDetail(getRefId(job), viewType)
-                            }
-                            className="w-full flex items-center justify-center gap-1.5 text-xs font-bold px-4 py-2.5 border-t border-slate-100 text-slate-500 hover:bg-slate-50 hover:text-[#003882] transition-colors"
-                          >
-                            <Info size={12} />
-                            {viewType === "job"
-                              ? "Job details"
-                              : "Project details"}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                {mobileView === "applicants" && (
-                  <div className="flex flex-col gap-2">
-                    <button
-                      onClick={() => setMobileView("jobs")}
-                      className="flex items-center gap-1.5 text-sm font-black text-slate-600 mb-1"
-                    >
-                      <ChevronLeft size={16} /> All{" "}
-                      {viewType === "job" ? "Jobs" : "Projects"}
-                    </button>
-                    <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                      {selectedJob}
-                    </p>
-                    {jobApplicants.map((app) => {
-                      const displayStatus =
-                        app.applicationViewedAt && app.status === "Applied"
-                          ? "Application Viewed"
-                          : app.status;
-                      const sc =
-                        STATUS_COLORS[displayStatus] || STATUS_COLORS.Applied;
-                      return (
-                        <button
-                          key={app.id}
-                          onClick={() => {
-                            setSelectedApp(app);
-                            setMobileView("detail");
-                          }}
-                          className="w-full text-left px-4 py-3.5 rounded-2xl border flex items-center gap-3"
-                          style={{
-                            backgroundColor:
-                              app.status === "Rejected" ? "#fef2f2" : "#ffffff",
-                            borderColor:
-                              app.status === "Rejected" ? "#fca5a5" : "#e2e8f0",
-                            boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
-                          }}
-                        >
-                          {app.applicantPhotoURL ? (
-                            <img
-                              src={app.applicantPhotoURL}
-                              alt=""
-                              className="w-10 h-10 rounded-xl object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-xl bg-[#003882] flex items-center justify-center shrink-0">
-                              <span className="text-white text-sm font-black">
-                                {app.applicantName?.[0]?.toUpperCase() || "?"}
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-black text-slate-900 truncate">
-                                {app.applicantName || "Applicant"}
-                              </p>
-                              <span
-                                className="text-[9px] font-black px-1.5 py-0.5 rounded-full shrink-0"
-                                style={{
-                                  backgroundColor: sc.bg,
-                                  color: sc.text,
-                                  border: `1px solid ${sc.border}`,
-                                }}
-                              >
-                                {displayStatus}
-                              </span>
-                            </div>
-                            {app.applicantLocation && (
-                              <p className="text-xs font-semibold text-slate-400 flex items-center gap-1 mt-0.5">
-                                <MapPin size={9} /> {app.applicantLocation}
-                              </p>
-                            )}
-                            <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                              {timeAgo(app.appliedAt)}
-                            </p>
-                          </div>
-                          <ChevronLeft
-                            size={14}
-                            className="text-slate-300 rotate-180 shrink-0"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                {mobileView === "detail" && selectedApp && (
-                  <div>
-                    <button
-                      onClick={() => setMobileView("applicants")}
-                      className="flex items-center gap-1.5 text-sm font-black text-slate-600 mb-3"
-                    >
-                      <ChevronLeft size={16} /> Back
-                    </button>
-                    <DetailPanel />
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </main>
-
-      {(jobDetail || loadingJobDetail) && (
-        <div
-          className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm"
-          onClick={() => setJobDetail(null)}
-        >
-          <div
-            className="bg-white rounded-2xl border border-slate-100 w-full max-w-2xl max-h-[85vh] overflow-y-auto"
-            style={{ boxShadow: "0 8px 40px rgba(0,0,0,0.18)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {loadingJobDetail && !jobDetail ? (
-              <div className="flex items-center justify-center py-24">
-                <div className="w-7 h-7 border-[3px] border-slate-300 border-t-[#003882] rounded-full animate-spin" />
-              </div>
-            ) : jobDetail ? (
-              <>
-                <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4 sticky top-0 bg-white z-10">
-                  <div>
-                    <p
-                      className="text-[10px] font-black uppercase tracking-widest mb-1"
-                      style={{
-                        color:
-                          jobDetail.status === "Open" ? "#166534" : "#64748b",
-                      }}
-                    >
-                      {jobDetail.status || "Draft"}
-                    </p>
-                    <h2 className="text-xl font-black text-slate-900 leading-tight">
-                      {jobDetail.title || "Untitled Role"}
-                    </h2>
-                    <p className="text-sm font-bold text-slate-500 mt-0.5">
-                      {jobDetail.companyName || jobDetail.company || "—"}
-                    </p>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:w-60">
+                    <Search
+                      size={13}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search name, skill, city..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs font-medium rounded-xl border border-[#ECECE7] bg-[#FCFCFA] focus:bg-white focus:outline-none focus:border-[#3B82F6]"
+                    />
                   </div>
                   <button
-                    onClick={() => setJobDetail(null)}
-                    className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
+                    onClick={exportCsv}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-[#ECECE7] text-neutral-700 hover:bg-[#FCFCFA] shrink-0"
                   >
-                    <X size={16} />
+                    <Download size={13} /> Export
                   </button>
                 </div>
-                <div className="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {[
-                    {
-                      icon: <MapPin size={13} />,
-                      label: "Location",
-                      value: jobDetail.location,
-                    },
-                    {
-                      icon: <Globe size={13} />,
-                      label: "Country",
-                      value: jobDetail.targetCountry,
-                    },
-                    {
-                      icon: <Briefcase size={13} />,
-                      label: "Job Type",
-                      value: jobDetail.type || jobDetail.jobType,
-                    },
-                    {
-                      icon: <Users size={13} />,
-                      label: "Experience Level",
-                      value: jobDetail.experienceLevel,
-                    },
-                    {
-                      icon: <Building2Icon size={13} />,
-                      label: "Department",
-                      value: jobDetail.department,
-                    },
-                    {
-                      icon: <Building2Icon size={13} />,
-                      label: "Industry",
-                      value: jobDetail.industry,
-                    },
-                    {
-                      icon: <Users size={13} />,
-                      label: "Vacancies",
-                      value: jobDetail.vacancies,
-                    },
-                    {
-                      icon: <Clock size={13} />,
-                      label: "Hiring Urgency",
-                      value: jobDetail.urgency,
-                    },
-                    {
-                      icon: <Calendar size={13} />,
-                      label: "Job Start Date",
-                      value: jobDetail.jobStartDate,
-                    },
-                    {
-                      icon: <Calendar size={13} />,
-                      label: "Application Deadline",
-                      value: jobDetail.applicationDeadline,
-                    },
-                    {
-                      icon: <Banknote size={13} />,
-                      label: "Compensation",
-                      value: formatSalary(jobDetail),
-                    },
-                    {
-                      icon: <Globe size={13} />,
-                      label: "Posting Language",
-                      value: jobDetail.language,
-                    },
-                  ]
-                    .filter((i) => i.value !== undefined && i.value !== "")
-                    .map(({ icon, label, value }) => (
-                      <div
-                        key={label}
-                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-100"
-                      >
-                        <span className="text-slate-400 shrink-0">{icon}</span>
-                        <div className="min-w-0">
-                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-wide">
-                            {label}
-                          </p>
-                          <p className="text-sm font-black text-slate-900 truncate">
-                            {String(value)}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-                {jobDetail.perks?.length > 0 && (
-                  <div className="px-6 pb-5">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                      Perks & Benefits
+              </div>
+              <div className="bg-white rounded-b-2xl border border-[#ECECE7] overflow-hidden shadow-2xs">
+                {loading ? (
+                  <div className="flex items-center justify-center py-20">
+                    <div className="w-7 h-7 border-[3px] border-neutral-200 border-t-[#3B82F6] rounded-full animate-spin" />
+                  </div>
+                ) : jobApps.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+                    <Users size={34} className="text-neutral-300 mb-3" />
+                    <p className="text-sm font-black text-black">
+                      No applicants yet
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {jobDetail.perks.map((p) => (
-                        <span
-                          key={p}
-                          className="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-full border border-slate-200"
-                        >
-                          {p}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-xs font-medium text-neutral-400 mt-1 max-w-xs">
+                      {activeJob
+                        ? `Nobody has applied to "${asText(activeJob.title) || "this job"}" yet.`
+                        : "You have not posted any job yet."}
+                    </p>
+                  </div>
+                ) : filteredApps.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+                    <Users size={34} className="text-neutral-300 mb-3" />
+                    <p className="text-sm font-black text-black">
+                      No applicants in "{paramTab}"
+                    </p>
+                    <p className="text-xs font-medium text-neutral-400 mt-1">
+                      Try switching tabs or clearing your search filter.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#ECECE7] bg-[#FCFCFA] text-[10px] font-black text-neutral-400 uppercase tracking-wider">
+                          <th className="py-2.5 pl-3 pr-1 w-8"></th>
+                          <th className="py-2.5 px-3">Applicant</th>
+                          {isSkilledRole ? (
+                            <>
+                              <th className="py-2.5 px-3">Worker Type</th>
+                              <th className="py-2.5 px-3">Experience</th>
+                              <th className="py-2.5 px-3">Documents</th>
+                              <th className="py-2.5 px-3">City</th>
+                              <th className="py-2.5 px-3">Call</th>
+                            </>
+                          ) : (
+                            <>
+                              {showMatchColumn && (
+                                <th className="py-2.5 px-3">Match</th>
+                              )}
+                              <th className="py-2.5 px-3">Experience</th>
+                              <th className="py-2.5 px-3">City</th>
+                              <th className="py-2.5 px-3">Applied</th>
+                              <th className="py-2.5 px-3">Status</th>
+                            </>
+                          )}
+                          <th className="py-2.5 px-3 pr-4 text-right">Profile</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#ECECE7]">
+                        {filteredApps.map((app) => {
+                          const isExpanded = expandedRowId === app.id;
+                          const isNew =
+                            !app.applicationViewedAt && app.status !== "Rejected";
+                          const pill =
+                            STATUS_PILLS[app.status] || STATUS_PILLS.Applied;
+                          const isSelected = selectedApp?.id === app.id;
+
+                          return (
+                            <FragmentRow
+                              key={app.id}
+                              app={app}
+                              isSkilledRole={isSkilledRole}
+                              showMatchColumn={showMatchColumn}
+                              isExpanded={isExpanded}
+                              isNew={isNew}
+                              pill={pill}
+                              isSelected={isSelected}
+                              canManage={canManageApplicants(companyRole)}
+                              updatingStatus={updatingStatus}
+                              onToggleExpand={() =>
+                                setExpandedRowId(isExpanded ? null : app.id)
+                              }
+                              onOpenDrawer={() =>
+                                updateUrlParams({
+                                  a: app.id,
+                                  panel: null,
+                                  role: null,
+                                })
+                              }
+                              onUpdateStatus={updateStatus}
+                            />
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
-                <DetailSectionsView job={jobDetail} variant="drawer" />
-              </>
-            ) : null}
+              </div>
+            </div>
+            <HiringCalendarPanel
+              jobs={jobOptions}
+              applications={applications}
+              activeJobId={activeJobId}
+              activeJobStats={stats}
+              avgMatchScore={avgMatchScore}
+              onSelectJob={(id) =>
+                updateUrlParams({
+                  jobId: id,
+                  tab: "All",
+                  a: null,
+                  panel: null,
+                  role: null,
+                })
+              }
+            />
           </div>
         </div>
+      </main>
+      <JobDetailsDrawer
+        open={paramRoleOpen && !selectedApp}
+        job={activeJob}
+        applicantCount={jobApps.length}
+        onClose={() => updateUrlParams({ role: null })}
+      />
+      <ApplicantDrawer
+        app={selectedApp}
+        matchInfo={selectedApp ? computeMatch(activeJob, selectedApp) : null}
+        canManage={canManageApplicants(companyRole)}
+        updatingStatus={updatingStatus}
+        onClose={() => updateUrlParams({ a: null, panel: null })}
+        onNavigate={(dir) => {
+          const nextIdx = selectedIndex + dir;
+          if (nextIdx >= 0 && nextIdx < filteredApps.length) {
+            updateUrlParams({
+              a: filteredApps[nextIdx].id,
+              panel: null,
+              role: null,
+            });
+          }
+        }}
+        hasPrev={selectedIndex > 0}
+        hasNext={selectedIndex >= 0 && selectedIndex < filteredApps.length - 1}
+        onUpdateStatus={updateStatus}
+        onSaveNote={saveNote}
+        onMarkViewed={markAsViewed}
+        activePanel={paramPanel}
+        onSetPanel={(p) => updateUrlParams({ panel: p })}
+      />
+    </>
+  );
+}
+
+function FragmentRow({
+  app,
+  isSkilledRole,
+  showMatchColumn,
+  isExpanded,
+  isNew,
+  pill,
+  isSelected,
+  canManage,
+  updatingStatus,
+  onToggleExpand,
+  onOpenDrawer,
+  onUpdateStatus,
+}) {
+  const p = app.profile || {};
+  const nestedExp =
+    p.experience && !Array.isArray(p.experience) && typeof p.experience === "object"
+      ? p.experience
+      : {};
+
+  const photo = asText(p.photoURL || app.applicantPhotoURL);
+  const displayName =
+    asText(app.applicantName || p.name || p.fullName) || "Applicant";
+  const headline = asText(
+    p.headline ||
+    p.title ||
+    nestedExp.currentRole ||
+    nestedExp.targetRole ||
+    nestedExp.freelancerRole ||
+    app.headline ||
+    app.lastJobTitle ||
+    app.workerType,
+  );
+  const expYears =
+    p.experienceYears ?? nestedExp.experienceYears ?? app.experienceYears ?? "";
+  const city =
+    [asText(p.city), asText(p.country)].filter(Boolean).join(", ") ||
+    asText(app.applicantLocation) ||
+    "—";
+  const phone = asText(app.applicantPhone || p.phone);
+  const email = asText(app.applicantEmail || p.email);
+  const coverNote = asText(app.coverNote || app.coverLetter || app.note);
+
+  const colCount = isSkilledRole ? 8 : showMatchColumn ? 8 : 7;
+
+  return (
+    <>
+      <tr
+        onClick={onOpenDrawer}
+        className={`cursor-pointer transition-colors ${isSelected ? "bg-blue-50/40" : "hover:bg-[#FCFCFA]"
+          }`}
+      >
+        <td
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleExpand();
+          }}
+          className="py-3 pl-3 pr-1"
+        >
+          <button
+            type="button"
+            className="p-1 rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-black"
+            title="Quick peek"
+          >
+            {isExpanded ? (
+              <ChevronDown size={14} />
+            ) : (
+              <ChevronRight size={14} />
+            )}
+          </button>
+        </td>
+
+        <td className="py-3 px-3">
+          <div className="flex items-center gap-2.5">
+            {photo ? (
+              <img
+                src={photo}
+                alt=""
+                className="w-8 h-8 rounded-full object-cover border border-[#ECECE7] shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-xs font-black shrink-0">
+                {displayName[0]?.toUpperCase() || "?"}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-black text-black truncate">
+                  {displayName}
+                </span>
+                {isNew && (
+                  <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-[#3B82F6] text-white tracking-wider shrink-0">
+                    NEW
+                  </span>
+                )}
+              </div>
+              {headline && (
+                <p className="text-[11px] font-medium text-neutral-400 truncate max-w-[190px]">
+                  {headline}
+                </p>
+              )}
+            </div>
+          </div>
+        </td>
+
+        {isSkilledRole ? (
+          <>
+            <td className="py-3 px-3 text-xs font-bold text-neutral-800">
+              {asText(app.workerType || app.lastJobTitle) || "—"}
+            </td>
+            <td className="py-3 px-3 text-xs font-bold text-neutral-800">
+              {expYears !== "" ? `${asText(expYears)} yrs` : "—"}
+            </td>
+            <td className="py-3 px-3">
+              {app.documentsVerified || app.resumeURL ? (
+                <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700">
+                  <Check size={13} /> Verified
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-neutral-400">
+                  Pending
+                </span>
+              )}
+            </td>
+            <td className="py-3 px-3 text-xs font-bold text-neutral-700">
+              {city}
+            </td>
+            <td onClick={(e) => e.stopPropagation()} className="py-3 px-3">
+              {phone ? (
+                <a
+                  href={`tel:${phone}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-lg bg-black text-white hover:bg-neutral-800"
+                >
+                  <Phone size={11} /> Call
+                </a>
+              ) : (
+                <span className="text-xs text-neutral-400">—</span>
+              )}
+            </td>
+          </>
+        ) : (
+          <>
+            {showMatchColumn && (
+              <td className="py-3 px-3">
+                {app._match?.score !== null ? (
+                  <span
+                    className={`text-xs font-black px-2 py-0.5 rounded-md ${app._match.score >= 75
+                      ? "bg-emerald-50 text-emerald-700"
+                      : app._match.score >= 40
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-neutral-100 text-neutral-600"
+                      }`}
+                  >
+                    {app._match.score}%
+                  </span>
+                ) : (
+                  <span className="text-xs text-neutral-400">—</span>
+                )}
+              </td>
+            )}
+
+            <td className="py-3 px-3 text-xs font-bold text-neutral-800">
+              {expYears !== "" ? `${asText(expYears)}y` : "—"}
+            </td>
+
+            <td className="py-3 px-3 text-xs font-bold text-neutral-700">
+              {city}
+            </td>
+
+            <td className="py-3 px-3 text-xs font-medium text-neutral-400">
+              {timeAgo(app.appliedAt)}
+            </td>
+
+            <td className="py-3 px-3">
+              <span
+                className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full inline-block"
+                style={{
+                  backgroundColor: pill.bg,
+                  color: pill.text,
+                  border: `1px solid ${pill.border}`,
+                }}
+              >
+                {app.status || "Applied"}
+              </span>
+            </td>
+          </>
+        )}
+
+        <td
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenDrawer();
+          }}
+          className="py-3 px-3 pr-4 text-right"
+        >
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-[#ECECE7] bg-white text-black hover:border-neutral-300 hover:bg-[#FCFCFA] whitespace-nowrap"
+          >
+            <Eye size={12} /> View profile
+          </button>
+        </td>
+      </tr>
+
+      {isExpanded && (
+        <tr className="bg-[#FCFCFA]">
+          <td colSpan={colCount} className="px-5 py-3.5 border-b border-[#ECECE7]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-2 min-w-0">
+                {app._match?.checks?.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {app._match.checks.map((c, i) => (
+                      <span
+                        key={i}
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${c.matched
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-rose-50 text-rose-600 border-rose-200"
+                          }`}
+                      >
+                        {c.matched ? <Check size={10} /> : <X size={10} />}
+                        {c.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-neutral-600">
+                  {phone && (
+                    <span>
+                      Phone: <strong className="text-black">{phone}</strong>
+                    </span>
+                  )}
+                  {email && (
+                    <span>
+                      Email: <strong className="text-black">{email}</strong>
+                    </span>
+                  )}
+                  <span>
+                    Applied:{" "}
+                    <strong className="text-black">{timeAgo(app.appliedAt)}</strong>
+                  </span>
+                  {app.resumeURL && (
+                    <a
+                      href={app.resumeURL}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-0.5 font-bold text-[#3B82F6] hover:underline"
+                    >
+                      Resume ↗
+                    </a>
+                  )}
+                </div>
+
+                {coverNote && (
+                  <p className="text-xs font-medium text-neutral-500 line-clamp-2 max-w-2xl">
+                    "{coverNote}"
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onUpdateStatus(app.id, "Rejected")}
+                  disabled={
+                    !canManage || updatingStatus || app.status === "Rejected"
+                  }
+                  className="text-xs font-black px-3 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateStatus(app.id, "Shortlisted")}
+                  disabled={
+                    !canManage || updatingStatus || app.status === "Shortlisted"
+                  }
+                  className="text-xs font-black px-3.5 py-1.5 rounded-lg bg-[#3B82F6] text-white hover:bg-blue-600 disabled:opacity-50"
+                >
+                  {app.status === "Shortlisted" ? "Shortlisted ✓" : "Shortlist"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenDrawer}
+                  className="text-xs font-bold px-2.5 py-1.5 text-neutral-700 hover:text-black"
+                >
+                  View full profile →
+                </button>
+              </div>
+            </div>
+          </td>
+        </tr>
       )}
     </>
+  );
+}
+
+export default function EmployerApplicantsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+          <div className="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <ApplicantsContent />
+    </Suspense>
   );
 }

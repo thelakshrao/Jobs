@@ -10,8 +10,6 @@ const TABS = [
   { href: "/dashboard/jobs/recommended", label: "Recommended for you" },
 ];
 
-// Two small tabs. The sidebar hover menu does not exist on phones,
-// so this is how phone users switch between the two lists.
 export default function JobsTabs() {
   const pathname = usePathname();
   return (

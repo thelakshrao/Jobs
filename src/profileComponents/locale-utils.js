@@ -3,7 +3,6 @@
 import { IoChevronDownOutline } from "react-icons/io5";
 import { BLUE } from "./shared";
 
-// ---- Country / phone code list (same countries as before) ----
 export const COUNTRY_CODES = [
   { code: "+91", country: "India", flag: "🇮🇳" },
   { code: "+971", country: "UAE", flag: "🇦🇪" },
@@ -50,10 +49,6 @@ export const COUNTRY_CODES = [
   { code: "+52", country: "Mexico", flag: "🇲🇽" },
 ];
 
-// ---- Country phone code -> currency ----
-// `rate` = how many units of that currency equal 1 Indian Rupee (approx, for
-// generating sensible pay bands). These are rough — update periodically or
-// swap in a live FX API if you want exact numbers.
 export const CURRENCY_BY_PHONE_CODE = {
   "+91": { code: "INR", symbol: "₹", rate: 1 },
   "+971": { code: "AED", symbol: "AED ", rate: 0.044 },

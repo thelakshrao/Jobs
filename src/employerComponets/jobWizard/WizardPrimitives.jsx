@@ -246,7 +246,8 @@ export function ChoiceTile({ selected, onClick, icon: Icon, title, subtitle, bad
     );
 }
 
-export function SegmentedControl({ options, value, onChange, large }) {
+// clearable: clicking the selected option again un-selects it (use only on optional fields)
+export function SegmentedControl({ options, value, onChange, large, clearable }) {
     return (
         <div className="flex flex-wrap gap-2">
             {options.map((opt) => {
@@ -257,7 +258,7 @@ export function SegmentedControl({ options, value, onChange, large }) {
                     <button
                         key={optVal}
                         type="button"
-                        onClick={() => onChange(optVal)}
+                        onClick={() => onChange(clearable && selected ? "" : optVal)}
                         aria-pressed={selected}
                         className={cls(
                             "rounded-[10px] border font-medium transition-all duration-150 cursor-pointer",
@@ -465,7 +466,7 @@ export function LivePreviewCard({ form, companyName, tip }) {
             <div className="bg-white rounded-2xl border border-[#E8E8E3] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
                 <div className="flex items-center justify-between mb-3">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                        Applicant 10-Sec View
+                        Live preview · what applicants see
                     </span>
                     {form.urgency === "Urgent" && (
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
@@ -519,7 +520,7 @@ export function LivePreviewCard({ form, companyName, tip }) {
 
                 <div className="mt-4 pt-3.5 border-t border-[#E8E8E3] flex items-center gap-2">
                     <div className="flex-1 py-2 text-center rounded-xl bg-[#0A0A0A] text-white text-xs font-semibold">
-                        1-Tap Apply
+                        Apply now
                     </div>
                     {form.contactMethods?.includes("call") && (
                         <span className="p-2 rounded-xl border border-[#E8E8E3] text-[#0A0A0A]" title="Call enabled">
