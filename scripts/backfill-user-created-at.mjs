@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * Backfills missing fields (primarily `createdAt`, as well as `name`, `email`, `phone`)
- * on documents in the Firestore `users` collection.
- *
- * Why this is needed:
- * The admin Applicants list query runs:
- *   query(collection(db, "users"), orderBy("createdAt", "desc"))
- *
- * In Firestore, any document missing the field specified in `orderBy` is excluded
- * from the query results by the Firestore index. Users who signed in via Google or
- * older login flows did not have `createdAt` written to their doc and were excluded.
- *
- * Usage:
- *   node scripts/backfill-user-created-at.mjs              dry run: inspects all users, writes nothing
- *   node scripts/backfill-user-created-at.mjs --confirm    applies backfill updates to Firestore
- */
-
 import fs from "fs";
 import path from "path";
 import { createRequire } from "module";

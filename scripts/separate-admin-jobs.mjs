@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Keeps jobs posted from the ADMIN panel separate from EMPLOYER accounts.
- *
- * Rule: a job with postedByAdmin === true belongs to the platform, not to any
- * employer. It gets employerUid = "platform" and companyId = "platform", so it
- * can never show in an employer dashboard. The applications for those jobs get
- * the same owner, so no employer can see them either (admins still can).
- *
- * Usage (from the project folder):
- *   node scripts/separate-admin-jobs.mjs              dry run: prints the plan, writes nothing
- *   node scripts/separate-admin-jobs.mjs --confirm    applies the plan
- *
- * Safe to run more than once. It never deletes anything.
- */
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -23,8 +9,6 @@ export const OLD_TRUNCATED_ID = "yQJi0KNN9EVOkzJNntMtUnV";
 
 const short = (id) =>
   id ? `${String(id).slice(0, 6)}… (${String(id).length} chars)` : "(none)";
-
-/** Decide what to change on one job. Returns null if it is not an admin job. */
 export function planJob(data, employerNames) {
   const isAdminJob =
     data.postedByAdmin === true ||

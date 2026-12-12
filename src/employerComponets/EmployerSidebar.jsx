@@ -9,8 +9,6 @@ import {
   IoPeopleOutline,
   IoBookmarkOutline,
   IoChatbubbleOutline,
-  IoFolderOpenOutline,
-  IoDocumentTextOutline,
   IoSettingsOutline,
   IoHelpCircleOutline,
   IoLogOutOutline,
@@ -29,8 +27,6 @@ const NAV_ITEMS = [
   { href: "/employer/dashboard/applicants", icon: IoPeopleOutline, label: "Applicants" },
   { href: "/employer/dashboard/shortlisted", icon: IoBookmarkOutline, label: "Shortlisted Talent" },
   { href: "/employer/dashboard/empmessages", icon: IoChatbubbleOutline, label: "Messages" },
-  { href: "/employer/dashboard/projects", icon: IoFolderOpenOutline, label: "All Projects" },
-  { href: "/employer/dashboard/create-project", icon: IoDocumentTextOutline, label: "New Project" },
 ];
 
 export default function EmployerSidebar() {
@@ -99,8 +95,8 @@ export default function EmployerSidebar() {
                 href={href}
                 title={!expanded ? label : undefined}
                 className={`group relative flex items-center ${expanded ? "px-3 gap-3 w-full" : "justify-center w-10 mx-auto"} h-10 rounded-xl text-[13px] transition-all no-underline shrink-0 ${active
-                    ? "bg-[#0A0A0A] text-white font-semibold"
-                    : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
+                  ? "bg-[#0A0A0A] text-white font-semibold"
+                  : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"
                   }`}
               >
                 <Icon size={18} className="shrink-0" />
@@ -249,4 +245,30 @@ export default function EmployerSidebar() {
       </div>
     </>
   );
+}
+
+export function useSidebarPad() {
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setExpanded(localStorage.getItem("empSidebarExpanded") === "true");
+    sync();
+    const onToggle = (e) => setExpanded(Boolean(e.detail));
+    window.addEventListener("emp-sidebar-toggle", onToggle);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("emp-sidebar-toggle", onToggle);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  // Collapsed: left-4/lg:left-6 (16px/24px) + w-14 (56px) = 72px / 80px
+  // Expanded:  left-4/lg:left-6 (16px/24px) + w-56 (224px) = 240px / 248px
+  return `transition-[padding] duration-200 ${expanded ? "md:pl-[240px] lg:pl-[248px]" : "md:pl-[72px] lg:pl-20"
+    }`;
+}
+
+export function SidebarMain({ children, className = "" }) {
+  const pad = useSidebarPad();
+  return <main className={`${pad} ${className}`}>{children}</main>;
 }

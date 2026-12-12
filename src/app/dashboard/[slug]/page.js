@@ -298,8 +298,6 @@ export default function ProfileSlugPage() {
                 onOpenProfileStrength={() => setStrengthOpen(true)}
               />
             </main>
-
-            {/* Owner-only helpers. Visitors/recruiters never see these. */}
             {isOwner && (
               <aside className="space-y-4 lg:col-span-4 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto">
                 <ProfileStrength completedItems={completedItems} onImprove={goToMissing} />

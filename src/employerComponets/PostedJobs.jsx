@@ -383,7 +383,6 @@ export default function PostedJobs() {
 
   return (
     <div className="px-4 sm:px-8 pt-3 pb-6" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
-      {/* Office / Skilled switch: changes the whole dashboard below */}
       <div className="inline-flex bg-white border border-[#ECECE7] rounded-2xl p-1 mb-5 max-w-full overflow-x-auto">
         {TRACKS.map((t) => {
           const on = track === t.id;

@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-/**
- * Migration Script: Foundation for Employer Team Management
- *
- * Usage:
- *   node scripts/migrate-employer-teams.mjs --dry-run
- *   node scripts/migrate-employer-teams.mjs --confirm      (live run, writes data)
- *   node scripts/migrate-employer-teams.mjs --service-account=path/to/serviceAccountKey.json
- *
- * What it does (Idempotent - safe to run multiple times):
- * 1. Backfills "employers" documents:
- *    - Sets companyId = doc.id (if missing)
- *    - Sets companyRole = "Owner" (if missing)
- *    - Sets status = "active" (if missing)
- * 2. Backfills "companies" collection:
- *    - Creates companies/{companyId} copying ONLY public company-level fields:
- *      (company, website, companyLogo/logo, description, industry, location, verified)
- *    - Never copies personal fields (firstName, lastName, email, phone, dialCode, consent flags, banned, uid)
- * 3. Backfills "jobs":
- *    - Sets companyId from companyId/employerUid/employerId (if missing)
- *    - Docs with no owner (e.g. admin-posted) are SKIPPED and listed
- *    - Sets employerUid = companyId, postedBy (if missing), applicants = 0 (if missing)
- * 4. Backfills "projects":
- *    - Sets companyId = employerUid || doc.id (if missing)
- *    - Sets employerUid = companyId
- *    - Sets postedBy = employerUid (if missing)
- *    - Sets applicants = 0 (if missing)
- * 5. Backfills "applications":
- *    - Sets companyId = employerUid (if missing)
- * 6. Backfills "conversations":
- *    - Finds employer participant and backfills companyId and companyName (if missing)
- */
-
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import fs from "fs";

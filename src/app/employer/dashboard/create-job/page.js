@@ -11,7 +11,7 @@ export default async function CreateJobPage({ searchParams }) {
     <>
       <EmployerSidebar />
       <DashboardNavbar />
-      <main className="md:ml-20 pt-14 min-h-screen bg-[#FCFCFA]">
+      <main className="md:pl-64 pt-14 min-h-screen bg-[#FCFCFA]">
         <CreateJob draftId={draftId} initialTrack={initialTrack} />
       </main>
     </>

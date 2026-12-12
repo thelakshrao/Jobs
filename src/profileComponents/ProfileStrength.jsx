@@ -104,7 +104,6 @@ export default function ProfileStrength({ completedItems = {}, onImprove, defaul
 
   return (
     <>
-      {/* Desktop card */}
       <div className="hidden lg:block rounded-[24px] p-6 w-full" style={CARD}>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[15px] font-bold" style={{ color: BLACK }}>Profile strength</h3>
@@ -121,8 +120,6 @@ export default function ProfileStrength({ completedItems = {}, onImprove, defaul
         <Checklist items={items} done={completedItems} onGo={onImprove} />
         {improve && <div className="mt-5">{improve}</div>}
       </div>
-
-      {/* Mobile: collapsible bar */}
       <div className="lg:hidden w-full rounded-2xl overflow-hidden" style={CARD}>
         <div
           role="button" tabIndex={0} aria-expanded={open}

@@ -325,7 +325,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </button>
                 </div>
               ) : activeTab === "query" ? (
-                /* TAB 1: SEND A QUERY */
                 <form onSubmit={handleSubmitQuery} className="mt-4 space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -382,7 +381,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </div>
                 </form>
               ) : activeTab === "feedback" ? (
-                /* TAB 2: SHARE FEEDBACK (MAX 5 STARS + MESSAGE) */
                 <form
                   onSubmit={handleSubmitFeedback}
                   className="mt-4 space-y-3.5"
@@ -450,7 +448,6 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </div>
                 </form>
               ) : (
-                /* TAB 3: REQUEST A GOOGLE MEET */
                 <form onSubmit={handleSubmitMeet} className="mt-4 space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
