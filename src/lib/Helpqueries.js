@@ -21,12 +21,19 @@ function sortByCreatedAtDesc(docs) {
   });
 }
 
-export async function submitHelpMessage({ type, subject, message, role }) {
+export async function submitHelpMessage({
+  type,
+  subject,
+  message,
+  role,
+  email: contactEmail,
+  extra = {},
+}) {
   const user = auth.currentUser;
   if (!user) throw new Error("You must be signed in to submit this.");
 
   let name = "Someone";
-  let email = user.email || "";
+  const email = contactEmail || user.email || "";
 
   try {
     const userDoc = await getDoc(doc(db, "users", user.uid));
@@ -49,6 +56,7 @@ export async function submitHelpMessage({ type, subject, message, role }) {
   }
 
   await addDoc(collection(db, COLLECTION), {
+    ...extra,
     uid: user.uid,
     role: role || "unknown",
     name,

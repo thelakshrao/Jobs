@@ -1,9 +1,41 @@
 export const TOP_TIER = ["Founder", "Co-Founder", "Developer"];
 export const MID_TIER = ["Managing Head", "Technical Head"];
-export const UNIQUE_ROLES = ["Founder", "Co-Founder", "Developer"];
-export const ALL_ROLES = [...TOP_TIER, ...MID_TIER, "Staff"];
 
-const toArray = (roles) => (Array.isArray(roles) ? roles : roles ? [roles] : []);
+// Single-person unique roles: once held by someone, hidden from other members
+export const UNIQUE_ROLES = [
+  "Founder",
+  "Co-Founder",
+  "Developer",
+  "Managing Head",
+];
+
+// Core quick-select preset pills shown in Add/Edit modals (4–6 presets)
+export const PRESET_ROLES = [
+  "Founder",
+  "Co-Founder",
+  "Developer",
+  "Managing Head",
+  "Technical Head",
+  "Marketing Head",
+  "Social Media Head",
+];
+
+// Built-in keyword suggestions when typing under "Other / Custom Role"
+export const SUGGESTED_CUSTOM_ROLES = [
+  "HR Executive",
+  "Marketing Head",
+  "Social Media Head",
+  "Social Media Marketing Team",
+  "Operations Executive",
+  "Recruitment Specialist",
+  "Content Strategist",
+  "Support Executive",
+];
+
+export const ALL_ROLES = [...PRESET_ROLES, "Staff"];
+
+const toArray = (roles) =>
+  Array.isArray(roles) ? roles : roles ? [roles] : [];
 
 export const isTopTier = (roles = []) =>
   toArray(roles).some((r) => TOP_TIER.includes(r));
@@ -24,10 +56,12 @@ export const canAdd = (actorRoles = []) =>
 
 export const assignableRoles = (actorRoles = [], takenUniqueRoles = []) => {
   if (isTopTier(actorRoles)) {
-    return ALL_ROLES.filter((r) => !UNIQUE_ROLES.includes(r) || !takenUniqueRoles.includes(r));
+    return PRESET_ROLES.filter(
+      (r) => !UNIQUE_ROLES.includes(r) || !takenUniqueRoles.includes(r),
+    );
   }
   if (isMidTier(actorRoles)) {
-    return ["Staff"];
+    return ["Technical Head", "Marketing Head", "Social Media Head"];
   }
   return [];
 };

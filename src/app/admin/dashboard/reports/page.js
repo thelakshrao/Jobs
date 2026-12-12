@@ -8,14 +8,27 @@ import AdminSidebar, {
   getStoredSidebarCollapsed,
   TOGGLE_EVENT,
 } from "@/adminComponents/AdminSidebar";
-import { Download, FileDown } from "lucide-react";
+import {
+  Download,
+  FileDown,
+  Sparkles,
+  TrendingUp,
+  Briefcase,
+  Users,
+  CheckCircle2,
+} from "lucide-react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas-pro";
 import {
+  AreaChart,
+  Area,
   LineChart,
   Line,
   BarChart,
   Bar,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -24,11 +37,11 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-const BRAND = "#003882";
-const COLOR_PRIMARY = "#4f46e5";
-const COLOR_HIRED = "#22c55e";
-const COLOR_INTERVIEWED = "#0ea5e9";
+const BRAND_BLUE = "#3B82F6";
+const COLOR_HIRED = "#10b981";
+const COLOR_INTERVIEWED = "#3B82F6";
 const COLOR_REJECTED = "#f43f5e";
+const COLOR_APPLIED = "#000000";
 const MONTHS_WINDOW = 7;
 
 function toDate(dateInput) {
@@ -110,10 +123,10 @@ function ExportButton({ onClick }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+      className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-1.5 rounded-xl bg-[#FCFCFA] border border-black/12 text-black/70 hover:text-[#000000] hover:border-[#000000] transition cursor-pointer"
     >
-      <Download size={13} />
-      Export
+      <Download size={12} />
+      Export CSV
     </button>
   );
 }
@@ -121,8 +134,8 @@ function ExportButton({ onClick }) {
 function ChartTooltip({ active, payload, label, series }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="bg-white rounded-xl shadow-lg border border-slate-100 px-4 py-3">
-      <p className="text-sm font-extrabold text-slate-800 mb-1.5">{label}</p>
+    <div className="bg-white rounded-2xl shadow-xl border border-black/12 px-4 py-3">
+      <p className="text-xs font-extrabold text-[#000000] mb-1.5">{label}</p>
       <div className="space-y-1">
         {series.map((s) => {
           const item = payload.find((p) => p.dataKey === s.key);
@@ -130,14 +143,14 @@ function ChartTooltip({ active, payload, label, series }) {
           return (
             <p
               key={s.key}
-              className="text-sm text-slate-500 flex items-center gap-2"
+              className="text-xs text-black/60 font-semibold flex items-center gap-2"
             >
               <span
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: s.color }}
               />
               {s.label}:{" "}
-              <span className="font-extrabold text-slate-800">
+              <span className="font-extrabold text-[#000000]">
                 {item.value}
               </span>
             </p>
@@ -148,12 +161,19 @@ function ChartTooltip({ active, payload, label, series }) {
   );
 }
 
-function ChartCard({ title, onExport, children }) {
+function ChartCard({ title, subtitle, onExport, children }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-6 py-5">
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
-        <ExportButton onClick={onExport} />
+    <div className="bg-white rounded-2xl border border-black/12 p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3 mb-5">
+        <div>
+          <h2 className="text-base font-extrabold text-[#000000]">{title}</h2>
+          {subtitle && (
+            <p className="text-xs font-medium text-black/50 mt-0.5">
+              {subtitle}
+            </p>
+          )}
+        </div>
+        {onExport && <ExportButton onClick={onExport} />}
       </div>
       {children}
     </div>
@@ -219,6 +239,63 @@ export default function AdminReportsPage() {
     };
     loadData();
   }, [checking]);
+
+  const pipelineBreakdown = useMemo(() => {
+    const total = applications.length;
+    const hired = applications.filter((a) => matchesStatus(a, "hired")).length;
+    const inProcess = applications.filter((a) =>
+      matchesStatus(a, "inProcess"),
+    ).length;
+    const rejected = applications.filter((a) =>
+      matchesStatus(a, "rejected"),
+    ).length;
+    const newApplied = Math.max(0, total - hired - inProcess - rejected);
+
+    const pct = (val) => (total > 0 ? Math.round((val / total) * 100) : 0);
+
+    const segments = [
+      {
+        name: "In Hiring Process",
+        value: inProcess,
+        pct: pct(inProcess),
+        color: COLOR_INTERVIEWED,
+      },
+      {
+        name: "Hired",
+        value: hired,
+        pct: pct(hired),
+        color: COLOR_HIRED,
+      },
+      {
+        name: "New / Applied",
+        value: newApplied,
+        pct: pct(newApplied),
+        color: COLOR_APPLIED,
+      },
+      {
+        name: "Rejected",
+        value: rejected,
+        pct: pct(rejected),
+        color: COLOR_REJECTED,
+      },
+    ];
+
+    const hireRate = total > 0 ? Math.round((hired / total) * 100) : 0;
+    const openJobs = jobs.filter(
+      (j) => j.status === "Open" || j.status === "Active",
+    ).length;
+
+    return {
+      total,
+      hired,
+      inProcess,
+      rejected,
+      newApplied,
+      hireRate,
+      openJobs,
+      segments,
+    };
+  }, [applications, jobs]);
 
   const applicationsOverTime = useMemo(() => {
     const months = lastNMonths(MONTHS_WINDOW);
@@ -309,8 +386,8 @@ export default function AdminReportsPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-6 h-6 border-2 border-slate-700 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-6 h-6 border-2 border-[#000000] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -321,7 +398,7 @@ export default function AdminReportsPage() {
     try {
       const canvas = await html2canvas(reportRef.current, {
         scale: 2,
-        backgroundColor: "#e8eaed",
+        backgroundColor: "#FCFCFA",
         useCORS: true,
       });
       const imgData = canvas.toDataURL("image/png");
@@ -362,109 +439,366 @@ export default function AdminReportsPage() {
     year: "numeric",
   });
 
+  const activeDonutData =
+    pipelineBreakdown.total > 0
+      ? pipelineBreakdown.segments.filter((s) => s.value > 0)
+      : [{ name: "No Data", value: 1, color: "rgba(0,0,0,0.08)" }];
+
   return (
-    <>
+    <div className="min-h-screen bg-[#FCFCFA] text-[#000000]">
       <AdminSidebar />
       <main
-        className={`pt-14 md:pt-0 min-h-screen bg-[#e8eaed] transition-all duration-200 ${
-          collapsed ? "md:ml-20" : "md:ml-60"
-        }`}
+        className={`pt-14 md:pt-0 transition-all duration-200 ${collapsed ? "md:ml-20" : "md:ml-60"
+          }`}
       >
-        <div className="px-4 sm:px-8 py-8">
-          <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-extrabold text-[#003882] tracking-tight">
-                Reports &amp; Analytics
-              </h1>
-              <p className="text-sm text-slate-500 mt-0.5 font-medium">
-                Platform performance — {periodLabel}
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#000000] tracking-tight">
+                  Reports &amp; Analytics
+                </h1>
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
+                  style={{ backgroundColor: "#3B82F61A", color: BRAND_BLUE }}
+                >
+                  <Sparkles size={11} />
+                  {periodLabel}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-black/55 font-medium mt-1">
+                Real-time recruitment velocity, funnel conversion, and employer
+                activity metrics.
               </p>
             </div>
+
             <button
               onClick={handlePdfExport}
               disabled={loading || exportingPdf}
-              className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-lg text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ backgroundColor: BRAND }}
+              className="inline-flex items-center gap-2 text-xs font-extrabold px-4 py-2.5 rounded-xl bg-[#000000] text-[#FCFCFA] hover:bg-black/85 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start"
             >
-              <FileDown size={14} />
+              <FileDown size={14} style={{ color: BRAND_BLUE }} />
               {exportingPdf ? "Preparing PDF…" : "Export All (PDF)"}
             </button>
           </div>
 
           {loading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center text-sm text-slate-400 font-medium">
-              Loading…
+            <div className="bg-white rounded-2xl border border-black/12 p-12 text-center text-xs font-bold text-black/45">
+              Loading analytics…
             </div>
           ) : (
-            <div className="space-y-4" ref={reportRef}>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartCard
-                  title="Applications Over Time"
-                  onExport={() =>
-                    exportCsv(
-                      "applications-over-time.csv",
-                      applicationsOverTime,
-                    )
-                  }
-                >
-                  <div className="h-72">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={applicationsOverTime}>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#e2e8f0" />
-                        <XAxis
-                          dataKey="month"
-                          tick={{ fontSize: 12, fill: "#94a3b8" }}
-                          axisLine={{ stroke: "#e2e8f0" }}
-                          tickLine={false}
+            <div className="space-y-5" ref={reportRef}>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                      Total Applications
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                      {pipelineBreakdown.total}
+                    </p>
+                    <p className="text-[11px] font-medium text-black/45 mt-1">
+                      All-time submissions
+                    </p>
+                  </div>
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: "#3B82F614", color: BRAND_BLUE }}
+                  >
+                    <Users size={20} />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                      Total Hired
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                      {pipelineBreakdown.hired}
+                    </p>
+                    <p className="text-[11px] font-semibold text-emerald-600 mt-1">
+                      Successful placements
+                    </p>
+                  </div>
+                  <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <CheckCircle2 size={20} />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                      Overall Hire Rate
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                      {pipelineBreakdown.hireRate}%
+                    </p>
+                    <p
+                      className="text-[11px] font-semibold mt-1"
+                      style={{ color: BRAND_BLUE }}
+                    >
+                      Conversion efficiency
+                    </p>
+                  </div>
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: "#3B82F614", color: BRAND_BLUE }}
+                  >
+                    <TrendingUp size={20} />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                      Active Jobs
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                      {pipelineBreakdown.openJobs}
+                    </p>
+                    <p className="text-[11px] font-medium text-black/45 mt-1">
+                      Of {jobs.length} total listings
+                    </p>
+                  </div>
+                  <div className="w-11 h-11 rounded-2xl bg-black/5 text-[#000000] flex items-center justify-center shrink-0">
+                    <Briefcase size={20} />
+                  </div>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-black/12 p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#000000]">
+                      Recruitment Funnel Distribution
+                    </h2>
+                    <p className="text-xs font-medium text-black/50 mt-0.5">
+                      Proportional breakdown across every candidate stage
+                    </p>
+                  </div>
+                  <span className="text-xs font-extrabold text-black/55 tabular-nums">
+                    {pipelineBreakdown.total} Total Candidates
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-black/6 overflow-hidden flex gap-1 p-0.5 mb-4">
+                  {pipelineBreakdown.total > 0 ? (
+                    pipelineBreakdown.segments
+                      .filter((s) => s.value > 0)
+                      .map((seg) => (
+                        <div
+                          key={seg.name}
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.max(4, seg.pct)}%`,
+                            backgroundColor: seg.color,
+                          }}
+                          title={`${seg.name}: ${seg.value} (${seg.pct}%)`}
                         />
-                        <YAxis
-                          tick={{ fontSize: 12, fill: "#94a3b8" }}
-                          axisLine={false}
-                          tickLine={false}
+                      ))
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-black/10" />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {pipelineBreakdown.segments.map((seg) => (
+                    <div
+                      key={seg.name}
+                      className="flex items-center justify-between rounded-xl bg-[#FCFCFA] border border-black/8 px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: seg.color }}
                         />
-                        <Tooltip
-                          content={(props) => (
-                            <ChartTooltip
-                              {...props}
-                              series={[
-                                {
-                                  key: "applications",
-                                  label: "Applications",
-                                  color: COLOR_PRIMARY,
-                                },
+                        <span className="text-xs font-bold text-black/70 truncate">
+                          {seg.name}
+                        </span>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#000000] tabular-nums ml-2">
+                        {seg.value}{" "}
+                        <span className="text-black/40 font-bold">
+                          ({seg.pct}%)
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-7">
+                  <ChartCard
+                    title="Applications Over Time"
+                    subtitle="Monthly submission volume across the last 7 months"
+                    onExport={() =>
+                      exportCsv(
+                        "applications-over-time.csv",
+                        applicationsOverTime,
+                      )
+                    }
+                  >
+                    <div className="h-72">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={applicationsOverTime}>
+                          <defs>
+                            <linearGradient
+                              id="appsBlueFill"
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <stop
+                                offset="5%"
+                                stopColor={BRAND_BLUE}
+                                stopOpacity={0.22}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor={BRAND_BLUE}
+                                stopOpacity={0}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            strokeDasharray="4 4"
+                            stroke="rgba(0,0,0,0.07)"
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
+                            axisLine={{ stroke: "rgba(0,0,0,0.1)" }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            content={(props) => (
+                              <ChartTooltip
+                                {...props}
+                                series={[
+                                  {
+                                    key: "applications",
+                                    label: "Applications",
+                                    color: BRAND_BLUE,
+                                  },
+                                ]}
+                              />
+                            )}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="applications"
+                            stroke={BRAND_BLUE}
+                            strokeWidth={2.5}
+                            fill="url(#appsBlueFill)"
+                            dot={{ r: 4, fill: BRAND_BLUE }}
+                            activeDot={{ r: 6 }}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </ChartCard>
+                </div>
+                <div className="lg:col-span-5">
+                  <ChartCard
+                    title="Pipeline Stage Mix"
+                    subtitle="Share of candidates by outcome"
+                    onExport={() =>
+                      exportCsv(
+                        "pipeline-stage-mix.csv",
+                        pipelineBreakdown.segments.map((s) => ({
+                          stage: s.name,
+                          candidates: s.value,
+                          sharePercent: s.pct,
+                        })),
+                      )
+                    }
+                  >
+                    <div className="h-72 flex flex-col justify-between">
+                      <div className="relative h-48 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={activeDonutData}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={56}
+                              outerRadius={80}
+                              paddingAngle={3}
+                              stroke="none"
+                            >
+                              {activeDonutData.map((entry, idx) => (
+                                <Cell key={idx} fill={entry.color} />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              formatter={(value, name) => [
+                                `${value} candidates`,
+                                name,
                               ]}
                             />
-                          )}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="applications"
-                          stroke={COLOR_PRIMARY}
-                          strokeWidth={2.5}
-                          dot={{ r: 4, fill: COLOR_PRIMARY }}
-                          activeDot={{ r: 6 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </ChartCard>
+                          </PieChart>
+                        </ResponsiveContainer>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                          <span className="text-2xl font-extrabold text-[#000000] tabular-nums">
+                            {pipelineBreakdown.total}
+                          </span>
+                          <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-black/45">
+                            Total Apps
+                          </span>
+                        </div>
+                      </div>
 
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-black/8">
+                        {pipelineBreakdown.segments.map((seg) => (
+                          <div
+                            key={seg.name}
+                            className="flex items-center justify-between text-xs"
+                          >
+                            <span className="flex items-center gap-1.5 font-bold text-black/65 truncate">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: seg.color }}
+                              />
+                              <span className="truncate">{seg.name}</span>
+                            </span>
+                            <span className="font-extrabold text-[#000000] tabular-nums ml-1">
+                              {seg.pct}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </ChartCard>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <ChartCard
                   title="Hiring Trends"
+                  subtitle="Monthly outcomes across active pipeline stages"
                   onExport={() => exportCsv("hiring-trends.csv", hiringTrends)}
                 >
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={hiringTrends}>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#e2e8f0" />
+                        <CartesianGrid
+                          strokeDasharray="4 4"
+                          stroke="rgba(0,0,0,0.07)"
+                        />
                         <XAxis
                           dataKey="month"
-                          tick={{ fontSize: 12, fill: "#94a3b8" }}
-                          axisLine={{ stroke: "#e2e8f0" }}
+                          tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
+                          axisLine={{ stroke: "rgba(0,0,0,0.1)" }}
                           tickLine={false}
                         />
                         <YAxis
-                          tick={{ fontSize: 12, fill: "#94a3b8" }}
+                          tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -497,7 +831,7 @@ export default function AdminReportsPage() {
                           height={32}
                           iconType="circle"
                           formatter={(value) => (
-                            <span className="text-xs font-semibold text-slate-500">
+                            <span className="text-xs font-bold text-black/60">
                               {value === "hired"
                                 ? "Hired"
                                 : value === "inProcess"
@@ -534,124 +868,138 @@ export default function AdminReportsPage() {
                     </ResponsiveContainer>
                   </div>
                 </ChartCard>
+
+                <ChartCard
+                  title="Applications Per Job"
+                  subtitle="Top 7 roles ranked by candidate demand"
+                  onExport={() =>
+                    exportCsv("applications-per-job.csv", applicationsPerJob)
+                  }
+                >
+                  <div className="h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={applicationsPerJob}>
+                        <CartesianGrid
+                          strokeDasharray="4 4"
+                          stroke="rgba(0,0,0,0.07)"
+                        />
+                        <XAxis
+                          dataKey="title"
+                          tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
+                          axisLine={{ stroke: "rgba(0,0,0,0.1)" }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 11, fill: "rgba(0,0,0,0.45)" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "rgba(59,130,246,0.06)" }}
+                          content={(props) => (
+                            <ChartTooltip
+                              {...props}
+                              series={[
+                                {
+                                  key: "applications",
+                                  label: "Applications",
+                                  color: BRAND_BLUE,
+                                },
+                              ]}
+                            />
+                          )}
+                        />
+                        <Bar
+                          dataKey="applications"
+                          fill="#000000"
+                          radius={[8, 8, 0, 0]}
+                          maxBarSize={44}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
               </div>
-
-              <ChartCard
-                title="Applications Per Job"
-                onExport={() =>
-                  exportCsv("applications-per-job.csv", applicationsPerJob)
-                }
-              >
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={applicationsPerJob}>
-                      <CartesianGrid strokeDasharray="4 4" stroke="#e2e8f0" />
-                      <XAxis
-                        dataKey="title"
-                        tick={{ fontSize: 12, fill: "#94a3b8" }}
-                        axisLine={{ stroke: "#e2e8f0" }}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 12, fill: "#94a3b8" }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        cursor={{ fill: "#f1f5f9" }}
-                        content={(props) => (
-                          <ChartTooltip
-                            {...props}
-                            series={[
-                              {
-                                key: "applications",
-                                label: "Applications",
-                                color: COLOR_PRIMARY,
-                              },
-                            ]}
-                          />
-                        )}
-                      />
-                      <Bar
-                        dataKey="applications"
-                        fill={COLOR_PRIMARY}
-                        radius={[6, 6, 0, 0]}
-                        maxBarSize={56}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="flex items-center justify-between px-6 py-5">
-                  <h2 className="text-base font-extrabold text-slate-900">
-                    Top Employers by Activity
-                  </h2>
+              <div className="bg-white rounded-2xl border border-black/12 overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-5 border-b border-black/10">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#000000]">
+                      Top Employers by Activity
+                    </h2>
+                    <p className="text-xs font-medium text-black/50 mt-0.5">
+                      Leading companies ranked by candidate volume and hire
+                      conversion
+                    </p>
+                  </div>
                   <ExportButton
                     onClick={() => exportCsv("top-employers.csv", topEmployers)}
                   />
                 </div>
                 {topEmployers.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-400 font-medium">
+                  <div className="p-10 text-center text-xs font-bold text-black/45">
                     No employer activity yet.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-left border-t border-slate-100">
-                          <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                            #
+                        <tr className="text-left border-b border-black/10 bg-[#FCFCFA]">
+                          <th className="px-6 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                            Rank
                           </th>
-                          <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                          <th className="px-6 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
                             Company
                           </th>
-                          <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                          <th className="px-6 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
                             Jobs Posted
                           </th>
-                          <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                          <th className="px-6 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
                             Total Applications
                           </th>
-                          <th className="px-6 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
+                          <th className="px-6 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
                             Hire Rate
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-black/8">
                         {topEmployers.map((emp, idx) => (
-                          <tr key={emp.key} className="hover:bg-slate-50">
+                          <tr
+                            key={emp.key}
+                            className="hover:bg-[#FCFCFA] transition-colors"
+                          >
                             <td className="px-6 py-3.5">
                               <span
-                                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold"
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold tabular-nums"
                                 style={{
-                                  backgroundColor: "#eef2ff",
-                                  color: COLOR_PRIMARY,
+                                  backgroundColor:
+                                    idx === 0 ? "#3B82F61A" : "rgba(0,0,0,0.06)",
+                                  color: idx === 0 ? BRAND_BLUE : "#000000",
                                 }}
                               >
                                 {idx + 1}
                               </span>
                             </td>
                             <td className="px-6 py-3.5">
-                              <div className="flex items-center gap-2.5">
-                                <div className="w-7 h-7 rounded-lg bg-[#eef2ff] text-[#4f46e5] font-bold text-xs flex items-center justify-center shrink-0">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-xl bg-[#000000] text-[#FCFCFA] font-extrabold text-xs flex items-center justify-center shrink-0">
                                   {(emp.companyName || "?")
                                     .charAt(0)
                                     .toUpperCase()}
                                 </div>
-                                <span className="font-bold text-slate-800">
+                                <span className="font-extrabold text-[#000000] text-[13.5px]">
                                   {emp.companyName}
                                 </span>
                               </div>
                             </td>
-                            <td className="px-6 py-3.5 text-slate-500 font-medium">
+                            <td className="px-6 py-3.5 text-xs font-bold text-black/65 tabular-nums">
                               {emp.jobsPosted}
                             </td>
-                            <td className="px-6 py-3.5 text-slate-500 font-medium">
+                            <td className="px-6 py-3.5 text-xs font-bold text-black/65 tabular-nums">
                               {emp.totalApplications}
                             </td>
                             <td className="px-6 py-3.5">
-                              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 tabular-nums">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                 {emp.hireRate}%
                               </span>
                             </td>
@@ -666,6 +1014,6 @@ export default function AdminReportsPage() {
           )}
         </div>
       </main>
-    </>
+    </div>
   );
 }

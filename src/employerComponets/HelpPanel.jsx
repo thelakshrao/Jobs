@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp } from "@/lib/supportStore";
 import mainlogo from "@/images/mainlogo.png";
 import helpSupportImg from "@/images/help-support.png";
 import {

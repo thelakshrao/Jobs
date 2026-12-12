@@ -25,13 +25,19 @@ import {
   Eye,
   Ban,
   ShieldCheck,
-  Trash2,
   ChevronLeft,
   ChevronRight,
   X,
   Mail,
   ExternalLink,
+  Users,
+  Sparkles,
+  MapPin,
+  SlidersHorizontal,
 } from "lucide-react";
+
+const BRAND_BLUE = "#3B82F6";
+const PAGE_SIZE = 8;
 
 function profileSlug(applicant) {
   if (applicant.username) return applicant.username;
@@ -39,34 +45,17 @@ function profileSlug(applicant) {
   return applicant.uid || applicant.id;
 }
 
-const BRAND = "#003882";
-const PAGE_SIZE = 8;
-
 const STATUS_PILL = {
-  Active: "bg-emerald-50 text-emerald-700",
-  Blocked: "bg-rose-50 text-rose-600",
+  Active: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  Blocked: "bg-rose-50 text-rose-600 border-rose-200/80",
+};
+
+const STATUS_DOT = {
+  Active: "bg-emerald-500",
+  Blocked: "bg-rose-500",
 };
 
 const STATUS_OPTIONS = ["All Status", "Active", "Blocked"];
-
-const AVATAR_COLORS = [
-  "#2f6fed",
-  "#16a34a",
-  "#ea580c",
-  "#7c3aed",
-  "#b45309",
-  "#dc2626",
-  "#0d9488",
-  "#4338ca",
-];
-
-function avatarColor(seed) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = seed.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
 
 function initials(name) {
   const parts = (name || "").trim().split(/\s+/).filter(Boolean);
@@ -76,11 +65,11 @@ function initials(name) {
 }
 
 const APPLICATION_STATUS_PILL = {
-  Applied: "bg-indigo-50 text-indigo-700",
-  "Under Review": "bg-amber-50 text-amber-700",
-  Shortlisted: "bg-blue-50 text-blue-700",
-  Hired: "bg-emerald-50 text-emerald-700",
-  Rejected: "bg-rose-50 text-rose-600",
+  Applied: "bg-[#3B82F6]/10 text-[#3B82F6] border-[#3B82F6]/25",
+  "Under Review": "bg-amber-50 text-amber-700 border-amber-200/80",
+  Shortlisted: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
+  Hired: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  Rejected: "bg-rose-50 text-rose-600 border-rose-200/80",
 };
 
 function formatDate(dateInput) {
@@ -90,7 +79,11 @@ function formatDate(dateInput) {
       ? dateInput.toDate()
       : new Date(dateInput);
   if (isNaN(date.getTime())) return "—";
-  return date.toISOString().slice(0, 10);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function dateMs(dateInput) {
@@ -113,6 +106,7 @@ function applicantName(applicant) {
 function applicantStatus(applicant) {
   return applicant.blocked ? "Blocked" : "Active";
 }
+
 function getApplicantRoles(a) {
   const looking = Array.isArray(a.about?.lookingForRoles)
     ? a.about.lookingForRoles
@@ -121,6 +115,7 @@ function getApplicantRoles(a) {
   const fallback = a.title || a.about?.currentRole || a.about?.freelanceRole;
   return fallback ? [fallback] : [];
 }
+
 const ALL_COUNTRY_NAMES = Country.getAllCountries().map((c) => c.name);
 
 function guessCountryFromLocation(location) {
@@ -260,6 +255,71 @@ const EXPERIENCE_FILTER_OPTIONS = [
   },
 ];
 
+function MiniSparkline({ values = [20, 42, 65, 84, 100], color = BRAND_BLUE }) {
+  const labels = ["M", "T", "W", "T", "F"];
+  const max = Math.max(...values, 1);
+  return (
+    <div className="flex items-end gap-1.5 h-12 shrink-0">
+      {values.map((val, idx) => {
+        const isLast = idx === values.length - 1;
+        const heightPct = Math.max(18, Math.round((val / max) * 100));
+        return (
+          <div key={idx} className="flex flex-col items-center gap-1">
+            <div className="w-1.5 h-8 rounded-full bg-black/6 flex items-end overflow-hidden">
+              <div
+                className="w-full rounded-full transition-all"
+                style={{
+                  height: `${heightPct}%`,
+                  backgroundColor: isLast ? color : "rgba(0,0,0,0.14)",
+                }}
+              />
+            </div>
+            <span className="text-[9px] font-bold text-black/35">
+              {labels[idx]}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function RadialAppRing({ count = 0, max = 10 }) {
+  const pct = Math.min(100, Math.round(((count || 0) / Math.max(max, 1)) * 100));
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const dash = c - (pct / 100) * c;
+
+  return (
+    <div className="relative w-10 h-10 inline-flex items-center justify-center shrink-0">
+      <svg className="w-10 h-10 -rotate-90" viewBox="0 0 38 38">
+        <circle
+          cx="19"
+          cy="19"
+          r={r}
+          fill="none"
+          stroke="rgba(0,0,0,0.08)"
+          strokeWidth="3"
+        />
+        <circle
+          cx="19"
+          cy="19"
+          r={r}
+          fill="none"
+          stroke={count > 0 ? BRAND_BLUE : "transparent"}
+          strokeWidth="3"
+          strokeDasharray={c}
+          strokeDashoffset={dash}
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="absolute text-[11px] font-extrabold text-[#000000] tabular-nums">
+        {count}
+      </span>
+    </div>
+  );
+}
+
 function SortHeader({ label, field, sortField, sortDir, onSort }) {
   const active = sortField === field;
   const Icon = !active
@@ -268,15 +328,14 @@ function SortHeader({ label, field, sortField, sortDir, onSort }) {
       ? ChevronUp
       : ChevronDown;
   return (
-    <th className="px-5 py-3">
+    <th className="px-4 py-3.5">
       <button
         onClick={() => onSort(field)}
-        className={`flex items-center gap-2.5 uppercase tracking-wide font-bold text-[11px] hover:text-slate-600 transition cursor-pointer ${
-          active ? "text-slate-700" : "text-slate-400"
-        }`}
+        className={`flex items-center gap-1.5 uppercase tracking-wider font-extrabold text-[10.5px] transition cursor-pointer ${active ? "text-[#000000]" : "text-black/45 hover:text-[#000000]"
+          }`}
       >
         {label}
-        <Icon size={12} />
+        <Icon size={12} style={{ color: active ? BRAND_BLUE : undefined }} />
       </button>
     </th>
   );
@@ -392,6 +451,15 @@ export default function AdminApplicantsPage() {
       };
     });
   }, [applicants, applicationsByApplicant]);
+
+  const metrics = useMemo(() => {
+    const total = rows.length;
+    const active = rows.filter((a) => a.status === "Active").length;
+    const blocked = rows.filter((a) => a.status === "Blocked").length;
+    const totalApps = applications.length;
+    const maxApps = Math.max(...rows.map((a) => a.applicationsCount || 0), 5);
+    return { total, active, blocked, totalApps, maxApps };
+  }, [rows, applications]);
 
   const countryOptions = useMemo(() => {
     const counts = new Map();
@@ -638,8 +706,8 @@ export default function AdminApplicantsPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-6 h-6 border-2 border-slate-700 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-6 h-6 border-2 border-[#000000] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -647,190 +715,294 @@ export default function AdminApplicantsPage() {
   const allOnPageSelected =
     pageRows.length > 0 && pageRows.every((a) => selected.has(a.id));
 
+  const hasActiveFilters =
+    search.trim() ||
+    statusFilter !== "All Status" ||
+    roleFilter !== "All Roles" ||
+    expFilter !== "Any Experience" ||
+    activeLocationCount > 0;
+
   return (
-    <>
+    <div className="min-h-screen bg-[#FCFCFA] text-[#000000]">
       <AdminSidebar />
       <main
-        className={`pt-14 md:pt-0 min-h-screen bg-[#e8eaed] transition-all duration-200 ${
-          collapsed ? "md:ml-20" : "md:ml-60"
-        }`}
+        className={`pt-14 md:pt-0 transition-all duration-200 ${collapsed ? "md:ml-20" : "md:ml-60"
+          }`}
       >
-        <div className="px-4 sm:px-8 py-8">
-          <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-[#003882] tracking-tight">
-              Applicants
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5 font-medium">
-              {loading
-                ? "Loading…"
-                : `${filtered.length} applicant${filtered.length === 1 ? "" : "s"} registered`}
-            </p>
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#000000] tracking-tight">
+                  Applicants &amp; Talent Pool
+                </h1>
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
+                  style={{ backgroundColor: "#3B82F61A", color: BRAND_BLUE }}
+                >
+                  <Sparkles size={11} />
+                  Candidate Directory
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-black/55 font-medium mt-1">
+                Filter candidates by role, experience, and location, or inspect
+                their public profiles and applications.
+              </p>
+            </div>
           </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Total Applicants
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.total}
+                </p>
+                <p className="text-[11px] font-medium text-black/45 mt-1">
+                  Registered talent
+                </p>
+              </div>
+              <div
+                className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#3B82F614", color: BRAND_BLUE }}
+              >
+                <Users size={20} />
+              </div>
+            </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or email..."
-                className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882]"
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Active Profiles
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.active}
+                </p>
+                <p className="text-[11px] font-semibold text-emerald-600 mt-1">
+                  Eligible to apply
+                </p>
+              </div>
+              <MiniSparkline values={[32, 54, 68, 86, 100]} color="#10b981" />
+            </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Total Applications
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.totalApps}
+                </p>
+                <p
+                  className="text-[11px] font-semibold mt-1"
+                  style={{ color: BRAND_BLUE }}
+                >
+                  Submitted across portal
+                </p>
+              </div>
+              <MiniSparkline
+                values={[24, 48, 52, 79, 95]}
+                color={BRAND_BLUE}
               />
             </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882] cursor-pointer"
-            >
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
 
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882] cursor-pointer"
-            >
-              <option value="All Roles">All Roles ({rows.length})</option>
-              {roleOptions.map(([role, count]) => (
-                <option key={role} value={role}>
-                  {role} ({count})
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={expFilter}
-              onChange={(e) => setExpFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882] cursor-pointer"
-            >
-              {EXPERIENCE_FILTER_OPTIONS.map((o) => (
-                <option key={o.label} value={o.label}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-
-            <div className="relative">
-              <button
-                onClick={() => setShowLocationPicker((v) => !v)}
-                className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 hover:border-[#003882] cursor-pointer whitespace-nowrap"
-              >
-                Location
-                {activeLocationCount > 0 && (
-                  <span
-                    className="text-[10px] font-bold text-white rounded-full w-4 h-4 flex items-center justify-center"
-                    style={{ backgroundColor: BRAND }}
-                  >
-                    {activeLocationCount}
-                  </span>
-                )}
-              </button>
-
-              {showLocationPicker && (
-                <div
-                  className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-lg p-4 flex flex-col gap-3"
-                  onMouseLeave={() => setShowLocationPicker(false)}
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Blocked Users
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.blocked}
+                </p>
+                <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                  Suspended accounts
+                </p>
+              </div>
+              <MiniSparkline values={[18, 15, 22, 12, 10]} color="#e11d48" />
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-black/12 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-black/60">
+                <SlidersHorizontal size={13} style={{ color: BRAND_BLUE }} />
+                <span>Filter Talent Pool</span>
+              </div>
+              {hasActiveFilters && (
+                <button
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("All Status");
+                    setRoleFilter("All Roles");
+                    setExpFilter("Any Experience");
+                    setLocCountry("");
+                    setLocState("");
+                    setLocCity("");
+                  }}
+                  className="text-xs font-extrabold hover:underline cursor-pointer"
+                  style={{ color: BRAND_BLUE }}
                 >
-                  <div>
-                    <p className="text-[11px] font-bold text-slate-400 uppercase mb-1">
-                      Country
-                    </p>
-                    <select
-                      value={locCountry}
-                      onChange={(e) => {
-                        setLocCountry(e.target.value);
-                        setLocState("");
-                        setLocCity("");
-                      }}
-                      className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-medium cursor-pointer"
-                    >
-                      <option value="">All Countries ({rows.length})</option>
-                      {countryOptions.map(([c, count]) => (
-                        <option key={c} value={c}>
-                          {c} ({count})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  Reset all filters
+                </button>
+              )}
+            </div>
 
-                  {stateOptions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="bg-[#FCFCFA] border border-black/12 rounded-xl px-3.5 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#3B82F6] cursor-pointer"
+              >
+                {STATUS_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="bg-[#FCFCFA] border border-black/12 rounded-xl px-3.5 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#3B82F6] cursor-pointer"
+              >
+                <option value="All Roles">All Roles ({rows.length})</option>
+                {roleOptions.map(([role, count]) => (
+                  <option key={role} value={role}>
+                    {role} ({count})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={expFilter}
+                onChange={(e) => setExpFilter(e.target.value)}
+                className="bg-[#FCFCFA] border border-black/12 rounded-xl px-3.5 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#3B82F6] cursor-pointer"
+              >
+                {EXPERIENCE_FILTER_OPTIONS.map((o) => (
+                  <option key={o.label} value={o.label}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowLocationPicker((v) => !v)}
+                  className="inline-flex items-center gap-1.5 bg-[#FCFCFA] border border-black/12 rounded-xl px-3.5 py-2 text-xs font-bold text-[#000000] hover:border-[#3B82F6] cursor-pointer whitespace-nowrap"
+                >
+                  <MapPin size={13} style={{ color: BRAND_BLUE }} />
+                  Location
+                  {activeLocationCount > 0 && (
+                    <span
+                      className="text-[10px] font-extrabold text-white rounded-full w-4 h-4 flex items-center justify-center"
+                      style={{ backgroundColor: BRAND_BLUE }}
+                    >
+                      {activeLocationCount}
+                    </span>
+                  )}
+                </button>
+
+                {showLocationPicker && (
+                  <div
+                    className="absolute left-0 sm:right-0 sm:left-auto z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-black/15 shadow-xl p-4 flex flex-col gap-3"
+                    onMouseLeave={() => setShowLocationPicker(false)}
+                  >
                     <div>
-                      <p className="text-[11px] font-bold text-slate-400 uppercase mb-1">
-                        State
+                      <p className="text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider mb-1">
+                        Country
                       </p>
                       <select
-                        value={locState}
+                        value={locCountry}
                         onChange={(e) => {
-                          setLocState(e.target.value);
+                          setLocCountry(e.target.value);
+                          setLocState("");
                           setLocCity("");
                         }}
-                        className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-medium cursor-pointer"
+                        className="w-full bg-[#FCFCFA] border border-black/12 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer"
                       >
-                        <option value="">All States</option>
-                        {stateOptions.map(([s, count]) => (
-                          <option key={s} value={s}>
-                            {s} ({count})
+                        <option value="">All Countries ({rows.length})</option>
+                        {countryOptions.map(([c, count]) => (
+                          <option key={c} value={c}>
+                            {c} ({count})
                           </option>
                         ))}
                       </select>
                     </div>
-                  )}
 
-                  <div>
-                    <p className="text-[11px] font-bold text-slate-400 uppercase mb-1">
-                      City
-                    </p>
-                    <select
-                      value={locCity}
-                      onChange={(e) => setLocCity(e.target.value)}
-                      className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm font-medium cursor-pointer"
-                    >
-                      <option value="">All Cities</option>
-                      {cityOptions.map(([c, count]) => (
-                        <option key={c} value={c}>
-                          {c} ({count})
-                        </option>
-                      ))}
-                    </select>
+                    {stateOptions.length > 0 && (
+                      <div>
+                        <p className="text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider mb-1">
+                          State
+                        </p>
+                        <select
+                          value={locState}
+                          onChange={(e) => {
+                            setLocState(e.target.value);
+                            setLocCity("");
+                          }}
+                          className="w-full bg-[#FCFCFA] border border-black/12 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer"
+                        >
+                          <option value="">All States</option>
+                          {stateOptions.map(([s, count]) => (
+                            <option key={s} value={s}>
+                              {s} ({count})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <p className="text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider mb-1">
+                        City
+                      </p>
+                      <select
+                        value={locCity}
+                        onChange={(e) => setLocCity(e.target.value)}
+                        className="w-full bg-[#FCFCFA] border border-black/12 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer"
+                      >
+                        <option value="">All Cities</option>
+                        {cityOptions.map(([c, count]) => (
+                          <option key={c} value={c}>
+                            {c} ({count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {activeLocationCount > 0 && (
+                      <button
+                        onClick={() => {
+                          setLocCountry("");
+                          setLocState("");
+                          setLocCity("");
+                        }}
+                        className="text-xs font-extrabold text-rose-600 self-start cursor-pointer"
+                      >
+                        Clear location filter
+                      </button>
+                    )}
                   </div>
-
-                  {activeLocationCount > 0 && (
-                    <button
-                      onClick={() => {
-                        setLocCountry("");
-                        setLocState("");
-                        setLocCity("");
-                      }}
-                      className="text-xs font-bold text-rose-600 self-start cursor-pointer"
-                    >
-                      Clear location filter
-                    </button>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
-
           {selected.size > 0 && (
             <div
-              className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 mb-4 border"
-              style={{ backgroundColor: "#eaf1fb", borderColor: "#c7d9f2" }}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 border"
+              style={{
+                backgroundColor: "#3B82F60F",
+                borderColor: "#3B82F638",
+              }}
             >
-              <p className="text-xs font-bold" style={{ color: BRAND }}>
-                {selected.size} selected
+              <p className="text-xs font-extrabold" style={{ color: BRAND_BLUE }}>
+                {selected.size} applicant{selected.size > 1 ? "s" : ""} selected
               </p>
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleBulkUnblock}
                   disabled={bulkWorking}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 disabled:opacity-50 transition cursor-pointer disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 disabled:opacity-50 transition cursor-pointer"
                 >
                   <ShieldCheck size={13} />
                   Unblock
@@ -838,7 +1010,7 @@ export default function AdminApplicantsPage() {
                 <button
                   onClick={handleBulkBlock}
                   disabled={bulkWorking}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 transition cursor-pointer disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 transition cursor-pointer"
                 >
                   <Ban size={13} />
                   Block
@@ -847,222 +1019,285 @@ export default function AdminApplicantsPage() {
                   onClick={() => setSelected(new Set())}
                   disabled={bulkWorking}
                   title="Clear selection"
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white transition disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  className="w-7 h-7 rounded-xl flex items-center justify-center text-black/50 hover:bg-white transition disabled:opacity-50 cursor-pointer"
                 >
                   <X size={14} />
                 </button>
               </div>
             </div>
           )}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#000000]">
+                  Registered Applicants
+                </h2>
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-black/6 text-black/65 tabular-nums">
+                  {filtered.length}
+                </span>
+              </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            {loading ? (
-              <div className="p-10 text-center text-sm text-slate-400 font-medium">
-                Loading…
+              <div className="relative w-full sm:w-72">
+                <Search
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black/40"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by name or email..."
+                  className="w-full bg-white border border-black/12 rounded-xl pl-9 pr-3.5 py-2 text-xs font-semibold text-[#000000] placeholder:text-black/40 focus:outline-none focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20"
+                />
               </div>
-            ) : filtered.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-400 font-medium">
-                No applicants match your filters.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left border-b border-slate-100">
-                      <th className="px-5 py-3 w-10">
-                        <input
-                          type="checkbox"
-                          checked={allOnPageSelected}
-                          onChange={toggleSelectAll}
-                          className="w-4 h-4 rounded border-slate-300 accent-[#003882] cursor-pointer"
-                        />
-                      </th>
-                      <SortHeader
-                        label="Applicant"
-                        field="name"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <th className="px-5 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        Email
-                      </th>
-                      <SortHeader
-                        label="Applications"
-                        field="applicationsCount"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <SortHeader
-                        label="Status"
-                        field="status"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <SortHeader
-                        label="Joined Date"
-                        field="createdAt"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <th className="px-5 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pageRows.map((applicant) => (
-                      <tr key={applicant.id} className="hover:bg-slate-50">
-                        <td className="px-5 py-3.5">
+            </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 overflow-hidden">
+              {loading ? (
+                <div className="p-12 text-center text-xs font-bold text-black/45">
+                  Loading applicants…
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="p-12 text-center text-xs font-bold text-black/45">
+                  No applicants match your filters.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left border-b border-black/10 bg-[#FCFCFA]">
+                        <th className="px-4 py-3.5 w-10">
                           <input
                             type="checkbox"
-                            checked={selected.has(applicant.id)}
-                            onChange={() => toggleSelect(applicant.id)}
-                            className="w-4 h-4 rounded border-slate-300 accent-[#003882] cursor-pointer"
+                            checked={allOnPageSelected}
+                            onChange={toggleSelectAll}
+                            className="w-4 h-4 rounded border-black/25 accent-[#3B82F6] cursor-pointer"
                           />
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className="w-8 h-8 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0"
-                              style={{
-                                backgroundColor: avatarColor(
-                                  applicant.displayName,
-                                ),
-                              }}
-                            >
-                              {initials(applicant.displayName)}
-                            </div>
-                            <span className="font-bold text-slate-800">
-                              {applicant.displayName}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {applicant.email || "—"}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {applicant.applicationsCount}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span
-                            className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                              STATUS_PILL[applicant.status] ||
-                              "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {applicant.status}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {formatDate(applicant.createdAt)}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => setViewing(applicant)}
-                              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                            >
-                              <Eye size={13} />
-                              View
-                            </button>
-                            <a
-                              href={`/dashboard/${applicant.profileSlug}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="View public profile"
-                              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer"
-                            >
-                              <ExternalLink size={13} />
-                              Profile
-                            </a>
-                            {applicant.status === "Blocked" ? (
-                              <button
-                                onClick={() => handleUnblock(applicant.id)}
-                                className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                              >
-                                <ShieldCheck size={13} />
-                                Unblock
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => handleBlock(applicant.id)}
-                                className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                              >
-                                <Ban size={13} />
-                                Block
-                              </button>
-                            )}
-                          </div>
-                        </td>
+                        </th>
+                        <SortHeader
+                          label="Applicant"
+                          field="name"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <SortHeader
+                          label="Applications"
+                          field="applicationsCount"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                          Role &amp; Location
+                        </th>
+                        <SortHeader
+                          label="Status"
+                          field="status"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <SortHeader
+                          label="Joined Date"
+                          field="createdAt"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider text-right">
+                          Actions
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {!loading && filtered.length > 0 && (
-              <div className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-500">
-                  {(page - 1) * PAGE_SIZE + 1}-
-                  {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
-                  {filtered.length}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(
-                      (p) =>
-                        p === 1 || p === totalPages || Math.abs(p - page) <= 1,
-                    )
-                    .reduce((acc, p, idx, arr) => {
-                      if (idx > 0 && p - arr[idx - 1] > 1) acc.push("…");
-                      acc.push(p);
-                      return acc;
-                    }, [])
-                    .map((p, idx) =>
-                      p === "…" ? (
-                        <span
-                          key={`ellipsis-${idx}`}
-                          className="w-8 h-8 flex items-center justify-center text-slate-400 text-xs font-bold"
+                    </thead>
+                    <tbody className="divide-y divide-black/8">
+                      {pageRows.map((applicant) => (
+                        <tr
+                          key={applicant.id}
+                          className="hover:bg-[#FCFCFA] transition-colors"
                         >
-                          …
-                        </span>
-                      ) : (
-                        <button
-                          key={p}
-                          onClick={() => setPage(p)}
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold transition cursor-pointer ${
-                            p === page
-                              ? "text-white"
-                              : "text-slate-500 border border-slate-200 hover:bg-slate-50"
-                          }`}
-                          style={p === page ? { backgroundColor: BRAND } : {}}
-                        >
-                          {p}
-                        </button>
-                      ),
-                    )}
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
+                          <td className="px-4 py-3.5">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(applicant.id)}
+                              onChange={() => toggleSelect(applicant.id)}
+                              className="w-4 h-4 rounded border-black/25 accent-[#3B82F6] cursor-pointer"
+                            />
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-full bg-[#000000] text-[#FCFCFA] font-extrabold text-xs flex items-center justify-center shrink-0">
+                                {initials(applicant.displayName)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-extrabold text-[#000000] text-[13.5px] truncate">
+                                  {applicant.displayName}
+                                </p>
+                                <p className="text-[11px] font-medium text-black/45 truncate">
+                                  {applicant.email || "—"}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <RadialAppRing
+                                count={applicant.applicationsCount}
+                                max={metrics.maxApps}
+                              />
+                              <span className="text-[11px] font-bold text-black/45">
+                                {applicant.applicationsCount === 1
+                                  ? "app"
+                                  : "apps"}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {applicant.roles[0] ? (
+                                <span
+                                  className="text-[11px] font-extrabold px-2 py-0.5 rounded-md"
+                                  style={{
+                                    backgroundColor: "#3B82F614",
+                                    color: BRAND_BLUE,
+                                  }}
+                                >
+                                  {applicant.roles[0]}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-black/40">—</span>
+                              )}
+                              {(applicant.city || applicant.country) && (
+                                <span className="text-[11px] font-semibold text-black/50">
+                                  {[applicant.city, applicant.country]
+                                    .filter(Boolean)
+                                    .join(", ")}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${STATUS_PILL[applicant.status] ||
+                                "bg-black/5 text-black/65 border-black/10"
+                                }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[applicant.status] || "bg-black/40"
+                                  }`}
+                              />
+                              {applicant.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs font-semibold text-black/55 tabular-nums">
+                            {formatDate(applicant.createdAt)}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => setViewing(applicant)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer"
+                              >
+                                <Eye size={12} />
+                                Inspect
+                              </button>
+                              <a
+                                href={`/dashboard/${applicant.profileSlug}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="View public profile"
+                                className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-xl border transition cursor-pointer"
+                                style={{
+                                  backgroundColor: "#3B82F614",
+                                  color: BRAND_BLUE,
+                                  borderColor: "#3B82F633",
+                                }}
+                              >
+                                <ExternalLink size={12} />
+                                Profile
+                              </a>
+                              {applicant.status === "Blocked" ? (
+                                <button
+                                  onClick={() => handleUnblock(applicant.id)}
+                                  className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-xl text-emerald-700 bg-emerald-50 border border-emerald-200/80 hover:bg-emerald-100 transition cursor-pointer"
+                                >
+                                  <ShieldCheck size={12} />
+                                  Unblock
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => handleBlock(applicant.id)}
+                                  title="Block applicant"
+                                  className="w-8 h-8 rounded-xl flex items-center justify-center text-rose-600 bg-rose-50 border border-rose-200/80 hover:bg-rose-100 transition cursor-pointer"
+                                >
+                                  <Ban size={13} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            )}
+              )}
+
+              {!loading && filtered.length > 0 && (
+                <div className="px-5 py-3.5 border-t border-black/10 bg-[#FCFCFA] flex items-center justify-between">
+                  <p className="text-xs font-bold text-black/50 tabular-nums">
+                    Showing {(page - 1) * PAGE_SIZE + 1}–
+                    {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
+                    {filtered.length}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      className="w-8 h-8 rounded-xl flex items-center justify-center bg-white border border-black/12 text-black/60 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#000000] transition cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter(
+                        (p) =>
+                          p === 1 || p === totalPages || Math.abs(p - page) <= 1,
+                      )
+                      .reduce((acc, p, idx, arr) => {
+                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push("…");
+                        acc.push(p);
+                        return acc;
+                      }, [])
+                      .map((p, idx) =>
+                        p === "…" ? (
+                          <span
+                            key={`ellipsis-${idx}`}
+                            className="w-8 h-8 flex items-center justify-center text-black/40 text-xs font-extrabold"
+                          >
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={p}
+                            onClick={() => setPage(p)}
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold transition cursor-pointer ${p === page
+                              ? "bg-[#000000] text-[#FCFCFA]"
+                              : "bg-white text-black/65 border border-black/12 hover:border-[#000000]"
+                              }`}
+                          >
+                            {p}
+                          </button>
+                        ),
+                      )}
+                    <button
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      className="w-8 h-8 rounded-xl flex items-center justify-center bg-white border border-black/12 text-black/60 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#000000] transition cursor-pointer"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </main>
@@ -1085,37 +1320,42 @@ export default function AdminApplicantsPage() {
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 
 function ApplicantViewModal({ applicant, onClose, onBlock, onUnblock }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/40 px-4 py-8"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] px-4 py-8"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-3xl border border-black/15 shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-extrabold text-slate-800">
-            {applicant.displayName}'s Applications
+        <div className="px-6 py-4 border-b border-black/10 bg-[#FCFCFA] flex items-center justify-between shrink-0">
+          <h2 className="text-base font-extrabold text-[#000000]">
+            {applicant.displayName}&apos;s Applications
           </h2>
           <div className="flex items-center gap-2">
             <a
               href={`/dashboard/${applicant.profileSlug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl border transition cursor-pointer"
+              style={{
+                backgroundColor: "#3B82F614",
+                color: BRAND_BLUE,
+                borderColor: "#3B82F633",
+              }}
             >
-              <ExternalLink size={13} />
+              <ExternalLink size={12} />
               View profile
             </a>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 transition cursor-pointer"
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-black/55 hover:bg-black/5 transition cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1123,75 +1363,75 @@ function ApplicantViewModal({ applicant, onClose, onBlock, onUnblock }) {
           </div>
         </div>
 
-        <div className="px-6 py-5 overflow-y-auto">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3.5">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-full text-white font-bold text-sm flex items-center justify-center shrink-0"
-                style={{ backgroundColor: avatarColor(applicant.displayName) }}
-              >
+        <div className="px-6 py-5 overflow-y-auto space-y-4">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-black/10 bg-[#FCFCFA] px-4 py-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-[#000000] text-[#FCFCFA] font-extrabold text-sm flex items-center justify-center shrink-0">
                 {initials(applicant.displayName)}
               </div>
-              <div>
-                <p className="font-bold text-slate-800">
+              <div className="min-w-0">
+                <p className="font-extrabold text-[#000000] text-sm truncate">
                   {applicant.displayName}
                 </p>
-                <p className="text-sm text-slate-500 flex items-center gap-1.5">
-                  <Mail size={12} className="text-slate-400" />
+                <p className="text-xs font-medium text-black/55 flex items-center gap-1.5 truncate mt-0.5">
+                  <Mail size={12} style={{ color: BRAND_BLUE }} />
                   {applicant.email || "—"}
                 </p>
               </div>
             </div>
             <span
-              className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                STATUS_PILL[applicant.status] || "bg-slate-100 text-slate-600"
-              }`}
+              className={`text-[10.5px] font-extrabold px-2.5 py-1 rounded-full border shrink-0 ${STATUS_PILL[applicant.status] ||
+                "bg-black/5 text-black/65 border-black/10"
+                }`}
             >
               {applicant.status}
             </span>
           </div>
 
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mt-6 mb-2.5">
-            Applications ({applicant.applicationsList?.length || 0})
-          </p>
+          <div>
+            <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-black/45 mb-2.5">
+              Applications ({applicant.applicationsList?.length || 0})
+            </p>
 
-          {applicant.applicationsList &&
-          applicant.applicationsList.length > 0 ? (
-            <div className="space-y-2">
-              {applicant.applicationsList.map((app) => (
-                <div
-                  key={app.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-3"
-                >
-                  <div>
-                    <p className="font-bold text-slate-800 text-sm">
-                      {app.jobTitle || "Untitled role"}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {app.companyName || "—"} · {formatDate(app.appliedAt)}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                      APPLICATION_STATUS_PILL[app.status] ||
-                      "bg-slate-100 text-slate-600"
-                    }`}
+            {applicant.applicationsList &&
+              applicant.applicationsList.length > 0 ? (
+              <div className="space-y-2">
+                {applicant.applicationsList.map((app) => (
+                  <div
+                    key={app.id}
+                    className="flex items-center justify-between rounded-2xl border border-black/10 bg-[#FCFCFA] px-4 py-3"
                   >
-                    {app.status || "Applied"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-400">No applications yet.</p>
-          )}
+                    <div>
+                      <p className="font-extrabold text-[#000000] text-xs">
+                        {app.jobTitle || "Untitled role"}
+                      </p>
+                      <p className="text-[11px] font-medium text-black/50 mt-0.5">
+                        {app.companyName || "—"} · {formatDate(app.appliedAt)}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full border ${APPLICATION_STATUS_PILL[app.status] ||
+                        "bg-black/5 text-black/65 border-black/10"
+                        }`}
+                    >
+                      {app.status || "Applied"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs font-medium text-black/45">
+                No applications yet.
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
+        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-black/10 bg-[#FCFCFA] shrink-0">
           {applicant.status === "Blocked" ? (
             <button
               onClick={onUnblock}
-              className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
             >
               <ShieldCheck size={14} />
               Unblock applicant
@@ -1199,7 +1439,7 @@ function ApplicantViewModal({ applicant, onClose, onBlock, onUnblock }) {
           ) : (
             <button
               onClick={onBlock}
-              className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
             >
               <Ban size={14} />
               Block applicant

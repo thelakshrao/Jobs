@@ -2,8 +2,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Input, cls } from "./WizardPrimitives";
 
-// Text input with a small suggestion list that appears ONLY while typing.
-// Same look as SearchableSelect (white card, soft border, shadow), opens right under the input.
 function findMatches(options, text, max) {
     const q = text.trim().toLowerCase();
     if (!q) return [];

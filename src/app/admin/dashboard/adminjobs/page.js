@@ -18,8 +18,6 @@ import AdminSidebar, {
   getStoredSidebarCollapsed,
   TOGGLE_EVENT,
 } from "@/adminComponents/AdminSidebar";
-import AdminPageBanner from "@/adminComponents/AdminPageBanner";
-import officeMeetingImg from "@/images/office-meeting-glass.jpg";
 import {
   Search,
   ChevronUp,
@@ -35,17 +33,28 @@ import {
   ExternalLink,
   UserCheck,
   ShieldCheck,
+  Sparkles,
+  Plus,
+  Briefcase,
 } from "lucide-react";
 
-const BRAND = "#003882";
+const BRAND_BLUE = "#3B82F6";
 const PAGE_SIZE = 8;
 
 const STATUS_PILL = {
-  Open: "bg-emerald-50 text-emerald-700",
-  Active: "bg-emerald-50 text-emerald-700",
-  Paused: "bg-amber-50 text-amber-700",
-  Closed: "bg-rose-50 text-rose-600",
-  Draft: "bg-slate-100 text-slate-600",
+  Open: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  Active: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  Paused: "bg-amber-50 text-amber-700 border-amber-200/80",
+  Closed: "bg-rose-50 text-rose-600 border-rose-200/80",
+  Draft: "bg-black/5 text-black/65 border-black/10",
+};
+
+const STATUS_DOT = {
+  Open: "bg-emerald-500",
+  Active: "bg-emerald-500",
+  Paused: "bg-amber-500",
+  Closed: "bg-rose-500",
+  Draft: "bg-black/40",
 };
 
 const STATUS_OPTIONS = ["All Status", "Open", "Draft", "Paused", "Closed"];
@@ -54,25 +63,27 @@ const POSTING_MODE_CONFIG = {
   own: {
     label: "My Company",
     icon: ShieldCheck,
-    pill: "bg-blue-50 text-blue-700",
+    style: { backgroundColor: "#3B82F614", color: BRAND_BLUE },
   },
   external: {
     label: "External",
     icon: ExternalLink,
-    pill: "bg-slate-100 text-slate-700",
+    style: { backgroundColor: "rgba(0,0,0,0.06)", color: "#000000" },
   },
   referral: {
     label: "Referral",
     icon: UserCheck,
-    pill: "bg-slate-100 text-slate-700",
+    style: { backgroundColor: "rgba(0,0,0,0.06)", color: "#000000" },
   },
 };
+
 const POSTING_MODE_OPTIONS = [
   "All Types",
   "My Company",
   "External",
   "Referral",
 ];
+
 const POSTING_MODE_LABEL_TO_KEY = {
   "My Company": "own",
   External: "external",
@@ -86,7 +97,11 @@ function formatDate(dateInput) {
       ? dateInput.toDate()
       : new Date(dateInput);
   if (isNaN(date.getTime())) return "—";
-  return date.toISOString().slice(0, 10);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function dateMs(dateInput) {
@@ -104,16 +119,72 @@ function staffDisplayName(staff) {
   return name || staff.email || "Unknown staff";
 }
 
+function getInitials(name) {
+  const parts = (name || "JA").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function PostingModeBadge({ mode }) {
   const cfg = POSTING_MODE_CONFIG[mode] || POSTING_MODE_CONFIG.own;
   const Icon = cfg.icon;
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${cfg.pill}`}
+      className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-md"
+      style={cfg.style}
     >
-      <Icon size={10} />
+      <Icon size={11} />
       {cfg.label}
     </span>
+  );
+}
+
+function MiniSparkline({ values = [25, 42, 60, 78, 96], color = BRAND_BLUE }) {
+  const labels = ["M", "T", "W", "T", "F"];
+  const max = Math.max(...values, 1);
+  return (
+    <div className="flex items-end gap-1.5 h-12 shrink-0">
+      {values.map((val, idx) => {
+        const isLast = idx === values.length - 1;
+        const heightPct = Math.max(18, Math.round((val / max) * 100));
+        return (
+          <div key={idx} className="flex flex-col items-center gap-1">
+            <div className="w-1.5 h-8 rounded-full bg-black/6 flex items-end overflow-hidden">
+              <div
+                className="w-full rounded-full transition-all"
+                style={{
+                  height: `${heightPct}%`,
+                  backgroundColor: isLast ? color : "rgba(0,0,0,0.14)",
+                }}
+              />
+            </div>
+            <span className="text-[9px] font-bold text-black/35">
+              {labels[idx]}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ApplicantMeter({ count = 0, max = 30 }) {
+  const pct = Math.min(100, Math.round(((count || 0) / Math.max(max, 1)) * 100));
+  return (
+    <div className="flex items-center gap-2.5 min-w-[100px]">
+      <div className="flex-1 h-1.5 rounded-full bg-black/8 overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{
+            width: `${count > 0 ? Math.max(10, pct) : 0}%`,
+            backgroundColor: count > 0 ? BRAND_BLUE : "transparent",
+          }}
+        />
+      </div>
+      <span className="text-xs font-extrabold text-[#000000] tabular-nums w-6 text-right">
+        {count || 0}
+      </span>
+    </div>
   );
 }
 
@@ -125,15 +196,14 @@ function SortHeader({ label, field, sortField, sortDir, onSort }) {
       ? ChevronUp
       : ChevronDown;
   return (
-    <th className="px-5 py-3">
+    <th className="px-4 py-3.5">
       <button
         onClick={() => onSort(field)}
-        className={`flex items-center gap-2.5 uppercase tracking-wide font-bold text-[11px] hover:text-slate-600 transition ${
-          active ? "text-slate-700" : "text-slate-400"
-        }`}
+        className={`flex items-center gap-1.5 uppercase tracking-wider font-extrabold text-[10.5px] transition cursor-pointer ${active ? "text-[#000000]" : "text-black/45 hover:text-[#000000]"
+          }`}
       >
         {label}
-        <Icon size={12} />
+        <Icon size={12} style={{ color: active ? BRAND_BLUE : undefined }} />
       </button>
     </th>
   );
@@ -241,6 +311,31 @@ export default function AdminJobsPage() {
     if (checking) return;
     loadJobs();
   }, [checking]);
+
+  const metrics = useMemo(() => {
+    const total = jobs.length;
+    const ownCount = jobs.filter(
+      (j) => (j.postingMode || "own") === "own",
+    ).length;
+    const externalCount = jobs.filter(
+      (j) => j.postingMode === "external" || j.postingMode === "referral",
+    ).length;
+    const totalApplicants = jobs.reduce(
+      (sum, j) => sum + (Number(j.applicants) || 0),
+      0,
+    );
+    const maxApplicants = Math.max(
+      ...jobs.map((j) => Number(j.applicants) || 0),
+      10,
+    );
+    return {
+      total,
+      ownCount,
+      externalCount,
+      totalApplicants,
+      maxApplicants,
+    };
+  }, [jobs]);
 
   const filtered = useMemo(() => {
     let rows = [...jobs];
@@ -372,8 +467,7 @@ export default function AdminJobsPage() {
     if (selectedIds.length === 0) return;
     if (
       !window.confirm(
-        `Delete ${selectedIds.length} job listing${
-          selectedIds.length > 1 ? "s" : ""
+        `Delete ${selectedIds.length} job listing${selectedIds.length > 1 ? "s" : ""
         }? This cannot be undone.`,
       )
     ) {
@@ -413,8 +507,8 @@ export default function AdminJobsPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-6 h-6 border-2 border-slate-700 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-6 h-6 border-2 border-[#000000] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -423,43 +517,139 @@ export default function AdminJobsPage() {
     pageRows.length > 0 && pageRows.every((j) => selected.has(j.id));
 
   return (
-    <>
+    <div className="min-h-screen bg-[#FCFCFA] text-[#000000]">
       <AdminSidebar />
       <main
-        className={`pt-14 md:pt-0 min-h-screen bg-[#e8eaed] transition-all duration-200 ${
-          collapsed ? "md:ml-20" : "md:ml-60"
-        }`}
+        className={`pt-14 md:pt-0 transition-all duration-200 ${collapsed ? "md:ml-20" : "md:ml-60"
+          }`}
       >
-        <div className="px-4 sm:px-8 py-8">
-          <AdminPageBanner
-            eyebrow="Admin Jobs"
-            title="Admin-posted Jobs"
-            subtitle={
-              loading
-                ? "Loading…"
-                : `${filtered.length} job${filtered.length === 1 ? "" : "s"} posted from the admin panel`
-            }
-            image={officeMeetingImg}
-            imageAlt="Admin team posting a job"
-          />
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#000000] tracking-tight">
+                  Admin-Posted Jobs
+                </h1>
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
+                  style={{ backgroundColor: "#3B82F61A", color: BRAND_BLUE }}
+                >
+                  <Sparkles size={11} />
+                  Staff Curated
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-black/55 font-medium mt-1">
+                Manage jobs created directly by Jobs Abroad staff across
+                company, external, and referral tracks.
+              </p>
+            </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search jobs or companies..."
-                className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882]"
+            <button
+              onClick={() => router.push("/admin/dashboard/admincreatejob")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer self-start"
+            >
+              <Plus size={14} style={{ color: BRAND_BLUE }} />
+              Create Admin Job
+            </button>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Staff-Posted Jobs
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.total}
+                </p>
+                <p className="text-[11px] font-medium text-black/45 mt-1">
+                  Published from admin
+                </p>
+              </div>
+              <div
+                className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#3B82F614", color: BRAND_BLUE }}
+              >
+                <Briefcase size={20} />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  My Company Track
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.ownCount}
+                </p>
+                <p
+                  className="text-[11px] font-semibold mt-1"
+                  style={{ color: BRAND_BLUE }}
+                >
+                  Direct internal roles
+                </p>
+              </div>
+              <MiniSparkline
+                values={[30, 52, 48, 76, 94]}
+                color={BRAND_BLUE}
               />
             </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  External &amp; Referral
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.externalCount}
+                </p>
+                <p className="text-[11px] font-semibold text-emerald-600 mt-1">
+                  Partner &amp; sourced links
+                </p>
+              </div>
+              <MiniSparkline values={[20, 38, 62, 74, 88]} color="#10b981" />
+            </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-black/45">
+                  Total Applicants
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums mt-1.5">
+                  {loading ? "—" : metrics.totalApplicants}
+                </p>
+                <p className="text-[11px] font-medium text-black/45 mt-1">
+                  Across admin listings
+                </p>
+              </div>
+              <MiniSparkline
+                values={[18, 44, 66, 82, 100]}
+                color={BRAND_BLUE}
+              />
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-black/12 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {POSTING_MODE_OPTIONS.map((m) => {
+                const active = modeFilter === m;
+                return (
+                  <button
+                    key={m}
+                    onClick={() => setModeFilter(m)}
+                    className={`px-3.5 py-1.5 text-xs font-extrabold rounded-xl transition cursor-pointer ${active
+                      ? "bg-[#000000] text-[#FCFCFA]"
+                      : "bg-[#FCFCFA] text-black/60 hover:text-[#000000]"
+                      }`}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
+
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882]"
+              className="bg-[#FCFCFA] border border-black/12 rounded-xl px-3.5 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#3B82F6] cursor-pointer self-start sm:self-auto"
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>
@@ -467,32 +657,23 @@ export default function AdminJobsPage() {
                 </option>
               ))}
             </select>
-            <select
-              value={modeFilter}
-              onChange={(e) => setModeFilter(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003882]/20 focus:border-[#003882]"
-            >
-              {POSTING_MODE_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
           </div>
-
           {selected.size > 0 && (
             <div
-              className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 mb-4 border"
-              style={{ backgroundColor: "#eaf1fb", borderColor: "#c7d9f2" }}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 border"
+              style={{
+                backgroundColor: "#3B82F60F",
+                borderColor: "#3B82F638",
+              }}
             >
-              <p className="text-xs font-bold" style={{ color: BRAND }}>
-                {selected.size} selected
+              <p className="text-xs font-extrabold" style={{ color: BRAND_BLUE }}>
+                {selected.size} listing{selected.size > 1 ? "s" : ""} selected
               </p>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleBulkStatus("Open")}
                   disabled={bulkWorking}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 disabled:opacity-50 transition cursor-pointer"
                 >
                   <CheckCircle2 size={13} />
                   Approve
@@ -500,7 +681,7 @@ export default function AdminJobsPage() {
                 <button
                   onClick={() => handleBulkStatus("Closed")}
                   disabled={bulkWorking}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 transition cursor-pointer"
                 >
                   <XCircle size={13} />
                   Close
@@ -508,7 +689,7 @@ export default function AdminJobsPage() {
                 <button
                   onClick={handleBulkDelete}
                   disabled={bulkWorking}
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition cursor-pointer"
                 >
                   <Trash2 size={13} />
                   Delete
@@ -517,229 +698,270 @@ export default function AdminJobsPage() {
                   onClick={() => setSelected(new Set())}
                   disabled={bulkWorking}
                   title="Clear selection"
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-white transition disabled:opacity-50"
+                  className="w-7 h-7 rounded-xl flex items-center justify-center text-black/50 hover:bg-white transition disabled:opacity-50 cursor-pointer"
                 >
                   <X size={14} />
                 </button>
               </div>
             </div>
           )}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#000000]">
+                  Curated Listings
+                </h2>
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-black/6 text-black/65 tabular-nums">
+                  {filtered.length}
+                </span>
+              </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            {loading ? (
-              <div className="p-10 text-center text-sm text-slate-400 font-medium">
-                Loading…
+              <div className="relative w-full sm:w-72">
+                <Search
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black/40"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search jobs or companies..."
+                  className="w-full bg-white border border-black/12 rounded-xl pl-9 pr-3.5 py-2 text-xs font-semibold text-[#000000] placeholder:text-black/40 focus:outline-none focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20"
+                />
               </div>
-            ) : filtered.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-400 font-medium">
-                No admin-posted jobs match your filters.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left border-b border-slate-100">
-                      <th className="px-5 py-3 w-10">
-                        <input
-                          type="checkbox"
-                          checked={allOnPageSelected}
-                          onChange={toggleSelectAll}
-                          className="w-4 h-4 rounded border-slate-300 accent-[#003882]"
-                        />
-                      </th>
-                      <SortHeader
-                        label="Job Title"
-                        field="title"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <SortHeader
-                        label="Company"
-                        field="companyName"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <th className="px-5 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        Posting Type
-                      </th>
-                      <SortHeader
-                        label="Status"
-                        field="status"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <SortHeader
-                        label="Applicants"
-                        field="applicants"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <th className="px-5 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        Posted By
-                      </th>
-                      <SortHeader
-                        label="Posted"
-                        field="createdAt"
-                        sortField={sortField}
-                        sortDir={sortDir}
-                        onSort={handleSort}
-                      />
-                      <th className="px-5 py-3 text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pageRows.map((job) => (
-                      <tr key={job.id} className="hover:bg-slate-50">
-                        <td className="px-5 py-3.5">
+            </div>
+
+            <div className="bg-white rounded-2xl border border-black/12 overflow-hidden">
+              {loading ? (
+                <div className="p-12 text-center text-xs font-bold text-black/45">
+                  Loading admin-posted jobs…
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="p-12 text-center text-xs font-bold text-black/45">
+                  No admin-posted jobs match your filters.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left border-b border-black/10 bg-[#FCFCFA]">
+                        <th className="px-4 py-3.5 w-10">
                           <input
                             type="checkbox"
-                            checked={selected.has(job.id)}
-                            onChange={() => toggleSelect(job.id)}
-                            className="w-4 h-4 rounded border-slate-300 accent-[#003882]"
+                            checked={allOnPageSelected}
+                            onChange={toggleSelectAll}
+                            className="w-4 h-4 rounded border-black/25 accent-[#3B82F6] cursor-pointer"
                           />
-                        </td>
-                        <td className="px-5 py-3.5 font-bold text-slate-800">
-                          {job.title || "Untitled"}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {job.companyName || "—"}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <PostingModeBadge mode={job.postingMode || "own"} />
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span
-                            className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                              STATUS_PILL[job.status] ||
-                              "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {job.status || "—"}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {job.applicants || 0}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {staffDisplayName(staffMap[job.postedByAdminUid])}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-500 font-medium">
-                          {formatDate(job.createdAt)}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() =>
-                                router.push(
-                                  `/admin/dashboard/admincreatejob?draftId=${job.id}`,
-                                )
-                              }
-                              title="Edit"
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-blue-600 bg-blue-50 hover:bg-blue-100 transition"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            {job.status === "Draft" && (
-                              <>
-                                <button
-                                  onClick={() => updateStatus(job.id, "Open")}
-                                  title="Approve"
-                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition"
-                                >
-                                  <CheckCircle2 size={13} />
-                                </button>
-                                <button
-                                  onClick={() => updateStatus(job.id, "Closed")}
-                                  title="Reject"
-                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
-                                >
-                                  <XCircle size={13} />
-                                </button>
-                              </>
-                            )}
-                            <button
-                              onClick={() => handleDelete(job.id)}
-                              title="Delete"
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 bg-slate-100 hover:bg-rose-100 hover:text-rose-600 transition"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
+                        </th>
+                        <SortHeader
+                          label="Job Title"
+                          field="title"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <SortHeader
+                          label="Company"
+                          field="companyName"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                          Posting Type
+                        </th>
+                        <SortHeader
+                          label="Status"
+                          field="status"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <SortHeader
+                          label="Applicants"
+                          field="applicants"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                          Posted By
+                        </th>
+                        <SortHeader
+                          label="Posted"
+                          field="createdAt"
+                          sortField={sortField}
+                          sortDir={sortDir}
+                          onSort={handleSort}
+                        />
+                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider text-right">
+                          Actions
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {!loading && filtered.length > 0 && (
-              <div className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-500">
-                  {(page - 1) * PAGE_SIZE + 1}-
-                  {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
-                  {filtered.length}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(
-                      (p) =>
-                        p === 1 || p === totalPages || Math.abs(p - page) <= 1,
-                    )
-                    .reduce((acc, p, idx, arr) => {
-                      if (idx > 0 && p - arr[idx - 1] > 1) acc.push("…");
-                      acc.push(p);
-                      return acc;
-                    }, [])
-                    .map((p, idx) =>
-                      p === "…" ? (
-                        <span
-                          key={`ellipsis-${idx}`}
-                          className="w-8 h-8 flex items-center justify-center text-slate-400 text-xs font-bold"
+                    </thead>
+                    <tbody className="divide-y divide-black/8">
+                      {pageRows.map((job) => (
+                        <tr
+                          key={job.id}
+                          className="hover:bg-[#FCFCFA] transition-colors"
                         >
-                          …
-                        </span>
-                      ) : (
-                        <button
-                          key={p}
-                          onClick={() => setPage(p)}
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold transition ${
-                            p === page
-                              ? "text-white"
-                              : "text-slate-500 border border-slate-200 hover:bg-slate-50"
-                          }`}
-                          style={p === page ? { backgroundColor: BRAND } : {}}
-                        >
-                          {p}
-                        </button>
-                      ),
-                    )}
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
+                          <td className="px-4 py-3.5">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(job.id)}
+                              onChange={() => toggleSelect(job.id)}
+                              className="w-4 h-4 rounded border-black/25 accent-[#3B82F6] cursor-pointer"
+                            />
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-xl bg-[#000000] text-[#FCFCFA] font-extrabold text-xs flex items-center justify-center shrink-0">
+                                {getInitials(job.title || job.companyName)}
+                              </div>
+                              <p className="font-extrabold text-[#000000] text-[13.5px]">
+                                {job.title || "Untitled"}
+                              </p>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs font-bold text-black/70">
+                            {job.companyName || "—"}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <PostingModeBadge mode={job.postingMode || "own"} />
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${STATUS_PILL[job.status] ||
+                                "bg-black/5 text-black/65 border-black/10"
+                                }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[job.status] || "bg-black/40"
+                                  }`}
+                              />
+                              {job.status || "—"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <ApplicantMeter
+                              count={job.applicants || 0}
+                              max={metrics.maxApplicants}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 text-xs font-semibold text-black/65">
+                            {staffDisplayName(staffMap[job.postedByAdminUid])}
+                          </td>
+                          <td className="px-4 py-3.5 text-xs font-semibold text-black/55 tabular-nums">
+                            {formatDate(job.createdAt)}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() =>
+                                  router.push(
+                                    `/admin/dashboard/admincreatejob?draftId=${job.id}`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer"
+                              >
+                                <Pencil size={11} />
+                                Edit
+                              </button>
+                              {job.status === "Draft" && (
+                                <>
+                                  <button
+                                    onClick={() => updateStatus(job.id, "Open")}
+                                    title="Approve"
+                                    className="w-8 h-8 rounded-xl flex items-center justify-center text-emerald-700 bg-emerald-50 border border-emerald-200/80 hover:bg-emerald-100 transition cursor-pointer"
+                                  >
+                                    <CheckCircle2 size={14} />
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      updateStatus(job.id, "Closed")
+                                    }
+                                    title="Reject"
+                                    className="w-8 h-8 rounded-xl flex items-center justify-center text-rose-600 bg-rose-50 border border-rose-200/80 hover:bg-rose-100 transition cursor-pointer"
+                                  >
+                                    <XCircle size={14} />
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                onClick={() => handleDelete(job.id)}
+                                title="Delete"
+                                className="w-8 h-8 rounded-xl flex items-center justify-center text-black/55 bg-[#FCFCFA] border border-black/12 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            )}
+              )}
+
+              {!loading && filtered.length > 0 && (
+                <div className="px-5 py-3.5 border-t border-black/10 bg-[#FCFCFA] flex items-center justify-between">
+                  <p className="text-xs font-bold text-black/50 tabular-nums">
+                    Showing {(page - 1) * PAGE_SIZE + 1}–
+                    {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
+                    {filtered.length}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      className="w-8 h-8 rounded-xl flex items-center justify-center bg-white border border-black/12 text-black/60 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#000000] transition cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter(
+                        (p) =>
+                          p === 1 || p === totalPages || Math.abs(p - page) <= 1,
+                      )
+                      .reduce((acc, p, idx, arr) => {
+                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push("…");
+                        acc.push(p);
+                        return acc;
+                      }, [])
+                      .map((p, idx) =>
+                        p === "…" ? (
+                          <span
+                            key={`ellipsis-${idx}`}
+                            className="w-8 h-8 flex items-center justify-center text-black/40 text-xs font-extrabold"
+                          >
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={p}
+                            onClick={() => setPage(p)}
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold transition cursor-pointer ${p === page
+                              ? "bg-[#000000] text-[#FCFCFA]"
+                              : "bg-white text-black/65 border border-black/12 hover:border-[#000000]"
+                              }`}
+                          >
+                            {p}
+                          </button>
+                        ),
+                      )}
+                    <button
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      className="w-8 h-8 rounded-xl flex items-center justify-center bg-white border border-black/12 text-black/60 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#000000] transition cursor-pointer"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </main>
-    </>
+    </div>
   );
 }

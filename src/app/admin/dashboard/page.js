@@ -3,8 +3,6 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { auth, db } from "@/lib/firebase";
 import { signOut } from "firebase/auth";
-import AdminPageBanner from "@/adminComponents/AdminPageBanner";
-import teamPresentingImg from "@/images/team-presenting.jpg";
 import {
   doc,
   getDoc,
@@ -32,23 +30,41 @@ import {
   X,
   ArrowRight,
   Search,
-  CalendarDays,
+  Bell,
+  Mail,
   SearchX,
+  ChevronDown,
+  TrendingUp,
 } from "lucide-react";
 
-const BRAND = "#003882";
-const BRAND_TINT = "#eaf1fb";
+const BRAND_BLUE = "#3B82F6";
+const LAST_SEEN_KEY = "adminLastSeenActivityMs";
 
-const STATUS_PILL = {
-  Open: "bg-emerald-50 text-emerald-700",
-  Active: "bg-emerald-50 text-emerald-700",
-  Paused: "bg-amber-50 text-amber-700",
-  Closed: "bg-rose-50 text-rose-600",
-  Draft: "bg-slate-100 text-slate-600",
+const STATUS_STYLE = {
+  Open: {
+    pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
+    dot: "bg-emerald-500",
+  },
+  Active: {
+    pill: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
+    dot: "bg-emerald-500",
+  },
+  Paused: {
+    pill: "bg-amber-50 text-amber-700 border-amber-200/70",
+    dot: "bg-amber-500",
+  },
+  Closed: {
+    pill: "bg-rose-50 text-rose-600 border-rose-200/70",
+    dot: "bg-rose-500",
+  },
+  Draft: {
+    pill: "bg-black/5 text-black/70 border-black/10",
+    dot: "bg-black/40",
+  },
 };
 
 const ACTIVITY_FETCH_LIMIT = 30;
-const ACTIVITY_CARD_LIMIT = 10;
+const ACTIVITY_CARD_LIMIT = 8;
 
 function timeAgo(dateInput) {
   if (!dateInput) return "";
@@ -72,27 +88,26 @@ function eventTimeMs(time) {
     : new Date(time).getTime();
 }
 
+function getInitials(name) {
+  if (!name) return "JA";
+  const parts = name.trim().split(" ").filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function ActivityIcon({ type }) {
   const isJob = type === "job";
   return (
-    <div
-      className="relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 z-10 bg-white"
-      style={{ boxShadow: `0 0 0 1px ${BRAND_TINT}` }}
-    >
-      <div
-        className="w-full h-full rounded-xl flex items-center justify-center"
-        style={{ backgroundColor: BRAND_TINT }}
-      >
-        {isJob ? (
-          <Briefcase size={14} style={{ color: BRAND }} />
-        ) : (
-          <UserPlus size={14} style={{ color: BRAND }} />
-        )}
-      </div>
+    <div className="relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 z-10 bg-[#FCFCFA] border border-black/10">
+      {isJob ? (
+        <Briefcase size={15} style={{ color: BRAND_BLUE }} />
+      ) : (
+        <UserPlus size={15} className="text-[#000000]" />
+      )}
       {isJob && (
         <span
           className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full flex items-center justify-center ring-2 ring-white"
-          style={{ backgroundColor: BRAND }}
+          style={{ backgroundColor: BRAND_BLUE }}
         >
           <Plus size={8} strokeWidth={3} className="text-white" />
         </span>
@@ -103,19 +118,16 @@ function ActivityIcon({ type }) {
 
 function ActivityRow({ event, showConnector }) {
   return (
-    <div className="relative px-5 py-4 flex gap-3">
+    <div className="relative px-5 py-3.5 flex gap-3.5 hover:bg-[#FCFCFA] transition-colors">
       {showConnector && (
-        <span
-          className="absolute left-9.5 top-13 bottom-0 w-px"
-          style={{ backgroundColor: "#e2e8f0" }}
-        />
+        <span className="absolute left-[37px] top-12 bottom-0 w-px bg-black/10" />
       )}
       <ActivityIcon type={event.type} />
-      <div className="min-w-0 pt-0.5">
-        <p className="text-sm font-semibold text-slate-700 leading-snug">
+      <div className="min-w-0 pt-0.5 flex-1">
+        <p className="text-[13px] font-semibold text-[#000000] leading-snug">
           {event.text}
         </p>
-        <p className="text-[11px] text-slate-400 font-medium mt-1 flex items-center gap-1">
+        <p className="text-[11px] text-black/45 font-semibold mt-1 flex items-center gap-1">
           <Clock size={10} />
           {timeAgo(event.time)}
         </p>
@@ -127,28 +139,33 @@ function ActivityRow({ event, showConnector }) {
 function ActivityModal({ events, onClose }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/40 px-4 py-8"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/45 backdrop-blur-xs px-4 py-8"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-3xl border border-black/15 shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <h2 className="text-sm font-extrabold text-slate-900">
-            All Activity
-          </h2>
+        <div className="px-6 py-4 border-b border-black/10 flex items-center justify-between shrink-0 bg-[#FCFCFA]">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-extrabold text-[#000000]">
+              All Platform Activity
+            </h2>
+            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#000000] text-[#FCFCFA]">
+              {events.length}
+            </span>
+          </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-black/50 hover:bg-black/5 hover:text-[#000000] transition cursor-pointer"
             aria-label="Close"
           >
             <X size={16} />
           </button>
         </div>
-        <div className="divide-y divide-slate-100 overflow-y-auto">
+        <div className="divide-y divide-black/6 overflow-y-auto">
           {events.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-400 font-medium">
+            <div className="p-10 text-center text-sm text-black/45 font-medium">
               No activity yet.
             </div>
           ) : (
@@ -182,10 +199,14 @@ export default function AdminDashboardPage() {
   const [recentJobs, setRecentJobs] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
   const [showActivityModal, setShowActivityModal] = useState(false);
+  const [lastSeenActivityMs, setLastSeenActivityMs] = useState(0);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     setCollapsed(getStoredSidebarCollapsed());
+    const storedSeen = Number(localStorage.getItem(LAST_SEEN_KEY) || 0);
+    if (!Number.isNaN(storedSeen)) setLastSeenActivityMs(storedSeen);
+
     const handler = () => setCollapsed(getStoredSidebarCollapsed());
     window.addEventListener(TOGGLE_EVENT, handler);
     return () => window.removeEventListener(TOGGLE_EVENT, handler);
@@ -204,7 +225,10 @@ export default function AdminDashboardPage() {
           router.replace("/admin");
           return;
         }
-        setStaffData(snap.data());
+        setStaffData({
+          ...snap.data(),
+          email: snap.data().email || user.email,
+        });
         setChecking(false);
       } catch (err) {
         console.error(err);
@@ -291,9 +315,8 @@ export default function AdminDashboardPage() {
           return {
             type: "application",
             id: d.id,
-            text: `${data.applicantName || "Someone"} applied to ${
-              data.jobTitle || "a job"
-            } at ${data.companyName || "a company"}`,
+            text: `${data.applicantName || "Someone"} applied to ${data.jobTitle || "a job"
+              } at ${data.companyName || "a company"}`,
             time: data.appliedAt,
           };
         });
@@ -309,9 +332,8 @@ export default function AdminDashboardPage() {
           return {
             type: "job",
             id: d.id,
-            text: `${data.companyName || "An employer"} posted a new job: ${
-              data.title || "Untitled"
-            }`,
+            text: `${data.companyName || "An employer"} posted a new job: ${data.title || "Untitled"
+              }`,
             time: data.createdAt,
           };
         });
@@ -332,9 +354,32 @@ export default function AdminDashboardPage() {
     loadData();
   }, [checking]);
 
+  const latestActivityMs = useMemo(() => {
+    if (recentActivity.length === 0) return 0;
+    return eventTimeMs(recentActivity[0].time);
+  }, [recentActivity]);
+
+  const hasUnreadActivity = latestActivityMs > lastSeenActivityMs;
+
+  const handleOpenActivity = () => {
+    if (latestActivityMs > 0) {
+      setLastSeenActivityMs(latestActivityMs);
+      localStorage.setItem(LAST_SEEN_KEY, String(latestActivityMs));
+    }
+    setShowActivityModal(true);
+  };
+
+  const greetingLabel = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  }, []);
+
   const todayLabel = useMemo(
     () =>
       new Date().toLocaleDateString("en-GB", {
+        weekday: "short",
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -354,8 +399,8 @@ export default function AdminDashboardPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-6 h-6 border-2 border-slate-700 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+        <div className="w-7 h-7 border-[3px] border-black/15 border-t-[#3B82F6] rounded-full animate-spin" />
       </div>
     );
   }
@@ -365,188 +410,311 @@ export default function AdminDashboardPage() {
       label: "Total Jobs",
       value: stats.totalJobs,
       icon: Briefcase,
-      note: "across all employers",
-      tint: "#eaf1fb",
-      fg: "#003882",
+      note: "Across all employers",
     },
     {
       label: "Total Applicants",
       value: stats.totalApplicants,
       icon: Users,
-      note: "registered job seekers",
-      tint: "#eafbf3",
-      fg: "#0a8f5b",
+      note: "Registered job seekers",
     },
     {
       label: "Total Employers",
       value: stats.totalEmployers,
       icon: Building2,
-      note: "registered companies",
-      tint: "#fbf0ea",
-      fg: "#c2591a",
+      note: "Verified companies",
     },
     {
       label: "Draft Jobs",
       value: stats.draftJobs,
       icon: FileEdit,
-      note: "not yet published",
-      tint: "#f4eafb",
-      fg: "#7a2bb5",
+      note: "Pending publication",
     },
   ];
 
   const activityForCard = recentActivity.slice(0, ACTIVITY_CARD_LIMIT);
+  const firstName = staffData?.name?.split(" ")[0] || "Admin";
 
   return (
     <>
       <AdminSidebar />
       <main
-        className={`pt-14 md:pt-0 min-h-screen bg-[#e8eaed] transition-all duration-200 ${
-          collapsed ? "md:ml-20" : "md:ml-60"
-        }`}
+        className={`pt-14 md:pt-0 min-h-screen bg-[#FCFCFA] text-[#000000] transition-all duration-200 ${collapsed ? "md:ml-20" : "md:ml-60"
+          }`}
       >
-        <div className="px-4 sm:px-8 py-6 sm:py-8">
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
-            <div className="relative w-full sm:max-w-xs">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-              />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search recent jobs..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition"
-                style={{ "--tw-ring-color": `${BRAND}33` }}
-              />
-            </div>
-            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-              <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-slate-500 bg-white border border-slate-200 rounded-xl px-3 py-2.5 whitespace-nowrap">
-                <CalendarDays size={14} />
-                {todayLabel}
-              </div>
-            </div>
+        <header className="sticky top-14 md:top-0 z-30 bg-[#FCFCFA]/90 backdrop-blur-md border-b border-black/8 px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="relative w-full max-w-md">
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black/40 pointer-events-none"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search jobs, employers, or departments..."
+              className="w-full pl-10 pr-4 py-2 rounded-full border border-black/12 bg-white text-xs sm:text-sm font-medium text-[#000000] placeholder:text-black/40 focus:outline-none focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20 transition"
+            />
           </div>
 
-          <AdminPageBanner
-            eyebrow={todayLabel}
-            title={`Welcome back, ${staffData?.name?.split(" ")[0] || "Admin"} 👋`}
-            subtitle="Here's what's happening with your job portal today."
-            image={teamPresentingImg}
-            imageAlt="Team reviewing hiring progress"
-          />
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
-            {statCards.map(({ label, value, icon: Icon, note, tint, fg }) => (
-              <div
-                key={label}
-                className="group relative bg-white rounded-2xl px-4 sm:px-5 py-4 sm:py-5 border border-slate-200/80 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 overflow-hidden"
-              >
-                <div
-                  className="absolute top-0 left-0 right-0 h-1"
-                  style={{ backgroundColor: fg }}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenActivity}
+              title={
+                hasUnreadActivity
+                  ? "New Activity Notifications"
+                  : "All caught up"
+              }
+              className="relative w-9 h-9 rounded-full bg-white border border-black/12 flex items-center justify-center text-[#000000] hover:border-black/30 transition cursor-pointer"
+            >
+              <Bell size={16} />
+              {hasUnreadActivity && (
+                <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white"
+                  style={{ backgroundColor: BRAND_BLUE }}
                 />
-                <div className="flex items-center justify-between mb-3">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
-                    style={{ backgroundColor: tint }}
-                  >
-                    <Icon size={18} style={{ color: fg }} />
-                  </div>
-                </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {loadingStats ? "—" : value.toLocaleString()}
-                </p>
-                <p className="text-xs font-semibold text-slate-500 mt-1">
-                  {label}
-                </p>
-                <p className="text-[11px] text-slate-400 font-medium">{note}</p>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/admin/dashboard/mailbox")}
+              title="Internal Team Mailbox"
+              className="relative w-9 h-9 rounded-full bg-white border border-black/12 flex items-center justify-center text-[#000000] hover:border-[#3B82F6] hover:text-[#3B82F6] transition cursor-pointer"
+            >
+              <Mail size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.push("/admin/dashboard/settings")}
+              className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white border border-black/12 hover:border-black/25 transition cursor-pointer"
+            >
+              <div
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-extrabold text-white shrink-0"
+                style={{ backgroundColor: BRAND_BLUE }}
+              >
+                {getInitials(staffData?.name)}
               </div>
-            ))}
+              <div className="hidden sm:block text-left">
+                <p className="text-xs font-extrabold text-[#000000] leading-tight">
+                  {staffData?.name || "Admin"}
+                </p>
+                <p className="text-[10px] font-medium text-black/50 leading-tight">
+                  {staffData?.email || staffData?.employee_id || "Staff"}
+                </p>
+              </div>
+              <ChevronDown
+                size={13}
+                className="hidden sm:block text-black/45 ml-0.5"
+              />
+            </button>
+          </div>
+        </header>
+
+        <div className="px-4 sm:px-8 py-6 sm:py-7 max-w-[1440px] mx-auto space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-widest text-black/45">
+                {todayLabel}
+              </p>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#000000] tracking-tight mt-0.5">
+                Dashboard
+              </h1>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <h2 className="text-sm font-extrabold text-slate-900 whitespace-nowrap">
-                  Recent Job Listings
-                </h2>
+          <section
+            className="relative rounded-3xl border border-black/12 p-5 sm:p-7 overflow-hidden shadow-xs"
+            style={{
+              background:
+                "linear-gradient(135deg, #FFFFFF 0%, #FCFCFA 58%, rgba(59,130,246,0.14) 100%)",
+            }}
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+              <div className="flex items-center gap-4">
+                <div className="relative w-14 h-14 rounded-full bg-[#FCFCFA] border-2 border-[#3B82F6] flex items-center justify-center shrink-0 shadow-xs">
+                  <span className="text-lg font-extrabold tracking-tight text-[#000000]">
+                    {getInitials(staffData?.name)}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#000000] tracking-tight">
+                      {greetingLabel}, {firstName}
+                    </h2>
+                    <span
+                      className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: "#3B82F61A",
+                        color: BRAND_BLUE,
+                      }}
+                    >
+                      <TrendingUp size={11} />
+                      Live Operations
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-black/60 font-medium mt-0.5">
+                    Here&apos;s what&apos;s happening across Jobs Abroad today.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 self-start md:self-auto">
+                <button
+                  type="button"
+                  onClick={() => router.push("/admin/dashboard/admincreatejob")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer"
+                >
+                  <Plus size={14} />
+                  Create Job
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push("/admin/dashboard/jobs")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-black/15 text-[#000000] text-xs font-extrabold hover:bg-[#FCFCFA] transition cursor-pointer"
+                >
+                  View All Jobs
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {statCards.map(({ label, value, icon: Icon, note }) => (
+                <div
+                  key={label}
+                  className="bg-white/95 backdrop-blur-xs rounded-2xl p-4 sm:p-5 border border-black/10 hover:border-[#3B82F6]/50 transition-all"
+                >
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <div
+                      className="w-7 h-7 rounded-lg flex items-center justify-center"
+                      style={{ backgroundColor: "#3B82F61A" }}
+                    >
+                      <Icon size={14} style={{ color: BRAND_BLUE }} />
+                    </div>
+                    <span className="text-xs font-bold text-black/65">
+                      {label}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-[#000000] tabular-nums tracking-tight">
+                      {loadingStats ? "—" : value.toLocaleString()}
+                    </p>
+                  </div>
+                  <p className="text-[11px] font-medium text-black/45 mt-1">
+                    {note}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+            <div className="lg:col-span-2 bg-white rounded-3xl border border-black/12 overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-black/8 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-sm font-extrabold text-[#000000]">
+                    Recent Job Listings
+                  </h2>
+                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#000000] text-[#FCFCFA]">
+                    {filteredJobs.length}
+                  </span>
+                </div>
                 {search && (
-                  <span className="text-[11px] font-semibold text-slate-400 truncate">
-                    {filteredJobs.length} match
-                    {filteredJobs.length === 1 ? "" : "es"} for "{search}"
+                  <span className="text-[11px] font-semibold text-black/50 truncate">
+                    Matching &ldquo;{search}&rdquo;
                   </span>
                 )}
               </div>
+
               {loadingStats ? (
-                <div className="p-8 text-center text-sm text-slate-400 font-medium">
-                  Loading…
+                <div className="p-10 text-center text-sm text-black/45 font-medium">
+                  Loading listings…
                 </div>
               ) : recentJobs.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-400 font-medium">
+                <div className="p-10 text-center text-sm text-black/45 font-medium">
                   No jobs posted yet.
                 </div>
               ) : filteredJobs.length === 0 ? (
-                <div className="p-8 flex flex-col items-center text-center gap-2">
-                  <SearchX size={20} className="text-slate-300" />
-                  <p className="text-sm text-slate-400 font-medium">
-                    No jobs match "{search}".
+                <div className="p-10 flex flex-col items-center text-center gap-2">
+                  <SearchX size={22} className="text-black/30" />
+                  <p className="text-sm text-black/50 font-medium">
+                    No jobs match &ldquo;{search}&rdquo;.
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto flex-1">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-[11px] font-bold text-slate-400 uppercase tracking-wide">
-                        <th className="px-5 py-3">Job Title</th>
-                        <th className="px-5 py-3">Employer</th>
-                        <th className="px-5 py-3 hidden sm:table-cell">
+                      <tr className="text-left text-[11px] font-extrabold text-black/45 uppercase tracking-wider border-b border-black/6 bg-[#FCFCFA]">
+                        <th className="px-6 py-3">Job &amp; Employer</th>
+                        <th className="px-4 py-3 hidden sm:table-cell">
                           Department
                         </th>
-                        <th className="px-5 py-3">Status</th>
-                        <th className="px-5 py-3">Applicants</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-6 py-3 text-right">Applicants</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredJobs.map((job) => (
-                        <tr
-                          key={job.id}
-                          className="hover:bg-slate-50 transition-colors"
-                        >
-                          <td className="px-5 py-3.5 font-bold text-slate-800 whitespace-nowrap">
-                            {job.title || "Untitled"}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-500 font-medium whitespace-nowrap">
-                            {job.companyName || "—"}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-500 font-medium hidden sm:table-cell whitespace-nowrap">
-                            {job.department || "—"}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <span
-                              className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
-                                STATUS_PILL[job.status] ||
-                                "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {job.status || "—"}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-500 font-medium">
-                            {job.applicants || 0}
-                          </td>
-                        </tr>
-                      ))}
+                    <tbody className="divide-y divide-black/6">
+                      {filteredJobs.map((job) => {
+                        const statusCfg = STATUS_STYLE[job.status] || {
+                          pill: "bg-black/5 text-black/70 border-black/10",
+                          dot: "bg-black/40",
+                        };
+                        return (
+                          <tr
+                            key={job.id}
+                            onClick={() =>
+                              router.push("/admin/dashboard/jobs")
+                            }
+                            className="hover:bg-[#FCFCFA] transition-colors cursor-pointer"
+                          >
+                            <td className="px-6 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-xl bg-[#000000] text-[#FCFCFA] flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                                  {getInitials(job.companyName || job.title)}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-extrabold text-[#000000] truncate">
+                                    {job.title || "Untitled"}
+                                  </p>
+                                  <p className="text-xs font-medium text-black/50 truncate">
+                                    {job.companyName || "—"}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-xs font-semibold text-black/60 hidden sm:table-cell whitespace-nowrap">
+                              {job.department || "General"}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-full border whitespace-nowrap ${statusCfg.pill}`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`}
+                                />
+                                {job.status || "—"}
+                              </span>
+                            </td>
+                            <td className="px-6 py-3.5 text-right font-extrabold text-[#000000] tabular-nums">
+                              {job.applicants || 0}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
-              <div className="mt-auto px-5 py-3 border-t border-slate-100">
+
+              <div className="mt-auto px-6 py-3 border-t border-black/8 bg-[#FCFCFA]">
                 <button
                   onClick={() => router.push("/admin/dashboard/jobs")}
-                  className="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-1.5 rounded-lg hover:bg-slate-50 transition cursor-pointer"
-                  style={{ color: BRAND }}
+                  className="w-full flex items-center justify-center gap-1.5 text-xs font-extrabold py-1.5 rounded-xl hover:bg-black/5 transition cursor-pointer"
+                  style={{ color: BRAND_BLUE }}
                 >
                   See all jobs
                   <ArrowRight size={13} />
@@ -554,22 +722,29 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-100">
-                <h2 className="text-sm font-extrabold text-slate-900">
+            <div className="bg-white rounded-3xl border border-black/12 overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-black/8 flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-[#000000]">
                   Recent Activity
                 </h2>
+                <span
+                  className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: "#3B82F61A", color: BRAND_BLUE }}
+                >
+                  Live
+                </span>
               </div>
+
               {loadingStats ? (
-                <div className="p-8 text-center text-sm text-slate-400 font-medium">
-                  Loading…
+                <div className="p-10 text-center text-sm text-black/45 font-medium flex-1 flex items-center justify-center">
+                  Loading activity…
                 </div>
               ) : activityForCard.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-400 font-medium">
+                <div className="p-10 text-center text-sm text-black/45 font-medium flex-1 flex items-center justify-center">
                   No recent activity.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 max-h-105 overflow-y-auto">
+                <div className="divide-y divide-black/6 flex-1 flex flex-col justify-between">
                   {activityForCard.map((event, i) => (
                     <ActivityRow
                       key={`${event.type}-${event.id}`}
@@ -579,12 +754,13 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               )}
-              <div className="mt-auto px-5 py-3 border-t border-slate-100">
+
+              <div className="mt-auto px-6 py-3 border-t border-black/8 bg-[#FCFCFA]">
                 <button
-                  onClick={() => setShowActivityModal(true)}
+                  onClick={handleOpenActivity}
                   disabled={recentActivity.length === 0}
-                  className="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-1.5 rounded-lg hover:bg-slate-50 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ color: BRAND }}
+                  className="w-full flex items-center justify-center gap-1.5 text-xs font-extrabold py-1.5 rounded-xl hover:bg-black/5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ color: BRAND_BLUE }}
                 >
                   See all activity
                   <ArrowRight size={13} />
