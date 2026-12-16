@@ -1,7 +1,7 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
 import {
-  MapPin, Briefcase, DollarSign, Bookmark, BookmarkCheck,
+  MapPin, Briefcase, Banknote, Bookmark, BookmarkCheck,
   Share2, Link2, Check, ExternalLink,
 } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
@@ -149,7 +149,7 @@ export default function JobDetail({ job, isSaved, onSaveToggle, userData = null,
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3.5 text-xs font-bold text-[#4A4A48]">
           {(job.type || job.jobType) && <span className="flex items-center gap-1.5"><Briefcase size={13} className="text-black shrink-0" />{job.type || job.jobType}</span>}
           {location && <span className="flex items-center gap-1.5"><MapPin size={13} className="text-black shrink-0" />{location}</span>}
-          <span className="flex items-center gap-1 text-black"><DollarSign size={13} className="text-black shrink-0" />{formatSalary(job)}</span>
+          <span className="flex items-center gap-1.5 text-black"><Banknote size={13} className="text-black shrink-0" />{formatSalary(job)}</span>
         </div>
 
         {job.postingMode === "referral" && job.referralContactName && (

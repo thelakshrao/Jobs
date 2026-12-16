@@ -21,7 +21,7 @@ function formatSalary(job) {
   return null;
 }
 
-function timeAgo(dateStr) {
+export function timeAgo(dateStr) {
   if (!dateStr) return null;
   const date =
     typeof dateStr?.toDate === "function"
