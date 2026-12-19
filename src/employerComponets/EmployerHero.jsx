@@ -7,7 +7,6 @@ import { auth } from "@/lib/firebase";
 import { getEmployerDestination } from "@/lib/employerRouting";
 import EmployerAuthModal from "@/employerComponets/EmployerAuthModal";
 import emphero from "@/images/emphero.jpg";
-import empHero1 from "@/images/emphero1.jpg";
 
 const container = {
   hidden: {},
@@ -259,17 +258,12 @@ export default function EmployerHero() {
 
                 <div className="flex items-center justify-between pt-0.5 sm:pt-1">
                   <div className="flex items-center gap-3">
-                    <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-black/10 shrink-0">
-                      <Image
-                        src={empHero1}
-                        alt="Mr. Jagdeep Sir"
-                        fill
-                        className="object-cover"
-                      />
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#141414] text-white border border-black/10 shrink-0 flex items-center justify-center font-bold text-sm sm:text-base">
+                      J
                     </div>
                     <div>
                       <p className="text-[12.5px] sm:text-[13.5px] font-bold text-[#141414] leading-tight m-0">
-                        Mr. Jagdeep Singh
+                        JD
                       </p>
                       <p className="text-[11px] sm:text-[11.5px] text-[#141414]/55 m-0">
                         Founder, Jobs Abroad
