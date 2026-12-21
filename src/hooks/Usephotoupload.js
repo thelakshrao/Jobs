@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { doc, setDoc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { api } from "@/lib/apiClient";
 
 export function usePhotoUpload(setForm) {
   const [uploading, setUploading] = useState(false);
@@ -9,8 +7,8 @@ export function usePhotoUpload(setForm) {
 
   const upload = async (file) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please pick an image (JPG, PNG, etc.)");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please pick a JPG, PNG or WEBP image");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -21,15 +19,15 @@ export function usePhotoUpload(setForm) {
     setError("");
     setUploading(true);
     try {
-      const url = await uploadToCloudinary(file);
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "photo");
+      const { url } = await api("/api/upload", { method: "POST", body: fd });
+      await api("/api/profile", { method: "PATCH", body: JSON.stringify({ photoURL: url }) });
       setForm((prev) => ({ ...prev, photoURL: url }));
-      const user = auth.currentUser;
-      if (user) {
-        await setDoc(doc(db, "users", user.uid), { photoURL: url }, { merge: true });
-      }
     } catch (e) {
       console.error(e);
-      setError("Upload failed — please try again.");
+      setError(e.message || "Upload failed — please try again.");
     } finally {
       setUploading(false);
     }

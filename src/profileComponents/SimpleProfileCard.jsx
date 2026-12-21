@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
+import { uploadPhotoFile as uploadPhoto } from "@/lib/uploads";
 import {
   IoCameraOutline,
   IoLocationOutline,
@@ -19,20 +19,6 @@ import {
 } from "react-icons/io5";
 import { BLUE, BLUE_BG } from "./shared";
 
-const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
-async function uploadPhoto(file) {
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("upload_preset", UPLOAD_PRESET);
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-    { method: "POST", body: fd }
-  );
-  if (!res.ok) throw new Error("Upload failed");
-  return (await res.json()).secure_url;
-}
 
 function InfoRow({ icon, label, value }) {
   if (!value) return null;
@@ -156,11 +142,7 @@ export default function SimpleProfileCard({
   const saveEmployers = async (updated) => {
     setEmployers(updated);
     if (uid) {
-      await setDoc(
-        doc(db, "users", uid),
-        { simpleEmployers: updated },
-        { merge: true }
-      );
+      await api("/api/profile", { method: "PATCH", body: JSON.stringify({ simpleEmployers: updated }) });
     }
     if (onUpdate) onUpdate({ simpleEmployers: updated });
   };
@@ -189,7 +171,7 @@ export default function SimpleProfileCard({
     try {
       const url = await uploadPhoto(file);
       if (uid)
-        await setDoc(doc(db, "users", uid), { photoURL: url }, { merge: true });
+        await api("/api/profile", { method: "PATCH", body: JSON.stringify({ photoURL: url }) });
       if (onUpdate) onUpdate({ photoURL: url });
     } catch { }
     setPhotoUploading(false);

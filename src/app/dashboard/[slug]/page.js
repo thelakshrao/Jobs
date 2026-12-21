@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { Briefcase } from "lucide-react";
 import { IoPencilOutline, IoCloseOutline } from "react-icons/io5";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import {
   DEFAULT_PROFILE,
   DEFAULT_ABOUT,
@@ -124,30 +124,18 @@ export default function ProfileSlugPage() {
   useEffect(() => {
     if (!slug) return;
 
-    const load = async (me) => {
+    const load = async () => {
       try {
-        const slugSnap = await getDoc(doc(db, "slugs", slug));
-        const target = slugSnap.data()?.uid;
-        const [snap, viewerSnap] = await Promise.all([
-          target && getDoc(doc(db, "users", target)),
-          me && me !== target && getDoc(doc(db, "users", me)),
-        ]);
-        if (!snap?.exists()) return setStatus("notFound");
-
-        const d = snap.data();
-        const v = viewerSnap?.data?.() || {};
-        setProfile({ ...DEFAULT_PROFILE, ...d });
-        setAbout({ ...DEFAULT_ABOUT, ...d.about });
-        setExperiences(d.experiences || []);
-        setEducations(d.educations || []);
-        setProjects(d.projects || []);
-        setResumeURL(d.resumeURL || d.resume?.url || "");
-        setIds({ profileUid: target, uid: me === target ? me : null });
-        setViewer({
-          owner: me === target,
-          loggedIn: !!me,
-          employer: v.role === "employer" || v.userType === "employer" || !!v.companyId,
-        });
+        const d = await api(`/api/profile/${encodeURIComponent(slug)}`);
+        const p = d.profile;
+        setProfile({ ...DEFAULT_PROFILE, ...p });
+        setAbout({ ...DEFAULT_ABOUT, ...p.about });
+        setExperiences(p.experiences || []);
+        setEducations(p.educations || []);
+        setProjects(p.projects || []);
+        setResumeURL(p.resumeURL || p.resume?.url || "");
+        setIds({ profileUid: d.profileUid, uid: d.viewer.owner ? d.uid : null });
+        setViewer(d.viewer);
         setStatus("ok");
       } catch (err) {
         console.error("Error loading profile:", err);
@@ -157,7 +145,7 @@ export default function ProfileSlugPage() {
 
     const unsub = onAuthStateChanged(auth, (user) => {
       unsub();
-      load(user?.uid || null);
+      load();
     });
     return () => unsub();
   }, [slug]);

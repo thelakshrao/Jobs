@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { api } from "@/lib/apiClient";
 
 export function useAssignSlug(user, profile, setProfile) {
   useEffect(() => {
@@ -6,12 +7,7 @@ export function useAssignSlug(user, profile, setProfile) {
 
     async function assign() {
       try {
-        const res = await fetch("/api/assign-slug", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ uid: user.uid, email: user.email }),
-        });
-        const data = await res.json();
+        const data = await api("/api/assign-slug", { method: "POST" });
         if (data.slug) {
           setProfile((p) => ({ ...p, slug: data.slug }));
         }

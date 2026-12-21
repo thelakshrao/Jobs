@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/authServer";
 import { parseBlobUrl, signedUrl, ownsResume } from "@/lib/azureBlob";
 
 // GET /api/resume-link?url=<resume url>  ->  { url: short-lived link }
-// Allowed for the owner, for admins, and for the company that received the application.
+// Allowed for: the owner, staff, recruiters (employers), and the company that got the application.
 export async function GET(req) {
     const user = await requireUser(req);
     if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -23,6 +23,9 @@ export async function GET(req) {
         if (!allowed) {
             const r = await query(
                 `select (exists(select 1 from admin_team where account_id = $1)
+              or (exists(select 1 from employers where account_id = $1)
+                  and (exists(select 1 from applicants where resume_url = $2)
+                       or exists(select 1 from job_applications where resume_url = $2)))
               or exists(select 1
                           from job_applications ja
                           join companies c on c.id = ja.company_id

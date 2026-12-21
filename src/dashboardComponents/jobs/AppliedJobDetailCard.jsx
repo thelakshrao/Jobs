@@ -27,8 +27,8 @@ const BLACK_BTN = "bg-black text-white border border-black hover:bg-white hover:
 function stageStates(app) {
     const status = app.status || "Applied";
     const viewed = !!(app.applicationViewedAt || app.resumeViewedAt || app.profileViewedAt);
-    const rejected = status === "Rejected" ? (app.interviewingAt ? 3 : 2) : null;
-    const current = { Hired: 4, Interviewing: 3, Shortlisted: 2 }[status] ?? rejected ?? (viewed ? 1 : 0);
+    const rejected = status === "Rejected" ? (app.interviewingAt || app.interviewAt ? 3 : 2) : null;
+    const current = { Hired: 4, Interviewing: 3, Interview: 3, Shortlisted: 2 }[status] ?? rejected ?? (viewed ? 1 : 0);
     return STAGES.map((_, i) =>
         status === "Hired" ? "done" : i === rejected ? "rejected" : i < current ? "done" : i === current ? (rejected !== null ? "done" : "active") : "pending"
     );
@@ -40,8 +40,8 @@ function stageDate(app, key) {
         {
             applied: app.appliedAt,
             viewed: app.applicationViewedAt || app.resumeViewedAt || app.profileViewedAt,
-            shortlist: app.shortlistedAt || when("Shortlisted", "Interviewing", "Hired"),
-            interview: app.interviewingAt || when("Interviewing", "Hired"),
+            shortlist: app.shortlistedAt || when("Shortlisted", "Interview", "Interviewing", "Hired"),
+            interview: app.interviewingAt || app.interviewAt || when("Interview", "Interviewing", "Hired"),
             hired: app.hiredAt || when("Hired"),
         }[key] ?? null
     );

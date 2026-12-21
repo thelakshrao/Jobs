@@ -2,8 +2,7 @@
 
 import { Fragment, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import {
     IoPencilOutline, IoCheckmarkOutline, IoLocationOutline, IoMailOutline,
     IoCallOutline, IoLogoLinkedin, IoLogoGithub, IoGlobeOutline, IoLogoTwitter,
@@ -16,7 +15,7 @@ import {
     NativeSelect, StreamField, KeywordPicker, PhoneField, LocationField, RolePicker,
 } from "./shared";
 import { getStrength } from "./ProfileStrength";
-import { uploadResumePdf } from "@/lib/cloudinary";
+import { uploadResumeFile as uploadResumePdf } from "@/lib/uploads";
 import { getSummary } from "@/lib/Computecompleteditems";
 import { usePhotoUpload } from "@/hooks/Usephotoupload";
 import { SKILL_GROUPS, norm, findSkill, displayName, groupOf, suggestSkills } from "@/lib/skills";
@@ -213,7 +212,7 @@ export default function ResumeCenterCard({
         setSaving(true);
         setErr("");
         try {
-            await setDoc(doc(db, "users", uid), payload, { merge: true });
+            await api("/api/profile", { method: "PATCH", body: JSON.stringify(payload) });
             return true;
         } catch {
             setErr("Couldn't save your changes. Check your connection and try again.");
@@ -368,7 +367,19 @@ export default function ResumeCenterCard({
         }
     };
 
-    const openResume = () => !onAuthRequired?.() && window.open(resume.url, "_blank", "noopener");
+    const openResumeFile = async () => {
+        const w = window.open("", "_blank");
+        if (w) w.opener = null;
+        try {
+            const r = await api(`/api/resume-link?url=${encodeURIComponent(resume.url)}`);
+            if (w) w.location.href = r.url;
+            else window.open(r.url, "_blank");
+        } catch {
+            w?.close();
+            setErr("Could not open the resume.");
+        }
+    };
+    const openResume = () => !onAuthRequired?.() && openResumeFile();
     const message = () => !onAuthRequired?.() && router.push(`/employer/messages?applicant=${profileUid}`);
 
     const buttons = (onSave, onCancel, disabled) => (
@@ -735,7 +746,7 @@ export default function ResumeCenterCard({
                         </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                        <a href={resume.url} target="_blank" rel="noreferrer" className={BTN_LIGHT}><IoOpenOutline size={12} /> View</a>
+                        <button type="button" onClick={openResumeFile} className={BTN_LIGHT}><IoOpenOutline size={12} /> View</button>
                         <IconBtn Icon={IoTrashOutline} label="Delete resume" danger onClick={removePdf} />
                     </div>
                 </div>

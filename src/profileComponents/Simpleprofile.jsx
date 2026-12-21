@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useMemo, useRef } from "react";
-import { doc, setDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
+import { uploadPhotoFile as uploadPhoto } from "@/lib/uploads";
 import {
   IoCameraOutline,
   IoAddOutline,
@@ -12,20 +13,6 @@ import {
 import { BLUE, BLUE_BG } from "./shared";
 import { COUNTRY_CODES, PhoneInput, getSalaryOptions } from "./locale-utils";
 
-const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
-async function uploadPhoto(file) {
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("upload_preset", UPLOAD_PRESET);
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-    { method: "POST", body: fd },
-  );
-  if (!res.ok) throw new Error("Upload failed");
-  return (await res.json()).secure_url;
-}
 
 const EDUCATION_OPTIONS = [
   "10th Pass",
@@ -118,7 +105,7 @@ export default function SimpleProfile({ onComplete }) {
     setUploading(true);
     try {
       setPhotoURL(await uploadPhoto(file));
-    } catch {}
+    } catch { }
     setUploading(false);
   };
 
@@ -155,7 +142,7 @@ export default function SimpleProfile({ onComplete }) {
           phone: e.phone ? `${e.phoneCountryCode || "+91"} ${e.phone}` : "",
         })),
     };
-    await setDoc(doc(db, "users", user.uid), data, { merge: true });
+    await api("/api/profile", { method: "PATCH", body: JSON.stringify(data) });
     setSaving(false);
     if (onComplete) onComplete(data);
   };

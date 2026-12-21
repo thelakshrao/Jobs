@@ -36,7 +36,7 @@ export function shapeProfile(a, acc, uid) {
         ...old,
         uid,
         email: acc.email,
-        phone: pick(acc.phone, old.phone),
+        phone: String(old.phone || "").startsWith("+") ? old.phone : pick(acc.phone, old.phone),
         name: pick(a.full_name, old.name),
         title: pick(a.headline, old.title),
         bio: pick(a.bio, old.bio),
@@ -45,7 +45,10 @@ export function shapeProfile(a, acc, uid) {
         country: pick(a.country, old.country),
         location: pick(a.location, old.location),
         photoURL: pick(a.photo_url, old.photoURL),
-        resumeURL: pick(a.resume_url, old.resumeURL),
+        resumeURL: has(a.resume_url) ? a.resume_url : "",
+        resume: has(a.resume_url)
+            ? { name: old.resume?.name || "Resume.pdf", size: old.resume?.size, url: a.resume_url }
+            : null,
         slug: pick(a.slug, old.slug),
         profileType: pick(a.profile_type, old.profileType),
         linkedin: pick(a.linkedin_url, old.linkedin),

@@ -1,14 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
 import { DEFAULT_PROFILE, DEFAULT_ABOUT } from "@/profileComponents/shared";
 import OnboardingModal from "@/profileComponents/OnboardingModal";
 import SimpleProfile from "@/profileComponents/Simpleprofile";
-import { setDoc } from "firebase/firestore";
-import { generateUniqueSlug, reserveSlug } from "@/lib/generateSlug";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -26,8 +24,8 @@ export default function ProfilePage() {
       }
 
       setUid(fu.uid);
-      const snap = await getDoc(doc(db, "users", fu.uid));
-      const data = snap.exists() ? snap.data() : null;
+      const me = await api("/api/me");
+      const data = me.profile;
       const slug = data?.slug;
       const onboardingDone = data?.about?.onboardingDone;
 
@@ -43,8 +41,7 @@ export default function ProfilePage() {
       }
 
       if (!slug) {
-        const newSlug = await generateUniqueSlug(fu.email);
-        await reserveSlug(newSlug, fu.uid);
+        const { slug: newSlug } = await api("/api/assign-slug", { method: "POST" });
         router.replace(`/dashboard/${newSlug}`);
         return;
       }
@@ -56,7 +53,7 @@ export default function ProfilePage() {
 
   const saveToDb = async (uid, data) => {
     if (!uid) return;
-    await setDoc(doc(db, "users", uid), data, { merge: true });
+    await api("/api/profile", { method: "PATCH", body: JSON.stringify(data) });
   };
 
   const handleOnboardingSelect = async (level) => {
@@ -74,24 +71,14 @@ export default function ProfilePage() {
     setShowOnboarding(false);
     await saveToDb(uid, { about: updatedAbout });
 
-    const { auth: firebaseAuth } = await import("@/lib/firebase");
-    const email = firebaseAuth.currentUser?.email;
-    if (email) {
-      const newSlug = await generateUniqueSlug(email);
-      await reserveSlug(newSlug, uid);
-      router.replace(`/dashboard/${newSlug}`);
-    }
+    const { slug: newSlug } = await api("/api/assign-slug", { method: "POST" });
+    router.replace(`/dashboard/${newSlug}`);
   };
 
   const handleSimpleProfileComplete = async (data) => {
     setShowSimpleProfile(false);
-    const { auth: firebaseAuth } = await import("@/lib/firebase");
-    const email = firebaseAuth.currentUser?.email;
-    if (email) {
-      const newSlug = await generateUniqueSlug(email);
-      await reserveSlug(newSlug, uid);
-      router.replace(`/dashboard/${newSlug}`);
-    }
+    const { slug: newSlug } = await api("/api/assign-slug", { method: "POST" });
+    router.replace(`/dashboard/${newSlug}`);
   };
 
   if (loading) return null;
