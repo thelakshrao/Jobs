@@ -43,3 +43,5 @@ next-env.d.ts
 # private files, never commit these
 serviceAccountKey.json
 /backup/serviceAccountKey.json
+backup/
+*.zip

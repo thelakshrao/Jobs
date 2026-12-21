@@ -2,15 +2,18 @@ import { BlobServiceClient, BlobSASPermissions } from "@azure/storage-blob";
 import { query } from "@/lib/azureDb";
 
 const g = globalThis;
-const service =
-    g.__azureBlobService ??
-    (g.__azureBlobService = BlobServiceClient.fromConnectionString(
-        process.env.AZURE_STORAGE_CONNECTION_STRING,
-    ));
+function getService() {
+    if (!g.__azureBlobService) {
+        const cs = process.env.AZURE_STORAGE_CONNECTION_STRING;
+        if (!cs) throw new Error("AZURE_STORAGE_CONNECTION_STRING is not set");
+        g.__azureBlobService = BlobServiceClient.fromConnectionString(cs);
+    }
+    return g.__azureBlobService;
+}
 
 // Saves a file and returns its plain blob URL.
 export async function uploadBuffer(container, name, buffer, contentType) {
-    const blob = service.getContainerClient(container).getBlockBlobClient(name);
+    const blob = getService().getContainerClient(container).getBlockBlobClient(name);
     await blob.uploadData(buffer, { blobHTTPHeaders: { blobContentType: contentType } });
     return blob.url;
 }
@@ -19,7 +22,7 @@ export async function uploadBuffer(container, name, buffer, contentType) {
 export function parseBlobUrl(url) {
     try {
         const u = new URL(url);
-        if (u.host !== `${service.accountName}.blob.core.windows.net`) return null;
+        if (u.host !== `${getService().accountName}.blob.core.windows.net`) return null;
         const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
         if (parts.length < 2) return null;
         return { container: parts[0], name: parts.slice(1).join("/") };
@@ -30,7 +33,7 @@ export function parseBlobUrl(url) {
 
 // Short-lived read link for a private file.
 export async function signedUrl(container, name, minutes = 15) {
-    const blob = service.getContainerClient(container).getBlobClient(name);
+    const blob = getService().getContainerClient(container).getBlobClient(name);
     return blob.generateSasUrl({
         permissions: BlobSASPermissions.parse("r"),
         expiresOn: new Date(Date.now() + minutes * 60 * 1000),
