@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { db, auth } from "@/lib/firebase";
-import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { Briefcase, X } from "lucide-react";
 import JobCard from "@/dashboardComponents/jobs/JobCard";
 import JobDetail from "@/dashboardComponents/jobs/JobDetail";
@@ -171,35 +171,36 @@ export default function DashboardHome() {
       const today = new Date().toISOString().split("T")[0];
       setAuthed(!!user);
       try {
-        const [jobsSnap, savedSnap, userSnap] = await Promise.all([
-          getDocs(query(collection(db, "jobs"), where("status", "==", "Open"))),
-          user && getDocs(query(collection(db, "savedJobs"), where("applicantUid", "==", user.uid))),
-          user && getDoc(doc(db, "users", user.uid)),
+        const [jobsRes, me] = await Promise.all([
+          fetch("/api/jobs").then((r) => r.json()),
+          user ? api("/api/me") : null,
         ]);
 
-        const loaded = jobsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((j) => isLive(j, today));
+        const loaded = (jobsRes.jobs || []).filter((j) => isLive(j, today));
         setJobs(loaded);
         setSelectedJob(loaded[0] || null);
-        if (savedSnap) setSavedJobs(savedSnap.docs.map((d) => d.data().jobId));
 
-        if (userSnap?.exists()) {
-          const data = userSnap.data();
-          const exps = data.experiences || [];
-          setUserProfile(data);
-          setExperiences(exps);
-          setSimpleEmployers(data.simpleEmployers || []);
-          setStrengthPercent(
-            getStrength(
-              computeCompletedItems({
-                profile: data,
-                about: data.about || {},
-                experiences: exps,
-                educations: data.educations || [],
-                projects: data.projects || [],
-                resumeURL: data.resumeURL || data.resume?.url || data.resumeUrl || "",
-              })
-            )
-          );
+        if (me) {
+          setSavedJobs(me.savedJobIds || []);
+          const data = me.profile;
+          if (data) {
+            const exps = data.experiences || [];
+            setUserProfile(data);
+            setExperiences(exps);
+            setSimpleEmployers(data.simpleEmployers || []);
+            setStrengthPercent(
+              getStrength(
+                computeCompletedItems({
+                  profile: data,
+                  about: data.about || {},
+                  experiences: exps,
+                  educations: data.educations || [],
+                  projects: data.projects || [],
+                  resumeURL: data.resumeURL || data.resume?.url || data.resumeUrl || "",
+                })
+              )
+            );
+          }
         }
       } catch (err) {
         console.error(err);

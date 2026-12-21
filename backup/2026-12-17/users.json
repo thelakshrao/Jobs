@@ -1,0 +1,665 @@
+[
+  {
+    "_id": "50OHzTrBjOWRJX1jhrArFGEoFTR2",
+    "createdAt": "2026-12-13T13:21:35.000Z",
+    "phone": "",
+    "name": "diviya vedic",
+    "email": "diviyavedic@gmail.com",
+    "lastLoginAt": "2026-12-13T13:27:21.956Z"
+  },
+  {
+    "_id": "59xpDJ0lHpehIXgS2zgCxu8C40w2",
+    "name": "Sophie ",
+    "email": "sophienwani@yahoo.com",
+    "phone": "+2349028756742",
+    "createdAt": "2026-06-20T14:19:29.848Z"
+  },
+  {
+    "_id": "7DYpAUlE19fzDSchntx3dN5XC9s1",
+    "name": "Amandeep kaur Dhaliwal ",
+    "email": "navamandeep92@gmail.com",
+    "phone": "7427780989",
+    "createdAt": "2026-10-26T17:35:47.443Z"
+  },
+  {
+    "_id": "BSwwQVd704bXzDt3ACvlQND9KZ02",
+    "name": "Huma Tahir",
+    "email": "humasimba@hotmail.com",
+    "phone": "6478794418",
+    "createdAt": "2026-10-03T21:34:03.012Z",
+    "about": {
+      "lookingForRoles": [],
+      "languages": "",
+      "description": "",
+      "onboardingDone": true,
+      "availability": "",
+      "isFresher": false,
+      "experience": "",
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "jobPreferences": "",
+      "skills": [],
+      "educationLevel": "graduate",
+      "hasFreelanceExp": false,
+      "currentRole": "",
+      "expectedSalary": ""
+    },
+    "slug": "humasimba"
+  },
+  {
+    "_id": "BePo44CATibGGHYBQa9MUPJz5PE2",
+    "createdAt": "2026-11-27T16:09:56.393Z"
+  },
+  {
+    "_id": "CMZCATF85WOUcaIufQy6mYovuhP2",
+    "name": "OLUWAGBEMIGA SOGO OLANREWAJU ",
+    "email": "shoglaw119@gmail.com",
+    "phone": "+2348100044900",
+    "createdAt": "2026-05-21T21:17:09.097Z",
+    "about": {
+      "jobPreferences": "",
+      "skills": [],
+      "languages": "",
+      "educationLevel": "graduate",
+      "description": "",
+      "onboardingDone": true,
+      "currentRole": "",
+      "availability": "",
+      "expectedSalary": "",
+      "experience": ""
+    }
+  },
+  {
+    "_id": "CUgfrGHJoiSUEzHNJxx8Of9PGL72",
+    "createdAt": "2026-08-25T04:38:42.233Z",
+    "phone": "",
+    "name": "diviya vedic",
+    "email": "diviyavedic@gmail.com"
+  },
+  {
+    "_id": "DpW4jJPE5nRzPlgPBUIOU8nkoEk1",
+    "lastLoginAt": "2026-09-08T10:08:45.173Z",
+    "phone": "",
+    "name": "KRITIKA GUPTA",
+    "email": "kritikag726@gmail.com",
+    "createdAt": "2026-09-08T10:08:44.000Z"
+  },
+  {
+    "_id": "HBwULiumbgSBOtSWLUqdiIBC5Wi1",
+    "email": "betterkamsy@yahoo.com",
+    "createdAt": "2026-05-23T18:32:51.733Z",
+    "photoURL": "https://res.cloudinary.com/dgo5cnl6t/image/upload/v1779561407/oq04tabdjzh74wbnxj8a.jpg",
+    "profileType": "simple",
+    "phone": "+2348038683316",
+    "name": "Ezema obinna chinedum ",
+    "about": {
+      "education": "Graduate",
+      "educationLevel": "simple",
+      "onboardingDone": true,
+      "expectedSalary": "₹25,000–40,000/mo",
+      "experience": "5+ years"
+    },
+    "bio": "",
+    "location": "Nigeria",
+    "title": "Driver ",
+    "simpleEmployers": []
+  },
+  {
+    "_id": "HvcR3w3P41Nd3W7O5Fs8XavDg7C3",
+    "lastLoginAt": "2026-10-01T19:28:32.312Z",
+    "phone": "",
+    "name": "Umair Mahar",
+    "email": "umairmahar049@gmail.com",
+    "createdAt": "2026-10-01T19:28:30.000Z"
+  },
+  {
+    "_id": "IqPreAYcoEOSabGlnQYosgyTL3l2",
+    "createdAt": "2026-12-11T05:25:18.444Z",
+    "phone": "",
+    "name": "Rakesh Yadav",
+    "email": "ry896178@gmail.com"
+  },
+  {
+    "_id": "KcgV6kJ1yBZ69FP3XZfEDkS3rz23",
+    "name": "Taiwo Falohun",
+    "email": "theproducer.me@gmail.com",
+    "phone": "+2348037547701",
+    "createdAt": "2026-05-30T21:18:34.888Z",
+    "about": {
+      "jobPreferences": "",
+      "skills": [],
+      "languages": "",
+      "educationLevel": "graduate",
+      "description": "",
+      "onboardingDone": true,
+      "currentRole": "",
+      "availability": "",
+      "expectedSalary": "",
+      "experience": ""
+    },
+    "slug": "theproducerme"
+  },
+  {
+    "_id": "NElsaupobFf7rUuLa67sO2lVcEk2",
+    "name": "Paul Hanson ",
+    "email": "hanson1404.PH@gmail.com",
+    "phone": "+2348063485002",
+    "createdAt": "2026-12-04T21:52:12.861Z",
+    "about": {
+      "lookingForRoles": [],
+      "languages": "",
+      "description": "",
+      "onboardingDone": true,
+      "availability": "",
+      "isFresher": false,
+      "experience": "",
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "jobPreferences": "",
+      "skills": [],
+      "educationLevel": "graduate",
+      "hasFreelanceExp": false,
+      "currentRole": "",
+      "expectedSalary": ""
+    },
+    "slug": "hanson1404ph",
+    "resume": {
+      "size": 775179,
+      "name": "PAUL NWOKOMA HANSON  COVER LETTER.pdf",
+      "url": "https://res.cloudinary.com/dgo5cnl6t/raw/upload/v1796421496/ix3g0smyftxgts0ywbug.pdf"
+    }
+  },
+  {
+    "_id": "P4ubdiJxNggwyUJGWnQI2OpRjCG3",
+    "email": "coolsunnyguy@yahoo.com",
+    "createdAt": "2026-05-30T14:23:29.981Z",
+    "photoURL": "",
+    "profileType": "simple",
+    "phone": "9855178669",
+    "name": "sunny",
+    "about": {
+      "education": "Diploma",
+      "educationLevel": "simple",
+      "onboardingDone": true,
+      "expectedSalary": "₹15,000–25,000/mo",
+      "experience": "Less than 1 year"
+    },
+    "bio": "",
+    "location": "delhi",
+    "title": "fork lift operator",
+    "simpleEmployers": [],
+    "slug": "coolsunnyguy"
+  },
+  {
+    "_id": "Qd1skYEPC6Vmp96DO9I4JqyLAVi2",
+    "lastLoginAt": "2026-09-25T11:29:44.152Z",
+    "phone": "",
+    "name": "Gideon mansah",
+    "email": "gideonmansah455@gmail.com",
+    "createdAt": "2026-09-25T11:29:44.000Z"
+  },
+  {
+    "_id": "QjmDuyRdbPQ96JpBbmPg4aQSFSF2",
+    "phone": "w3rw3r",
+    "name": "w3r3r",
+    "createdAt": "2026-07-20T18:15:32.278Z",
+    "email": "w3rw3r2@FSD.com"
+  },
+  {
+    "_id": "R4rXKfl59BOoTbe16tqG61rmAM53",
+    "photoURL": "",
+    "profileType": "simple",
+    "phone": "+91 9350812705",
+    "name": "gfgf",
+    "about": {
+      "education": "Diploma",
+      "educationLevel": "simple",
+      "onboardingDone": true,
+      "expectedSalary": "Open to discuss",
+      "experience": "3 years"
+    },
+    "bio": "rrre",
+    "location": "rgr",
+    "title": "grg",
+    "simpleEmployers": [],
+    "slug": "ry8961781",
+    "createdAt": "2026-11-27T16:09:57.779Z"
+  },
+  {
+    "_id": "RUbATR59UCT4FV2lfSTnn0FOOrO2",
+    "createdAt": "2026-11-09T09:08:47.744Z",
+    "phone": "",
+    "name": "Techswd Techswd",
+    "email": "techswd@gmail.com",
+    "about": {
+      "lookingForRoles": [],
+      "languages": "",
+      "description": "",
+      "onboardingDone": true,
+      "availability": "",
+      "isFresher": false,
+      "experience": "",
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "jobPreferences": "",
+      "skills": [],
+      "educationLevel": "graduate",
+      "hasFreelanceExp": false,
+      "currentRole": "",
+      "expectedSalary": ""
+    },
+    "slug": "techswd"
+  },
+  {
+    "_id": "S88IU64EGvRXb8SDqKOEOl13Pum1",
+    "lastLoginAt": "2026-09-18T01:14:43.441Z",
+    "phone": "",
+    "name": "Brendan Fox",
+    "email": "brendanjfox04@gmail.com",
+    "createdAt": "2026-09-18T01:14:43.000Z"
+  },
+  {
+    "_id": "UrBUAIEvweX3FraBOtKKgmeMUDa2",
+    "createdAt": "2026-11-27T16:09:58.459Z"
+  },
+  {
+    "_id": "WQcF5IkowJQRyCqCka6IV507ey32",
+    "phone": "",
+    "name": "Sukhpal Singh",
+    "email": "sukhpalsinghs40@gmail.com",
+    "lastLoginAt": "2026-09-19T02:03:28.165Z",
+    "createdAt": "2026-09-19T02:03:18.000Z"
+  },
+  {
+    "_id": "dpFC6zPfAiUpJySB3TRL8ZC6ePw2",
+    "phone": "",
+    "name": "Wash Lane",
+    "email": "washlane11@gmail.com",
+    "createdAt": "2026-09-06T13:06:24.000Z",
+    "lastLoginAt": "2026-12-12T13:51:40.596Z"
+  },
+  {
+    "_id": "fahAS2ro9dSS2ULTbm1VSzwPnik2",
+    "name": "Prashobh Karadan",
+    "email": "kprashobh87@gmail.com",
+    "phone": "85753122",
+    "createdAt": "2026-11-18T11:08:59.654Z",
+    "about": {
+      "lookingForRoles": [],
+      "languages": "",
+      "description": "",
+      "onboardingDone": true,
+      "availability": "",
+      "isFresher": false,
+      "experience": "",
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "jobPreferences": "",
+      "skills": [],
+      "educationLevel": "graduate",
+      "hasFreelanceExp": false,
+      "currentRole": "",
+      "expectedSalary": ""
+    },
+    "slug": "kprashobh87"
+  },
+  {
+    "_id": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "name": "Lakshay Yadav",
+    "email": "raolaksh6@gmail.com",
+    "github": "https://github.com/thelakshrao",
+    "twitter": "",
+    "portfolio": "",
+    "bio": "Aspiring Software Engineer with strong frontend expertise in React.js and full-stack development experience. Built and deployed live client websites and scalable RESTful APIs. Solved 250+ LeetCode problems including Hard-level challenges. Passionate about clean code, performance optimization, and building impactful user-focused products.",
+    "linkedin": "https://www.linkedin.com/in/lakahayyadav/",
+    "title": "Full Stack Developer",
+    "openToWork": true,
+    "gender": "Male",
+    "educations": [
+      {
+        "type": "Bachelor's Degree",
+        "institution": "Manav Rachna International Institute of Research and Studies, Faridabad",
+        "stream": "Computer Science",
+        "startYear": "2021",
+        "endYear": "2025",
+        "percentage": "7.51"
+      }
+    ],
+    "slug": "raolaksh6",
+    "isFresher": true,
+    "photoURL": "https://res.cloudinary.com/dgo5cnl6t/image/upload/v1782537666/nu7saj7agx6rpzn0rjho.jpg",
+    "countryCode": "+91",
+    "country": "India",
+    "state": "Haryana",
+    "city": "Jakhal",
+    "experiences": [
+      {
+        "title": "Full Stack Developer",
+        "company": "The Jobs Abroad",
+        "location": "Remote",
+        "startDate": "2026-01",
+        "endDate": "2001-01",
+        "current": true,
+        "description": "• Developed a production job marketplace with Next.js 16, React 19, JavaScript, Firebase (Firestore, Auth), and Tailwind CSS: 3 role-based portals (jobseeker, employer, admin) across 32 routes and 11 Firestore collections.\n• ImplementedsecureauthenticationandauthorizationwithOAuth2.0(Googlesign-inviaFirebaseAuth)androle-basedaccesscontrol across all portals.\n• Built the employer hiring workflow (posting, applicant tracking, shortlisting) with a 5-stage pipeline, a jobseeker profile system (resume upload, skills tagging, 8-point strength meter), and real-time recruiter–applicant messaging.\n"
+      },
+      {
+        "title": "Full Stack Web Developer",
+        "company": "Washlane",
+        "location": "Gurgaon",
+        "startDate": "2025-12",
+        "endDate": "2026-08",
+        "current": false,
+        "description": "• Engineeredanon-demandlaundrybookingplatforminproduction:5-stepguidedorderflow,8servicecategorieswith30priceditems, express vs. standard pricing, and OpenStreetMap address autocomplete.\n• Added live order tracking on Firestore real-time listeners across a 5-stage lifecycle, an admin dashboard, and secure email-OTP login via EmailJS.\n• Cut initial load time by 40% via lazy loading and route-level code splitting; mobile-first React/Tailwind UI."
+      }
+    ],
+    "projects": [
+      {
+        "name": "School ERP",
+        "link": "smartkidsedu.co.in",
+        "github": "https://github.com/thelakshrao/smartkidserp",
+        "year": "2026",
+        "tech": "Next.js 16, Firebase Firestore, and Firebase Auth (OAuth 2.0)",
+        "isFreelance": true,
+        "description": "• Architected a school ERP with Next.js 16, Firebase Firestore, and Firebase Auth (OAuth 2.0): 4 user roles (admin, teacher, student, parent) across 10+ modules – attendance, timetable, fees, exams, grades, assignments, gallery.\n• Implemented fee tracking with partial-payment history, an admin audit"
+      }
+    ],
+    "resumeURL": "https://res.cloudinary.com/dgo5cnl6t/raw/upload/v1796912478/Lakshay__s_CV_3_hqmkir.pdf",
+    "resume": {
+      "size": 42290,
+      "name": "Lakshay__s_CV (3).pdf",
+      "url": "https://res.cloudinary.com/dgo5cnl6t/raw/upload/v1796912478/Lakshay__s_CV_3_hqmkir.pdf"
+    },
+    "showPhotoToRecruiters": true,
+    "location": "Jakhal, Haryana, India",
+    "createdAt": "2026-12-11T05:34:01.426Z",
+    "phone": "9350812705",
+    "preferredCountries": "",
+    "openToRelocate": false,
+    "hasPassport": false,
+    "about": {
+      "educationLevel": "graduate",
+      "onboardingDone": true,
+      "jobPreferences": "Any Location",
+      "availability": "Immediately",
+      "expectedSalary": "₹8 – 12 LPA",
+      "languages": [
+        "English",
+        "Hindi"
+      ],
+      "lookingForRoles": [
+        "Software Developer",
+        "Frontend Developer",
+        "Web Developer",
+        "Java Developer",
+        "React Developer",
+        "Full Stack Developer",
+        "Backend Developer",
+        "Data Analyst",
+        "UI/UX Designer",
+        "Python Developer"
+      ],
+      "hasFreelanceExp": false,
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "experience": "1+ year",
+      "isFresher": false,
+      "skills": [
+        "JavaScript",
+        "Java",
+        "Python",
+        "C++",
+        "OOP",
+        "React.js",
+        "Tailwind CSS",
+        "HTML",
+        "CSS",
+        "Node.js",
+        "Express.js",
+        "next.js",
+        "c",
+        "firebase",
+        "MySQL",
+        "communication"
+      ],
+      "targetRole": "Full Stack Developer",
+      "currentRole": "Full Stack Developer",
+      "description": "Aspiring Software Engineer with strong frontend expertise in React.js and full-stack development experience. Built and deployed live client websites and scalable RESTful APIs. Solved 250+ LeetCode problems including Hard-level challenges. Passionate about clean code, performance optimization, and building impactful user-focused products."
+    },
+    "lastLoginAt": "2026-12-16T12:01:06.998Z"
+  },
+  {
+    "_id": "jYHBge5OBpWBFjJSiCydq8zwsUn1",
+    "email": "chukwudieleko@gmail.com",
+    "phone": "08037175092",
+    "createdAt": "2026-06-01T02:11:56.519Z",
+    "photoURL": "https://res.cloudinary.com/dgo5cnl6t/image/upload/v1780281482/d4zypbub0bnborbcp90z.jpg",
+    "profileType": "simple",
+    "name": "Chukwudi Johnson eleko ",
+    "about": {
+      "education": "12th Pass",
+      "educationLevel": "simple",
+      "onboardingDone": true,
+      "expectedSalary": "Below ₹10,000/mo",
+      "experience": "10+ years"
+    },
+    "bio": "I am hard working ",
+    "location": "Nigeria",
+    "title": "Hotel ",
+    "simpleEmployers": [
+      {
+        "company": "LINSAM interlinks Nigeria limited ",
+        "role": "Clerk",
+        "years": "More than ten years",
+        "phone": "08033256971"
+      }
+    ],
+    "slug": "chukwudieleko"
+  },
+  {
+    "_id": "kQw2ukrZgXYDS92Czh9ssWRlZIf2",
+    "name": "God'swill Ndubueze Uzokwe ",
+    "email": "uzokwegodswill@gmail.com",
+    "phone": "+2349015177210",
+    "createdAt": "2026-05-20T17:53:10.823Z",
+    "photoURL": "",
+    "github": "",
+    "twitter": "",
+    "gender": "Male",
+    "portfolio": "",
+    "bio": "I have 6 years experience in truck driving in Nigeria",
+    "location": "Lagos",
+    "linkedin": "",
+    "title": "Truck driving ",
+    "openToWork": true,
+    "about": {
+      "jobPreferences": "",
+      "languages": "",
+      "educationLevel": "school",
+      "description": "",
+      "onboardingDone": true,
+      "currentRole": "",
+      "expectedSalary": "",
+      "experience": "",
+      "skills": [
+        "Drive"
+      ],
+      "availability": "Immediately"
+    }
+  },
+  {
+    "_id": "lHMSKh8hHkQUXepDZod3vhUIo2T2",
+    "name": "Prince Abdullahi Isah Odugbo",
+    "email": "princeabdullahiisahodugbo1@gmail.com",
+    "phone": "+2347069352072",
+    "createdAt": "2026-06-08T13:46:11.759Z"
+  },
+  {
+    "_id": "lloBAOkqnKSvixbTHYQe7dNpI2S2",
+    "name": "VfvyCfjClkaImeJiOenPlOKi",
+    "email": "li.r.a.ponce.p5.1@gmail.com",
+    "phone": "7354844287",
+    "createdAt": "2026-06-25T14:15:31.819Z"
+  },
+  {
+    "_id": "neXITUJsJzZ2tOi4ChYmyKYBYCa2",
+    "lastLoginAt": "2026-11-26T16:20:59.191Z",
+    "name": "Gurleen Waraich",
+    "email": "waraichgurleen8@gmail.com",
+    "slug": "waraichgurleen8",
+    "country": "Canada",
+    "github": "",
+    "gender": "Female",
+    "city": "Brampton",
+    "bio": "Organized Office Administrator skilled in daily operations, scheduling, and client communications. Proficient in Microsoft office with a proven ability to stay calm under pressure and maintain a safe, compliant workplace.",
+    "linkedin": "",
+    "title": "Administrative Assistant",
+    "photoURL": "",
+    "twitter": "",
+    "phone": "4378080341",
+    "portfolio": "",
+    "countryCode": "+1",
+    "location": "",
+    "state": "Ontario",
+    "openToWork": true,
+    "educations": [
+      {
+        "type": "Diploma",
+        "institution": "sheridan college",
+        "stream": "Other",
+        "startYear": "2023",
+        "endYear": "2025",
+        "percentage": "90%"
+      }
+    ],
+    "experiences": [
+      {
+        "title": "office administrator",
+        "company": "castlemore therupatic clinic",
+        "location": "brampton",
+        "startDate": "2025-01",
+        "endDate": "2026-05",
+        "current": false,
+        "description": ""
+      }
+    ],
+    "about": {
+      "lookingForRoles": [],
+      "onboardingDone": true,
+      "isFresher": false,
+      "freelanceRole": "",
+      "freelanceExperience": "",
+      "educationLevel": "graduate",
+      "hasFreelanceExp": false,
+      "jobPreferences": "Full-time",
+      "description": "I am an organized and reliable Office Administration graduate from Sheridan College with strong academic standing and hands-on experience in visitor management, access control, and incident reporting. Skilled in Microsoft Office (Word, Excel, Outlook, PowerPoint), scheduling, data entry, and front-desk coordination, I thrive in fast-paced environments where accuracy, confidentiality, and clear communication matter. I am looking for a full-time Administrative Assistant or Office Administrator role in Brampton or the GTA where I can support daily operations and contribute to a well-organized, compliant workplace.",
+      "availability": "Immediately",
+      "expectedSalary": "Open to discussion",
+      "experience": "2+ years",
+      "skills": [
+        "Access control",
+        "Incident Reporting",
+        "Communication",
+        "Microsoft Office",
+        "Data Entry",
+        "Scheduling",
+        "Customer Service",
+        "Office Administration"
+      ],
+      "languages": [
+        "English",
+        "Punjabi",
+        "Hindi"
+      ],
+      "currentRole": "office admin"
+    },
+    "createdAt": "2026-11-26T16:17:57.000Z"
+  },
+  {
+    "_id": "p3t8LZPFYBawd0Qu1csgOc52BzF3",
+    "name": "rPqtrqHYRyiaKqgkW",
+    "email": "uneke.x.e.5.3.1@gmail.com",
+    "phone": "6844223279",
+    "createdAt": "2026-06-20T16:28:30.368Z"
+  },
+  {
+    "_id": "plcW34zeEYQX78u8tsPrw6eZo8a2",
+    "about": {
+      "jobPreferences": "",
+      "skills": [],
+      "languages": "",
+      "educationLevel": "graduate",
+      "description": "",
+      "onboardingDone": true,
+      "currentRole": "",
+      "availability": "",
+      "expectedSalary": "",
+      "experience": ""
+    },
+    "slug": "washlane11",
+    "createdAt": "2026-11-27T16:09:59.990Z"
+  },
+  {
+    "_id": "qgsqLCYzICflUC37LwsuaZ1QuB23",
+    "createdAt": "2026-12-12T15:07:59.000Z",
+    "lastLoginAt": "2026-12-16T09:32:50.055Z",
+    "phone": "",
+    "name": "Shivansh Work",
+    "email": "shivanshwork3@gmail.com"
+  },
+  {
+    "_id": "v51KdThWSiYAJDCa4WHeqrFj80y2",
+    "about": {
+      "jobPreferences": "",
+      "skills": [],
+      "languages": "",
+      "educationLevel": "graduate",
+      "description": "",
+      "onboardingDone": true,
+      "currentRole": "",
+      "availability": "",
+      "expectedSalary": "",
+      "experience": ""
+    },
+    "slug": "markbansal4",
+    "createdAt": "2026-07-30T14:25:46.000Z",
+    "name": "Mark Bansal",
+    "email": "markbansal4@gmail.com"
+  },
+  {
+    "_id": "xMfbb7xY76b5GyMuVmLd0zFskll1",
+    "createdAt": "2026-12-07T06:53:49.000Z",
+    "lastLoginAt": "2026-12-07T06:53:51.471Z",
+    "phone": "",
+    "name": "twistandlol",
+    "email": "twistandlol@gmail.com"
+  },
+  {
+    "_id": "yQJi0KNN9EVOkzJNntMtUnVlmPh2",
+    "profileType": "simple",
+    "name": "Jobs Abroad",
+    "bio": "hii",
+    "location": "canada",
+    "title": "supervisor",
+    "simpleEmployers": [
+      {
+        "company": "Jobs Abroad",
+        "role": "supervisor",
+        "years": "2 year",
+        "phone": ""
+      }
+    ],
+    "slug": "thejobsabroad01",
+    "phone": "+91 9350812705",
+    "about": {
+      "education": "Diploma",
+      "educationLevel": "simple",
+      "onboardingDone": true,
+      "expectedSalary": "₹40,000+/mo",
+      "experience": "2 years",
+      "currency": "INR"
+    },
+    "createdAt": "2026-05-26T12:04:06.000Z",
+    "email": "thejobsabroad01@gmail.com",
+    "photoURL": "https://res.cloudinary.com/dgo5cnl6t/image/upload/v1797004153/fwq74n6t5szpuat4uiyt.png"
+  }
+]

@@ -1,47 +1,23 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebaseAdmin";
+import { query } from "@/lib/azureDb";
+import { requireUser } from "@/lib/authServer";
+import { ensureSlug } from "@/lib/slugServer";
 
-function cleanPrefix(email) {
-  const prefix = email.split("@")[0];
-  return prefix.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-async function generateUniqueSlug(base) {
-  const baseSnap = await adminDb.collection("slugs").doc(base).get();
-  if (!baseSnap.exists) return base;
-
-  let i = 1;
-  while (i <= 9999) {
-    const candidate = `${base}${i}`;
-    const snap = await adminDb.collection("slugs").doc(candidate).get();
-    if (!snap.exists) return candidate;
-    i++;
-  }
-  throw new Error("Could not generate unique slug");
-}
-
+// The slug is now assigned for the logged-in user only (from the verified token).
 export async function POST(req) {
+  const user = await requireUser(req);
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
   try {
-    const { uid, email } = await req.json();
+    const acc = await query("select id, email from accounts where firebase_uid = $1", [user.uid]);
+    if (!acc.rows.length) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 
-    if (!uid || !email) {
-      return NextResponse.json({ error: "uid and email are required" }, { status: 400 });
-    }
-
-    const userSnap = await adminDb.collection("users").doc(uid).get();
-    if (userSnap.exists && userSnap.data()?.slug) {
-      return NextResponse.json({ slug: userSnap.data().slug });
-    }
-
-    const base = cleanPrefix(email);
-    const slug = await generateUniqueSlug(base);
-
-    await adminDb.collection("slugs").doc(slug).set({ uid, createdAt: Date.now() });
-    await adminDb.collection("users").doc(uid).set({ slug }, { merge: true });
+    const slug = await ensureSlug(acc.rows[0].id, acc.rows[0].email || user.email);
+    if (!slug) return NextResponse.json({ error: "No applicant profile" }, { status: 404 });
 
     return NextResponse.json({ slug });
   } catch (err) {
     console.error("assign-slug error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: "Could not assign slug" }, { status: 500 });
   }
 }

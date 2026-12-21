@@ -3,10 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { Bookmark, Briefcase, MapPin, Search, HardHat, Lock } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
-import { fetchOpenJobs } from "@/lib/jobData";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import JobCard, { getCompanyMonogram, timeAgo } from "@/dashboardComponents/jobs/JobCard";
 import JobDetail from "@/dashboardComponents/jobs/JobDetail";
 import JobScoreCard, { JobsBlackHeaderBar } from "@/dashboardComponents/jobs/JobScoreCard";
@@ -26,11 +25,6 @@ const STATUS = {
   SHORTLISTED: "bg-green-50 text-green-700 border-green-200",
 };
 const ms = (v) => (v?.toDate ? v.toDate() : new Date(v || 0)).getTime();
-const loadDoc = async (col, id) => {
-  const snap = await getDoc(doc(db, col, id));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-};
-const mine = (col, uid) => getDocs(query(collection(db, col), where("applicantUid", "==", uid)));
 
 const Empty = ({ icon: Icon, title, text }) => (
   <div className={`${BOX} p-8 text-center`}>
@@ -71,36 +65,35 @@ export default function MyJobsPage() {
       onAuthStateChanged(auth, async (user) => {
         if (!user) return router.replace("/login");
         try {
-          const [userSnap, savedSnap, projSnap, appliedSnap, open] = await Promise.all([
-            getDoc(doc(db, "users", user.uid)),
-            mine("savedJobs", user.uid),
-            mine("savedProjects", user.uid),
-            mine("applications", user.uid),
-            fetchOpenJobs(),
+          const [me, mine, openRes] = await Promise.all([
+            api("/api/me"),
+            api("/api/my-jobs"),
+            fetch("/api/jobs").then((r) => r.json()),
           ]);
+          const open = openRes.jobs || [];
           const today = new Date().toISOString().split("T")[0];
-          const map = Object.fromEntries(open.map((j) => [j.id, j]));
-          const need = async (id) => (map[id] ||= await loadDoc("jobs", id));
+          const map = Object.fromEntries([...open, ...mine.jobs].map((j) => [j.id, j]));
 
-          const jobIds = savedSnap.docs.map((d) => d.data().jobId);
-          const jobs = (await Promise.all(jobIds.map(need))).filter(Boolean).map((job) => ({
-            ...job,
-            _itemType: "job",
-            isClosed: ["closed", "draft"].includes(job.status) || Boolean(job.applicationDeadline && job.applicationDeadline < today),
-          }));
-          const projects = (await Promise.all(projSnap.docs.map((d) => loadDoc("projects", d.data().projectId))))
+          const jobIds = mine.savedJobIds;
+          const jobs = jobIds
+            .map((id) => map[id])
             .filter(Boolean)
-            .map((p) => ({ ...p, _itemType: "project", isClosed: p.deadline && p.deadline < today }));
-          const apps = appliedSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.appliedAt) - ms(a.appliedAt));
-          await Promise.all(apps.filter((a) => a.jobId).map((a) => need(a.jobId)));
+            .map((job) => ({
+              ...job,
+              _itemType: "job",
+              isClosed:
+                ["closed", "draft"].includes(String(job.status || "").toLowerCase()) ||
+                Boolean(job.applicationDeadline && job.applicationDeadline < today),
+            }));
+          const apps = mine.applications;
 
-          if (userSnap.exists()) setUserData(userSnap.data());
+          if (me.profile) setUserData(me.profile);
           setOpenJobs(open);
           setSavedIds(jobIds);
-          setSavedItems([...jobs, ...projects]);
+          setSavedItems(jobs);
           setJobsById(map);
           setApplied(apps);
-          setSelSaved(jobs[0] || projects[0] || null);
+          setSelSaved(jobs[0] || null);
           setSelApplied(apps[0] || null);
         } catch (err) {
           console.error("My jobs fetch error:", err);

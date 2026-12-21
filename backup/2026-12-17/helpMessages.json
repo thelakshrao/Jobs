@@ -1,0 +1,33 @@
+[
+  {
+    "_id": "VrSlDScLWHfcrMeIUVss",
+    "uid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "role": "employer",
+    "name": "Someone",
+    "email": "raolaksh6@gmail.com",
+    "type": "query",
+    "subject": "for check",
+    "message": "hii",
+    "status": "open",
+    "reply": "",
+    "repliedAt": null,
+    "repliedBy": "",
+    "createdAt": "2026-12-12T09:05:22.755Z"
+  },
+  {
+    "_id": "uIqu68yExFyot6GtUEDJ",
+    "rating": 5,
+    "uid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "role": "applicant",
+    "name": "Someone",
+    "email": "raolaksh6@gmail.com",
+    "type": "feedback",
+    "subject": "Feedback (5/5)",
+    "message": "good service i found job in just 15 days after connecting with jobs abroad team",
+    "status": "open",
+    "reply": "",
+    "repliedAt": null,
+    "repliedBy": "",
+    "createdAt": "2026-12-12T09:07:07.532Z"
+  }
+]

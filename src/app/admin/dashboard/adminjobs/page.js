@@ -36,6 +36,7 @@ import {
   Sparkles,
   Plus,
   Briefcase,
+  Users,
 } from "lucide-react";
 
 const BRAND_BLUE = "#3B82F6";
@@ -130,13 +131,50 @@ function PostingModeBadge({ mode }) {
   const Icon = cfg.icon;
   return (
     <span
-      className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-md"
+      className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-md whitespace-nowrap"
       style={cfg.style}
     >
       <Icon size={11} />
       {cfg.label}
     </span>
   );
+}
+
+// Shows the first 6 characters of an email with "...".
+// Hover (or tap) shows the full address in a small pop-up.
+function MaskedEmail({ email }) {
+  const [pos, setPos] = useState(null);
+  if (!email) return <span>—</span>;
+  const short = email.length > 6 ? `${email.slice(0, 6)}...` : email;
+
+  const show = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPos({ x: r.left, y: r.bottom + 6 });
+  };
+
+  return (
+    <span
+      className="cursor-default"
+      onMouseEnter={show}
+      onMouseLeave={() => setPos(null)}
+      onClick={(e) => (pos ? setPos(null) : show(e))}
+    >
+      {short}
+      {pos && (
+        <span
+          style={{ position: "fixed", left: pos.x, top: pos.y }}
+          className="z-50 bg-[#000000] text-[#FCFCFA] text-xs font-bold px-3 py-1.5 rounded-lg shadow-lg whitespace-nowrap"
+        >
+          {email}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function PostedBy({ staff }) {
+  const who = staffDisplayName(staff);
+  return who.includes("@") ? <MaskedEmail email={who} /> : <span>{who}</span>;
 }
 
 function MiniSparkline({ values = [25, 42, 60, 78, 96], color = BRAND_BLUE }) {
@@ -168,20 +206,21 @@ function MiniSparkline({ values = [25, 42, 60, 78, 96], color = BRAND_BLUE }) {
   );
 }
 
+// Small bar, right next to the number.
 function ApplicantMeter({ count = 0, max = 30 }) {
   const pct = Math.min(100, Math.round(((count || 0) / Math.max(max, 1)) * 100));
   return (
-    <div className="flex items-center gap-2.5 min-w-[100px]">
-      <div className="flex-1 h-1.5 rounded-full bg-black/8 overflow-hidden">
+    <div className="flex items-center gap-2">
+      <div className="w-12 h-1.5 rounded-full bg-black/8 overflow-hidden">
         <div
           className="h-full rounded-full transition-all"
           style={{
-            width: `${count > 0 ? Math.max(10, pct) : 0}%`,
+            width: `${count > 0 ? Math.max(15, pct) : 0}%`,
             backgroundColor: count > 0 ? BRAND_BLUE : "transparent",
           }}
         />
       </div>
-      <span className="text-xs font-extrabold text-[#000000] tabular-nums w-6 text-right">
+      <span className="text-xs font-extrabold text-[#000000] tabular-nums">
         {count || 0}
       </span>
     </div>
@@ -196,10 +235,10 @@ function SortHeader({ label, field, sortField, sortDir, onSort }) {
       ? ChevronUp
       : ChevronDown;
   return (
-    <th className="px-4 py-3.5">
+    <th className="px-3 py-3">
       <button
         onClick={() => onSort(field)}
-        className={`flex items-center gap-1.5 uppercase tracking-wider font-extrabold text-[10.5px] transition cursor-pointer ${active ? "text-[#000000]" : "text-black/45 hover:text-[#000000]"
+        className={`flex items-center gap-1.5 uppercase tracking-wider font-extrabold text-[10.5px] transition cursor-pointer whitespace-nowrap ${active ? "text-[#000000]" : "text-black/45 hover:text-[#000000]"
           }`}
       >
         {label}
@@ -342,11 +381,7 @@ export default function AdminJobsPage() {
 
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      rows = rows.filter(
-        (j) =>
-          (j.title || "").toLowerCase().includes(q) ||
-          (j.companyName || "").toLowerCase().includes(q),
-      );
+      rows = rows.filter((j) => (j.title || "").toLowerCase().includes(q));
     }
 
     if (statusFilter !== "All Status") {
@@ -363,9 +398,6 @@ export default function AdminJobsPage() {
       switch (sortField) {
         case "title":
           cmp = (a.title || "").localeCompare(b.title || "");
-          break;
-        case "companyName":
-          cmp = (a.companyName || "").localeCompare(b.companyName || "");
           break;
         case "status":
           cmp = (a.status || "").localeCompare(b.status || "");
@@ -515,6 +547,9 @@ export default function AdminJobsPage() {
 
   const allOnPageSelected =
     pageRows.length > 0 && pageRows.every((j) => selected.has(j.id));
+
+  const openApplicants = (jobId) =>
+    router.push(`/admin/dashboard/job-applicants?jobId=${jobId}`);
 
   return (
     <div className="min-h-screen bg-[#FCFCFA] text-[#000000]">
@@ -724,7 +759,7 @@ export default function AdminJobsPage() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search jobs or companies..."
+                  placeholder="Search jobs..."
                   className="w-full bg-white border border-black/12 rounded-xl pl-9 pr-3.5 py-2 text-xs font-semibold text-[#000000] placeholder:text-black/40 focus:outline-none focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20"
                 />
               </div>
@@ -744,7 +779,7 @@ export default function AdminJobsPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left border-b border-black/10 bg-[#FCFCFA]">
-                        <th className="px-4 py-3.5 w-10">
+                        <th className="px-3 py-3 w-9">
                           <input
                             type="checkbox"
                             checked={allOnPageSelected}
@@ -759,14 +794,7 @@ export default function AdminJobsPage() {
                           sortDir={sortDir}
                           onSort={handleSort}
                         />
-                        <SortHeader
-                          label="Company"
-                          field="companyName"
-                          sortField={sortField}
-                          sortDir={sortDir}
-                          onSort={handleSort}
-                        />
-                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                        <th className="px-3 py-3 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider whitespace-nowrap">
                           Posting Type
                         </th>
                         <SortHeader
@@ -783,7 +811,7 @@ export default function AdminJobsPage() {
                           sortDir={sortDir}
                           onSort={handleSort}
                         />
-                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider">
+                        <th className="px-3 py-3 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider whitespace-nowrap">
                           Posted By
                         </th>
                         <SortHeader
@@ -793,7 +821,7 @@ export default function AdminJobsPage() {
                           sortDir={sortDir}
                           onSort={handleSort}
                         />
-                        <th className="px-4 py-3.5 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider text-right">
+                        <th className="px-3 py-3 text-[10.5px] font-extrabold text-black/45 uppercase tracking-wider text-right whitespace-nowrap">
                           Actions
                         </th>
                       </tr>
@@ -804,7 +832,7 @@ export default function AdminJobsPage() {
                           key={job.id}
                           className="hover:bg-[#FCFCFA] transition-colors"
                         >
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <input
                               type="checkbox"
                               checked={selected.has(job.id)}
@@ -812,23 +840,20 @@ export default function AdminJobsPage() {
                               className="w-4 h-4 rounded border-black/25 accent-[#3B82F6] cursor-pointer"
                             />
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
                               <div className="w-9 h-9 rounded-xl bg-[#000000] text-[#FCFCFA] font-extrabold text-xs flex items-center justify-center shrink-0">
-                                {getInitials(job.title || job.companyName)}
+                                {getInitials(job.title)}
                               </div>
-                              <p className="font-extrabold text-[#000000] text-[13.5px]">
+                              <p className="font-extrabold text-[#000000] text-[13.5px] whitespace-nowrap">
                                 {job.title || "Untitled"}
                               </p>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 text-xs font-bold text-black/70">
-                            {job.companyName || "—"}
-                          </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <PostingModeBadge mode={job.postingMode || "own"} />
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <span
                               className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${STATUS_PILL[job.status] ||
                                 "bg-black/5 text-black/65 border-black/10"
@@ -841,27 +866,41 @@ export default function AdminJobsPage() {
                               {job.status || "—"}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5">
-                            <ApplicantMeter
-                              count={job.applicants || 0}
-                              max={metrics.maxApplicants}
-                            />
+                          <td className="px-3 py-3">
+                            <button
+                              type="button"
+                              onClick={() => openApplicants(job.id)}
+                              title="View applicants"
+                              className="cursor-pointer"
+                            >
+                              <ApplicantMeter
+                                count={job.applicants || 0}
+                                max={metrics.maxApplicants}
+                              />
+                            </button>
                           </td>
-                          <td className="px-4 py-3.5 text-xs font-semibold text-black/65">
-                            {staffDisplayName(staffMap[job.postedByAdminUid])}
+                          <td className="px-3 py-3 text-xs font-semibold text-black/65 whitespace-nowrap">
+                            <PostedBy staff={staffMap[job.postedByAdminUid]} />
                           </td>
-                          <td className="px-4 py-3.5 text-xs font-semibold text-black/55 tabular-nums">
+                          <td className="px-3 py-3 text-xs font-semibold text-black/55 tabular-nums whitespace-nowrap">
                             {formatDate(job.createdAt)}
                           </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="px-3 py-3">
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              <button
+                                onClick={() => openApplicants(job.id)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-black/12 text-[#000000] text-xs font-extrabold hover:border-black transition cursor-pointer"
+                              >
+                                <Users size={11} />
+                                Applicants
+                              </button>
                               <button
                                 onClick={() =>
                                   router.push(
                                     `/admin/dashboard/admincreatejob?draftId=${job.id}`,
                                   )
                                 }
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#000000] text-[#FCFCFA] text-xs font-extrabold hover:bg-black/85 transition cursor-pointer"
                               >
                                 <Pencil size={11} />
                                 Edit

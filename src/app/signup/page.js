@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IoPersonOutline, IoMailOutline, IoLockClosedOutline, IoCallOutline, IoShieldCheckmarkOutline } from "react-icons/io5";
 import { createUserWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { auth, googleProvider, db } from "@/lib/firebase";
+import { auth, googleProvider } from "@/lib/firebase";
 import { saveUser } from "@/lib/saveUser";
 import AuthShell, { Field, Google, Item, SubmitButton } from "@/components/auth/AuthShell";
 
@@ -71,7 +70,7 @@ export default function Signup() {
     }
     try {
       await updateProfile(user, { displayName: fullName });
-      await setDoc(doc(db, "users", user.uid), { name: fullName, email, phone, createdAt: new Date().toISOString() });
+      await saveUser(user, { name: fullName, phone });
     } catch (err) {
       console.error("Profile/Firestore update failed:", err);
     }

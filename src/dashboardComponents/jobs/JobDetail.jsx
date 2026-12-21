@@ -4,13 +4,13 @@ import {
   MapPin, Briefcase, Banknote, Bookmark, BookmarkCheck,
   Share2, Link2, Check, ExternalLink,
 } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
 import JobApplyModal from "@/dashboardComponents/jobs/Jobapplymodal";
 import { CURRENCIES } from "@/app/employer/dashboard/create-job/constants";
 import DetailSectionsView from "@/components/jobs/DetailSectionsView";
 import { getCompanyMonogram } from "@/dashboardComponents/jobs/JobCard";
 import { computeJobMatchAnalysis } from "@/dashboardComponents/jobs/JobScoreCard";
+import { api } from "@/lib/apiClient";
 
 const formatSalary = (job) => {
   const code = job.currencies?.[0] || "INR";
@@ -30,10 +30,9 @@ export default function JobDetail({ job, isSaved, onSaveToggle, userData = null,
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const uid = auth.currentUser?.uid;
-    if (!uid || !job?.id) return;
-    getDocs(query(collection(db, "applications"), where("jobId", "==", job.id), where("applicantUid", "==", uid)))
-      .then((snap) => setApplied(!snap.empty))
+    if (!auth.currentUser || !job?.id) return;
+    api(`/api/applications?jobId=${job.id}`)
+      .then((r) => setApplied(!!r.applied))
       .catch(() => { });
   }, [job?.id]);
 
@@ -42,12 +41,15 @@ export default function JobDetail({ job, isSaved, onSaveToggle, userData = null,
   const logoUrl = job.companyLogo || job.logoURL || job.logo || job.companyLogoUrl || "";
   const isExternal = job.postingMode === "external" && job.externalCareerUrl;
 
+
   const handleSave = async () => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    const ref = doc(db, "savedJobs", `${uid}_${job.id}`);
-    isSaved ? await deleteDoc(ref) : await setDoc(ref, { applicantUid: uid, jobId: job.id, savedAt: new Date().toISOString() });
-    onSaveToggle(job.id);
+    if (!auth.currentUser) return;
+    try {
+      await api("/api/saved-jobs", { method: "PUT", body: JSON.stringify({ jobId: job.id, saved: !isSaved }) });
+      onSaveToggle(job.id);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const jobUrl = `${(process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/$/, "")}/dashboard/jobs?jobId=${job.id}`;

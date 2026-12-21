@@ -1,23 +1,15 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db, firebaseConfig } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { signOut } from "firebase/auth";
-import { initializeApp, deleteApp } from "firebase/app";
-import {
-  getAuth,
-  createUserWithEmailAndPassword,
-  signOut as secondarySignOut,
-} from "firebase/auth";
 import {
   doc,
   getDoc,
-  setDoc,
   updateDoc,
   deleteDoc,
   collection,
   query,
-  where,
   orderBy,
   getDocs,
 } from "firebase/firestore";
@@ -51,8 +43,6 @@ import {
   canManage,
   canAdd,
   assignableRoles,
-  generatePasscode,
-  generateEmployeeId,
 } from "@/lib/adminRoles";
 
 const BRAND_BLUE = "#3B82F6";
@@ -322,37 +312,26 @@ function AddStaffModal({
 
   const available = assignableRoles(currentRoles, takenUniqueRoles);
 
-  const findExisting = async (targetEmail) => {
-    const adminSnap = await getDocs(
-      query(collection(db, "admin_staff"), where("email", "==", targetEmail)),
-    );
-    if (!adminSnap.empty) return { blocked: true };
-
-    const usersSnap = await getDocs(
-      query(collection(db, "users"), where("email", "==", targetEmail)),
-    );
-    if (!usersSnap.empty) {
-      const d = usersSnap.docs[0];
-      return {
-        uid: d.id,
-        source: "users",
-        label: "an existing applicant account",
-      };
-    }
-
-    const employersSnap = await getDocs(
-      query(collection(db, "employers"), where("email", "==", targetEmail)),
-    );
-    if (!employersSnap.empty) {
-      const d = employersSnap.docs[0];
-      return {
-        uid: d.id,
-        source: "employers",
-        label: "an existing employer account",
-      };
-    }
-
-    return null;
+  // Talks to the server route, which creates the login account with the
+  // Firebase Admin SDK (so the account is already email-verified).
+  const callCreateStaff = async (confirmExisting = false) => {
+    const idToken = await auth.currentUser.getIdToken();
+    const res = await fetch("/api/admin/create-staff", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        roles,
+        confirmExisting,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, data };
   };
 
   const handleContinue = async (e) => {
@@ -369,73 +348,24 @@ function AddStaffModal({
     }
     setChecking(true);
     try {
-      const match = await findExisting(email.trim());
-      if (match?.blocked) {
-        setError("This person is already an admin staff member.");
-        setChecking(false);
-        return;
-      }
-      if (match) {
-        setExistingMatch(match);
-        setChecking(false);
-        return;
-      }
-      await createFreshAccount();
-    } catch (err) {
-      console.error(err);
-      setError("Something went wrong checking this email. Please try again.");
-      setChecking(false);
-    }
-  };
-
-  const createFreshAccount = async () => {
-    setSubmitting(true);
-    let secondaryApp;
-    try {
-      const passcode = generatePasscode();
-      const employeeId = generateEmployeeId(existingIds);
-
-      secondaryApp = initializeApp(firebaseConfig, "StaffCreate-" + Date.now());
-      const secondaryAuth = getAuth(secondaryApp);
-      const cred = await createUserWithEmailAndPassword(
-        secondaryAuth,
-        email.trim(),
-        passcode,
-      );
-      const uid = cred.user.uid;
-      await secondarySignOut(secondaryAuth);
-
-      await setDoc(doc(db, "admin_staff", uid), {
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        employee_id: employeeId,
-        roles,
-        status: "active",
-        mustResetPassword: true,
-        addedBy: auth.currentUser?.uid || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-
-      setResult({ passcode, employeeId, email: email.trim(), existing: false });
-      onCreated();
-    } catch (err) {
-      console.error(err);
-      if (err.code === "auth/email-already-in-use") {
-        setError(
-          "This email already has a login account, but we couldn't find their profile automatically. Please check the email and try again.",
-        );
+      const { ok, data } = await callCreateStaff(false);
+      if (ok) {
+        setResult({
+          passcode: data.passcode,
+          employeeId: data.employeeId,
+          email: email.trim(),
+          existing: false,
+        });
+        onCreated();
+      } else if (data.error === "exists-in-auth") {
+        setExistingMatch({ label: "an existing login account" });
       } else {
-        setError("Could not create account. Please try again.");
+        setError(data.message || "Could not create account. Please try again.");
       }
+    } catch (err) {
+      console.error(err);
+      setError("Could not create account. Please try again.");
     } finally {
-      if (secondaryApp) {
-        try {
-          await deleteApp(secondaryApp);
-        } catch { }
-      }
-      setSubmitting(false);
       setChecking(false);
     }
   };
@@ -446,22 +376,19 @@ function AddStaffModal({
       return;
     }
     setSubmitting(true);
+    setError("");
     try {
-      const employeeId = generateEmployeeId(existingIds);
-      await setDoc(doc(db, "admin_staff", existingMatch.uid), {
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        employee_id: employeeId,
-        roles,
-        status: "active",
-        mustResetPassword: false,
-        addedBy: auth.currentUser?.uid || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-      setResult({ employeeId, email: email.trim(), existing: true });
-      onCreated();
+      const { ok, data } = await callCreateStaff(true);
+      if (ok) {
+        setResult({
+          employeeId: data.employeeId,
+          email: email.trim(),
+          existing: true,
+        });
+        onCreated();
+      } else {
+        setError(data.message || "Could not add this staff member.");
+      }
     } catch (err) {
       console.error(err);
       setError("Could not add this staff member. Please try again.");
@@ -639,7 +566,7 @@ function AddStaffModal({
                 className="w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#000000] text-[#FCFCFA] hover:bg-black/85 disabled:opacity-60 cursor-pointer"
               >
                 {checking
-                  ? "Checking…"
+                  ? "Creating…"
                   : submitting
                     ? "Creating…"
                     : "Create Account"}

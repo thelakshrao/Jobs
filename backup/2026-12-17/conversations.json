@@ -1,0 +1,86 @@
+[
+  {
+    "_id": "8k00IC1PKiZJyCrHqEAr",
+    "participants": [
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+      "yQJi0KNN9EVOkzJNntMtUnVlmPh2"
+    ],
+    "participantRoles": {
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3": "employer",
+      "yQJi0KNN9EVOkzJNntMtUnVlmPh2": "applicant"
+    },
+    "lastMessageAt": "2026-07-10T15:06:16.381Z",
+    "lastMessage": "Hi",
+    "unreadCount": {
+      "yQJi0KNN9EVOkzJNntMtUnVlmPh2": 0,
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3": 0
+    },
+    "companyId": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "companyName": "JobsAbroad",
+    "__sub_messages": [
+      {
+        "_id": "ZQ0gNI87IarO41M1zlbW",
+        "senderId": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+        "text": "Hi",
+        "read": false,
+        "createdAt": "2026-07-10T15:06:16.019Z"
+      }
+    ]
+  },
+  {
+    "_id": "SuEerPWBG7A4eHUC8fd3",
+    "participants": [
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+      "2kXj4vcEr4ZH2rpqrcc1XFUtvT12"
+    ],
+    "participantRoles": {
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3": "employer",
+      "2kXj4vcEr4ZH2rpqrcc1XFUtvT12": "applicant"
+    },
+    "companyId": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "companyName": "ThejobsAbroad",
+    "lastMessageAt": "2026-12-12T06:04:12.419Z",
+    "lastMessage": "I've updated my profile & resume.",
+    "unreadCount": {
+      "2kXj4vcEr4ZH2rpqrcc1XFUtvT12": 0,
+      "gtyqpltlnrdcbMuvppfyyHpIKUA3": 0
+    },
+    "__sub_messages": [
+      {
+        "_id": "HqDyHRFESwnxf90tGKW8",
+        "senderId": "2kXj4vcEr4ZH2rpqrcc1XFUtvT12",
+        "text": "I've updated my profile & resume.",
+        "read": false,
+        "createdAt": "2026-12-12T06:04:12.324Z"
+      },
+      {
+        "_id": "R7rJNgbdmDIfnVPs66kK",
+        "senderId": "2kXj4vcEr4ZH2rpqrcc1XFUtvT12",
+        "text": "I'm interested in learning more.",
+        "read": false,
+        "createdAt": "2026-12-12T05:56:34.751Z"
+      },
+      {
+        "_id": "RXFp06NQhCPlymQPEpJt",
+        "senderId": "2kXj4vcEr4ZH2rpqrcc1XFUtvT12",
+        "text": "When works best for a quick call?",
+        "read": false,
+        "createdAt": "2026-12-12T06:04:07.135Z"
+      },
+      {
+        "_id": "SlVnLfvu65TECzuJ3EAs",
+        "senderId": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+        "text": "Hi! We liked your profile and would love to connect.",
+        "read": false,
+        "createdAt": "2026-12-12T05:56:12.930Z"
+      },
+      {
+        "_id": "VGYfogwkjIXCJWnV65Xb",
+        "senderId": "2kXj4vcEr4ZH2rpqrcc1XFUtvT12",
+        "text": "Thank you for reaching out!",
+        "read": false,
+        "createdAt": "2026-12-12T05:56:31.665Z"
+      }
+    ]
+  }
+]

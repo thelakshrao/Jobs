@@ -1,0 +1,20 @@
+[
+  {
+    "_id": "gtyqpltlnrdcbMuvppfyyHpIKUA3_PSOb4nizglpQPJqo7X2L",
+    "applicantUid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "savedAt": "2026-08-30T15:26:43.097Z",
+    "jobId": "PSOb4nizglpQPJqo7X2L"
+  },
+  {
+    "_id": "gtyqpltlnrdcbMuvppfyyHpIKUA3_v5bbc1eC0RRFRwoZlAX2",
+    "applicantUid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "jobId": "v5bbc1eC0RRFRwoZlAX2",
+    "savedAt": "2026-10-26T04:51:06.665Z"
+  },
+  {
+    "_id": "gtyqpltlnrdcbMuvppfyyHpIKUA3_wNzsa1rPegAv5R72y7Ik",
+    "applicantUid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "jobId": "wNzsa1rPegAv5R72y7Ik",
+    "savedAt": "2026-06-26T06:17:20.721Z"
+  }
+]

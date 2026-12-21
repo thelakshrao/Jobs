@@ -1,0 +1,24 @@
+[
+  {
+    "_id": "zNboT7R0VMDz1YqeB6yg",
+    "company": "washlane",
+    "title": "Delivery partner",
+    "projectType": "Last-Mile Delivery",
+    "workType": "Task-Based Service",
+    "work": "Delivery Executive",
+    "rateType": "Per Delivery/Trip",
+    "rateAmount": "50",
+    "workersRequired": 4,
+    "location": "gurgaon",
+    "country": "India",
+    "state": "Haryana",
+    "urgent": false,
+    "deadline": "2026-06-30",
+    "employerUid": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "employerEmail": "raolaksh6@gmail.com",
+    "createdAt": "2026-06-24T06:13:31.940Z",
+    "applicants": 1,
+    "postedBy": "gtyqpltlnrdcbMuvppfyyHpIKUA3",
+    "companyId": "gtyqpltlnrdcbMuvppfyyHpIKUA3"
+  }
+]

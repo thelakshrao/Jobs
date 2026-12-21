@@ -1,15 +1,11 @@
 "use client";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { auth, db } from "@/lib/firebase";
-import {
-  doc, getDoc, setDoc, addDoc, updateDoc, increment,
-  collection, query, where, getDocs,
-} from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import {
   X, MapPin, User, Mail, Phone, FileText, Eye, Pencil, Flag, CheckCircle2, Upload,
 } from "lucide-react";
-import { uploadResumePdf } from "@/lib/cloudinary";
 import PolicyPanel from "@/components/Policypanel";
 import policyContent from "@/components/Policycontent";
 
@@ -23,9 +19,8 @@ const CONTACT_FIELDS = [
 ];
 
 export default function JobApplyModal({ job, onClose, onApplied }) {
-  const [profile, setProfile] = useState(null);
   const [contact, setContact] = useState({ name: "", email: "", phone: "", location: "" });
-  const [resume, setResume] = useState({ url: "", name: "" });
+  const [resume, setResume] = useState({ url: "", name: "", viewUrl: "" });
   const [state, setState] = useState({ uploading: false, submitting: false, applied: false, already: false, editing: false, mounted: false });
   const [error, setError] = useState("");
   const [policy, setPolicy] = useState(null);
@@ -38,26 +33,30 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
     if (!user) return;
 
     (async () => {
-      const dup = await getDocs(query(collection(db, "applications"), where("jobId", "==", job.id), where("applicantUid", "==", user.uid)));
-      if (!dup.empty) return patch({ already: true });
+      try {
+        const { applied } = await api(`/api/applications?jobId=${job.id}`);
+        if (applied) return patch({ already: true });
 
-      const snap = await getDoc(doc(db, "users", user.uid));
-      const d = snap.exists() ? snap.data() : {};
-      const fullPhone = [d.countryCode, d.phone].filter(Boolean).join(" ").trim();
-      const loc = [d.city, d.state, d.country].filter(Boolean).join(", ") || d.location || "";
+        const me = await api("/api/me");
+        const d = me.profile || {};
+        const fullPhone = [d.countryCode, d.phone].filter(Boolean).join(" ").trim();
+        const loc = [d.city, d.state, d.country].filter(Boolean).join(", ") || d.location || "";
 
-      setProfile(d);
-      setContact({
-        name: d.name || "",
-        email: d.email || user.email || "",
-        phone: fullPhone,
-        location: loc,
-      });
-      setResume({
-        url: d.resumeURL || d.resume?.url || "",
-        name: d.resume?.name || "Resume from profile",
-      });
-      if (!fullPhone) patch({ editing: true });
+        setContact({
+          name: d.name || "",
+          email: d.email || user.email || "",
+          phone: fullPhone,
+          location: loc,
+        });
+        setResume({
+          url: d.resumeURL || d.resume?.url || "",
+          name: d.resume?.name || "Resume from profile",
+          viewUrl: "",
+        });
+        if (!fullPhone) patch({ editing: true });
+      } catch (err) {
+        console.error("Apply modal load error:", err);
+      }
     })();
   }, [job.id]);
 
@@ -66,12 +65,28 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
     setError("");
     patch({ uploading: true });
     try {
-      const res = await uploadResumePdf(file);
-      setResume({ url: res.url, name: file.name });
-    } catch {
-      setError("Resume upload failed. Please try again.");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "resume");
+      const res = await api("/api/upload", { method: "POST", body: fd });
+      setResume({ url: res.url, name: file.name, viewUrl: res.viewUrl || "" });
+    } catch (err) {
+      setError(err.message || "Resume upload failed. Please try again.");
     } finally {
       patch({ uploading: false });
+    }
+  };
+
+  const openResume = async () => {
+    try {
+      let link = resume.viewUrl;
+      if (!link) {
+        const r = await api(`/api/resume-link?url=${encodeURIComponent(resume.url)}`);
+        link = r.url;
+      }
+      window.open(link, "_blank", "noopener,noreferrer");
+    } catch {
+      setError("Could not open the resume.");
     }
   };
 
@@ -92,40 +107,26 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
     setError("");
     patch({ submitting: true });
     try {
-      const dup = await getDocs(query(collection(db, "applications"), where("jobId", "==", job.id), where("applicantUid", "==", user.uid)));
-      if (!dup.empty) return patch({ already: true, submitting: false });
-
-      await addDoc(collection(db, "applications"), {
-        jobId: job.id,
-        jobTitle: job.title,
-        companyName: job.companyName || "",
-        employerUid: job.employerUid || "",
-        companyId: job.companyId || job.employerUid || "",
-        applicantUid: user.uid,
-        applicantName: contact.name.trim(),
-        applicantEmail: contact.email.trim(),
-        applicantPhone: cleanPhone,
-        applicantLocation: contact.location.trim(),
-        applicantPhotoURL: profile?.photoURL || "",
-        applicantSlug: profile?.slug || "",
-        resumeURL: resume.url || "",
-        location: job.location || "",
-        status: "Applied",
-        appliedAt: new Date(),
+      await api("/api/applications", {
+        method: "POST",
+        body: JSON.stringify({
+          jobId: job.id,
+          name: contact.name.trim(),
+          email: contact.email.trim(),
+          phone: cleanPhone,
+          location: contact.location.trim(),
+          resumeUrl: resume.url || "",
+        }),
       });
-
-      if (!profile?.phone) {
-        setDoc(doc(db, "users", user.uid), { phone: cleanPhone }, { merge: true }).catch(() => { });
-      }
-      updateDoc(doc(db, "jobs", job.id), { applicants: increment(1) }).catch(() => { });
 
       patch({ applied: true });
       setTimeout(() => {
         onApplied?.();
         onClose();
       }, 1600);
-    } catch {
-      setError("Submission failed. Please try again.");
+    } catch (err) {
+      if (err.message === "Already applied") patch({ already: true });
+      else setError("Submission failed. Please try again.");
     } finally {
       patch({ submitting: false });
     }
@@ -220,10 +221,10 @@ export default function JobApplyModal({ job, onClose, onApplied }) {
                   <p className="text-xs font-bold text-[#4A4A48] uppercase tracking-wider">Resume</p>
                   <div className="flex items-center gap-2">
                     {resume.url && (
-                      <a href={resume.url} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black text-black">
+                      <button type="button" onClick={openResume}
+                        className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black text-black cursor-pointer">
                         <Eye size={11} /> View
-                      </a>
+                      </button>
                     )}
                     <label className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border border-[#EFEFEA] bg-white hover:border-black text-black cursor-pointer">
                       <Pencil size={11} /> {resume.url ? "Replace" : "Upload"}

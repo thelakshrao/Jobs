@@ -24,6 +24,7 @@ import {
   Inbox,
   Mail,
   PlusCircle,
+  ClipboardList,
 } from "lucide-react";
 
 const BRAND_BLUE = "#3B82F6";
@@ -77,6 +78,12 @@ const navSections = [
         requiresManage: false,
       },
       {
+        href: "/admin/dashboard/job-applicants",
+        icon: ClipboardList,
+        label: "Job Applicants",
+        requiresManage: false,
+      },
+      {
         href: "/admin/dashboard/employers",
         icon: Building2,
         label: "Employers",
@@ -85,7 +92,7 @@ const navSections = [
       {
         href: "/admin/dashboard/applicants",
         icon: Users,
-        label: "Applicants",
+        label: "Talent",
         requiresManage: false,
       },
     ],
@@ -344,8 +351,8 @@ export default function AdminSidebar() {
 
       <div
         className={`md:hidden fixed inset-0 z-60 bg-black/40 backdrop-blur-xs transition-opacity duration-300 ${mobileOpen
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
+          ? "opacity-100 pointer-events-auto"
+          : "opacity-0 pointer-events-none"
           }`}
         onClick={() => setMobileOpen(false)}
       />

@@ -1,7 +1,7 @@
 "use client";
 import { Bookmark, BookmarkCheck, Sparkles } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
-import { doc, setDoc, deleteDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { CURRENCIES } from "@/app/employer/dashboard/create-job/constants";
 
 function getSymbol(code) {
@@ -85,19 +85,13 @@ export default function JobCard({
 
   const handleSave = async (e) => {
     e.stopPropagation();
-    const user = auth.currentUser;
-    if (!user) return;
-    const ref = doc(db, "savedJobs", `${user.uid}_${job.id}`);
-    if (isSaved) {
-      await deleteDoc(ref);
-    } else {
-      await setDoc(ref, {
-        applicantUid: user.uid,
-        jobId: job.id,
-        savedAt: new Date().toISOString(),
-      });
+    if (!auth.currentUser) return;
+    try {
+      await api("/api/saved-jobs", { method: "PUT", body: JSON.stringify({ jobId: job.id, saved: !isSaved }) });
+      onSaveToggle(job.id);
+    } catch (err) {
+      console.error(err);
     }
-    onSaveToggle(job.id);
   };
 
   return (
