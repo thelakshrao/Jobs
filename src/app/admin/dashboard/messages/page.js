@@ -1,47 +1,36 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
+import AdminSidebar, { getStoredSidebarCollapsed, TOGGLE_EVENT } from "@/adminComponents/AdminSidebar";
 import {
-  Search,
-  Inbox,
-  MessageCircleHeart,
-  Video,
-  Mail,
-  Reply,
-  CheckCircle2,
-  RotateCcw,
-  Loader2,
-  X,
-  Send,
-  Pencil,
-  Star,
-  Clock,
-  Calendar,
-  ExternalLink,
-  Copy,
-  Check,
-  Filter,
-  Sparkles,
-  UserCheck,
   Briefcase,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  Filter,
+  Inbox,
+  Loader2,
+  Mail,
+  MessageCircleHeart,
+  Pencil,
+  Reply,
+  RotateCcw,
+  Search,
+  Send,
+  Sparkles,
+  Star,
+  UserCheck,
+  Video,
+  X,
 } from "lucide-react";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
-import {
-  listenToHelpMessages,
-  markHelpMessageStatus,
-  replyToHelpMessage,
-} from "@/lib/Helpqueries";
-import AdminSidebar, {
-  getStoredSidebarCollapsed,
-  TOGGLE_EVENT,
-} from "@/adminComponents/AdminSidebar";
 
 const BRAND_BLUE = "#3B82F6";
-
-function cls(...args) {
-  return args.filter(Boolean).join(" ");
-}
+const cls = (...classes) => classes.filter(Boolean).join(" ");
 
 function formatDate(ts) {
   if (!ts) return "";
@@ -157,7 +146,6 @@ function ReplyModal({ item, onClose, onSent }) {
     setSending(true);
     setError("");
     try {
-      const admin = auth.currentUser;
       const finalReply = isMeet
         ? [
           meetLink.trim() ? `Google Meet Link: ${meetLink.trim()}` : "",
@@ -168,18 +156,21 @@ function ReplyModal({ item, onClose, onSent }) {
           .join("\n")
         : text.trim();
 
-      await replyToHelpMessage(
-        item.id,
-        finalReply,
-        admin?.displayName || "Jobs Abroad Support",
-        isMeet
-          ? {
-            meetLink: meetLink.trim(),
-            scheduledSlot: meetSchedule.trim(),
-          }
-          : undefined,
-      );
-      onSent?.();
+      await api("/api/admin/help", {
+        method: "PATCH",
+        body: JSON.stringify({
+          id: item.id,
+          reply: finalReply,
+          status: "resolved",
+          ...(isMeet
+            ? {
+              meetLink: meetLink.trim(),
+              scheduledSlot: meetSchedule.trim(),
+            }
+            : {}),
+        }),
+      });
+      await onSent?.();
       onClose();
     } catch (err) {
       console.error(err);
@@ -323,7 +314,7 @@ function ReplyModal({ item, onClose, onSent }) {
   );
 }
 
-function MessageCard({ item, onOpenReply }) {
+function MessageCard({ item, onOpenReply, onStatusChange }) {
   const [expanded, setExpanded] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -334,10 +325,12 @@ function MessageCard({ item, onOpenReply }) {
   const toggleStatus = async () => {
     setUpdating(true);
     try {
-      await markHelpMessageStatus(
-        item.id,
-        item.status === "resolved" ? "open" : "resolved",
-      );
+      const nextStatus = item.status === "resolved" ? "open" : "resolved";
+      await api("/api/admin/help", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, status: nextStatus }),
+      });
+      await onStatusChange?.();
     } finally {
       setUpdating(false);
     }
@@ -537,7 +530,7 @@ function MessageCard({ item, onOpenReply }) {
 export default function AdminHelpInbox() {
   const [tab, setTab] = useState("query");
   const [items, setItems] = useState([]);
-  const [resolvedNames, setResolvedNames] = useState({});
+  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("recent");
@@ -552,74 +545,40 @@ export default function AdminHelpInbox() {
     return () => window.removeEventListener(TOGGLE_EVENT, handler);
   }, []);
 
-  useEffect(() => {
-    const unsub = listenToHelpMessages(tab, setItems);
-    return () => unsub();
-  }, [tab]);
+  const fetchMessages = useCallback(async (activeTab) => {
+    setLoading(true);
+    try {
+      const data = await api(`/api/admin/help?type=${encodeURIComponent(activeTab)}`);
+      setItems(data.messages || []);
+    } catch (err) {
+      console.error("Failed to load help messages:", err);
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const missing = items.filter((i) => {
-      const uid = i.uid || i.userId;
-      const raw = (i.name || "").trim().toLowerCase();
-      return (!raw || raw === "someone") && uid && !resolvedNames[uid];
-    });
-    if (missing.length === 0) return;
-
-    let cancelled = false;
-    (async () => {
-      const updates = {};
-      await Promise.all(
-        missing.map(async (item) => {
-          const uid = item.uid || item.userId;
-          const isEmployer = (item.role || "")
-            .toLowerCase()
-            .includes("employer");
-          const collectionsToTry = isEmployer
-            ? ["employers", "users"]
-            : ["users", "employers"];
-
-          for (const col of collectionsToTry) {
-            try {
-              const snap = await getDoc(doc(db, col, uid));
-              if (snap.exists()) {
-                const d = snap.data();
-                const fullName =
-                  `${d.firstName || ""} ${d.lastName || ""}`.trim() ||
-                  d.name ||
-                  d.company ||
-                  "";
-                if (fullName) {
-                  updates[uid] = fullName;
-                  break;
-                }
-              }
-            } catch { }
-          }
-        }),
-      );
-
-      if (!cancelled && Object.keys(updates).length > 0) {
-        setResolvedNames((prev) => ({ ...prev, ...updates }));
+    const unsub = auth.onAuthStateChanged((user) => {
+      if (user) {
+        fetchMessages(tab);
       }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [items, resolvedNames]);
+    });
+    return () => unsub();
+  }, [tab, fetchMessages]);
 
   const enrichedItems = useMemo(() => {
     return items.map((item) => {
       const raw = (item.name || "").trim();
-      const uid = item.uid || item.userId;
       const displayName =
         raw && raw.toLowerCase() !== "someone"
           ? raw
-          : (uid && resolvedNames[uid]) ||
-          (item.email ? item.email.split("@")[0] : "User");
+          : item.email
+            ? item.email.split("@")[0]
+            : "User";
       return { ...item, displayName };
     });
-  }, [items, resolvedNames]);
+  }, [items]);
 
   const metrics = useMemo(() => {
     const total = enrichedItems.length;
@@ -966,7 +925,11 @@ export default function AdminHelpInbox() {
                 )}
               </div>
 
-              {filtered.length === 0 ? (
+              {loading ? (
+                <div className="flex items-center justify-center py-20 bg-white border border-black/12 rounded-3xl">
+                  <Loader2 size={24} className="animate-spin text-black/40" />
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center text-center py-20 bg-white border border-dashed border-black/15 rounded-3xl">
                   <Mail size={28} className="text-black/25 mb-3" />
                   <p className="text-sm font-extrabold text-[#000000]">
@@ -979,8 +942,7 @@ export default function AdminHelpInbox() {
                     found
                   </p>
                   <p className="text-xs font-medium text-black/45 mt-1">
-                    Submissions from applicants and employers will appear here
-                    in real time.
+                    Submissions from applicants and employers will appear here.
                   </p>
                 </div>
               ) : (
@@ -990,6 +952,7 @@ export default function AdminHelpInbox() {
                       key={item.id}
                       item={item}
                       onOpenReply={setReplyTarget}
+                      onStatusChange={() => fetchMessages(tab)}
                     />
                   ))}
                 </div>
@@ -1002,7 +965,7 @@ export default function AdminHelpInbox() {
       <ReplyModal
         item={replyTarget}
         onClose={() => setReplyTarget(null)}
-        onSent={() => setReplyTarget(null)}
+        onSent={() => fetchMessages(tab)}
       />
     </div>
   );
