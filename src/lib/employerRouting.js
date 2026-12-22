@@ -1,5 +1,4 @@
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 
 export async function getEmployerDestination(uid, { redirect } = {}) {
   const wantsCreateJob = redirect === "create-job";
@@ -9,21 +8,19 @@ export async function getEmployerDestination(uid, { redirect } = {}) {
     sessionStorage.getItem("empLoggedOut") === "true";
 
   if (empLoggedOut) {
-    return `/employer/onboarding?mode=switch${
-      wantsCreateJob ? "&redirect=create-job" : ""
-    }`;
+    return `/employer/onboarding?mode=switch${wantsCreateJob ? "&redirect=create-job" : ""
+      }`;
   }
 
   try {
-    const empDoc = await getDoc(doc(db, "employers", uid));
-    if (empDoc.exists()) {
+    const data = await api("/api/employer/me");
+    if (data?.exists || data?.employer) {
       return wantsCreateJob
         ? "/employer/dashboard/create-job"
         : "/employer/dashboard";
     }
     return `/employer/onboarding${wantsCreateJob ? "?redirect=create-job" : ""}`;
-  } catch (err) {
-    console.error("getEmployerDestination: Firestore error", err);
+  } catch {
     return `/employer/onboarding${wantsCreateJob ? "?redirect=create-job" : ""}`;
   }
 }

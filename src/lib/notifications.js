@@ -1,9 +1,6 @@
-import { messaging, VAPID_KEY, db, auth } from "./firebase";
+import { messaging, VAPID_KEY, auth } from "./firebase";
 import { getToken, onMessage } from "firebase/messaging";
-import {
-  collection, doc, addDoc, updateDoc, onSnapshot,
-  query, where, orderBy, serverTimestamp, getDocs
-} from "firebase/firestore";
+import { api } from "@/lib/apiClient";
 
 export async function requestNotificationPermission() {
   if (!messaging) return false;
@@ -13,7 +10,10 @@ export async function requestNotificationPermission() {
     const token = await getToken(messaging, { vapidKey: VAPID_KEY });
     const user = auth.currentUser;
     if (user && token) {
-      await updateDoc(doc(db, "users", user.uid), { fcmToken: token });
+      await api("/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ fcmToken: token }),
+      }).catch(() => { });
     }
     return true;
   } catch (err) {
@@ -23,52 +23,80 @@ export async function requestNotificationPermission() {
 }
 
 export function onForegroundMessage(callback) {
-  if (!messaging) return () => {};
+  if (!messaging) return () => { };
   return onMessage(messaging, (payload) => {
     callback(payload);
   });
 }
 
 export function listenToUnreadCount(uid, onCount) {
-  const q = query(
-    collection(db, "notifications", uid, "items"),
-    where("read", "==", false)
-  );
-  return onSnapshot(q, (snap) => onCount(snap.size));
+  if (!uid) {
+    onCount(0);
+    return () => { };
+  }
+  let active = true;
+
+  const load = async () => {
+    try {
+      const data = await api("/api/notifications/unread");
+      if (active) {
+        const list = Array.isArray(data?.notifications) ? data.notifications : [];
+        onCount(list.reduce((sum, n) => sum + (n.unread || 1), 0));
+      }
+    } catch {
+      if (active) onCount(0);
+    }
+  };
+
+  load();
+  const timer = setInterval(load, 20000);
+  return () => {
+    active = false;
+    clearInterval(timer);
+  };
 }
 
 export function listenToNotifications(uid, onData) {
-  const q = query(
-    collection(db, "notifications", uid, "items"),
-    orderBy("createdAt", "desc")
-  );
-  return onSnapshot(q, (snap) => {
-    onData(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  if (!uid) {
+    onData([]);
+    return () => { };
+  }
+  let active = true;
+
+  const load = async () => {
+    try {
+      const data = await api("/api/notifications");
+      if (active) onData(Array.isArray(data?.notifications) ? data.notifications : []);
+    } catch {
+      if (active) onData([]);
+    }
+  };
+
+  load();
+  const timer = setInterval(load, 20000);
+  return () => {
+    active = false;
+    clearInterval(timer);
+  };
+}
+
+export async function markNotificationRead(_uid, notifId) {
+  await api("/api/notifications", {
+    method: "PATCH",
+    body: JSON.stringify({ id: notifId }),
   });
 }
 
-export async function markNotificationRead(uid, notifId) {
-  await updateDoc(doc(db, "notifications", uid, "items", notifId), {
-    read: true,
+export async function markAllNotificationsRead() {
+  await api("/api/notifications", {
+    method: "PATCH",
+    body: JSON.stringify({ all: true }),
   });
-}
-
-export async function markAllNotificationsRead(uid) {
-  const q = query(
-    collection(db, "notifications", uid, "items"),
-    where("read", "==", false)
-  );
-  const snap = await getDocs(q);
-  await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { read: true })));
 }
 
 export async function createNotification(recipientUid, { type, title, body, link }) {
-  await addDoc(collection(db, "notifications", recipientUid, "items"), {
-    type,
-    title,
-    body,
-    link,
-    read: false,
-    createdAt: serverTimestamp(),
-  });
+  await api("/api/notifications", {
+    method: "POST",
+    body: JSON.stringify({ recipientUid, type, title, body, link }),
+  }).catch(() => { });
 }

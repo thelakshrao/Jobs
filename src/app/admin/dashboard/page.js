@@ -1,20 +1,9 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { signOut } from "firebase/auth";
-import {
-  doc,
-  getDoc,
-  updateDoc,
-  collection,
-  query,
-  where,
-  orderBy,
-  limit,
-  getDocs,
-  getCountFromServer,
-} from "firebase/firestore";
 import AdminSidebar, {
   getStoredSidebarCollapsed,
   TOGGLE_EVENT,
@@ -63,15 +52,11 @@ const STATUS_STYLE = {
   },
 };
 
-const ACTIVITY_FETCH_LIMIT = 30;
 const ACTIVITY_CARD_LIMIT = 8;
 
 function timeAgo(dateInput) {
   if (!dateInput) return "";
-  const date =
-    typeof dateInput?.toDate === "function"
-      ? dateInput.toDate()
-      : new Date(dateInput);
+  const date = new Date(dateInput);
   const diffMs = Date.now() - date.getTime();
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return "just now";
@@ -83,9 +68,7 @@ function timeAgo(dateInput) {
 }
 
 function eventTimeMs(time) {
-  return typeof time?.toDate === "function"
-    ? time.toDate().getTime()
-    : new Date(time).getTime();
+  return new Date(time).getTime();
 }
 
 function getInitials(name) {
@@ -219,15 +202,15 @@ export default function AdminDashboardPage() {
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "admin_staff", user.uid));
-        if (!snap.exists() || snap.data().status !== "active") {
+        const res = await api("/api/admin/me");
+        if (!res?.exists || !res.staff || res.staff.status !== "active") {
           await signOut(auth);
           router.replace("/admin");
           return;
         }
         setStaffData({
-          ...snap.data(),
-          email: snap.data().email || user.email,
+          ...res.staff,
+          email: res.staff.email || user.email,
         });
         setChecking(false);
       } catch (err) {
@@ -244,106 +227,17 @@ export default function AdminDashboardPage() {
     const loadData = async () => {
       setLoadingStats(true);
       try {
-        const jobsCol = collection(db, "jobs");
-        const employersCol = collection(db, "employers");
-        const applicationsCol = collection(db, "applications");
-        const usersCol = collection(db, "users");
-
-        const [
-          jobsCountSnap,
-          employersCountSnap,
-          applicantsCountSnap,
-          draftCountSnap,
-        ] = await Promise.all([
-          getCountFromServer(jobsCol),
-          getCountFromServer(employersCol),
-          getCountFromServer(usersCol),
-          getCountFromServer(query(jobsCol, where("status", "==", "Draft"))),
-        ]);
-
-        setStats({
-          totalJobs: jobsCountSnap.data().count,
-          totalEmployers: employersCountSnap.data().count,
-          totalApplicants: applicantsCountSnap.data().count,
-          draftJobs: draftCountSnap.data().count,
-        });
-
-        const recentJobsQ = query(
-          jobsCol,
-          orderBy("createdAt", "desc"),
-          limit(8),
+        const data = await api("/api/admin/overview");
+        setStats(
+          data.stats || {
+            totalJobs: 0,
+            totalApplicants: 0,
+            totalEmployers: 0,
+            draftJobs: 0,
+          }
         );
-        const recentJobsSnap = await getDocs(recentJobsQ);
-        const recentJobsLoaded = recentJobsSnap.docs.map((d) => ({
-          id: d.id,
-          ...d.data(),
-        }));
-
-        const today = new Date().toISOString().split("T")[0];
-        const expiredRecent = recentJobsLoaded.filter(
-          (job) =>
-            job.status === "Open" &&
-            job.applicationDeadline &&
-            job.applicationDeadline < today,
-        );
-        if (expiredRecent.length > 0) {
-          await Promise.all(
-            expiredRecent.map((job) =>
-              updateDoc(doc(db, "jobs", job.id), {
-                status: "Closed",
-                updatedAt: new Date().toISOString(),
-              }),
-            ),
-          );
-        }
-        setRecentJobs(
-          recentJobsLoaded.map((job) =>
-            expiredRecent.some((ej) => ej.id === job.id)
-              ? { ...job, status: "Closed" }
-              : job,
-          ),
-        );
-
-        const recentAppsQ = query(
-          applicationsCol,
-          orderBy("appliedAt", "desc"),
-          limit(ACTIVITY_FETCH_LIMIT),
-        );
-        const recentAppsSnap = await getDocs(recentAppsQ);
-        const appEvents = recentAppsSnap.docs.map((d) => {
-          const data = d.data();
-          return {
-            type: "application",
-            id: d.id,
-            text: `${data.applicantName || "Someone"} applied to ${data.jobTitle || "a job"
-              } at ${data.companyName || "a company"}`,
-            time: data.appliedAt,
-          };
-        });
-
-        const jobPostEventsQ = query(
-          jobsCol,
-          orderBy("createdAt", "desc"),
-          limit(ACTIVITY_FETCH_LIMIT),
-        );
-        const jobPostSnap = await getDocs(jobPostEventsQ);
-        const jobEvents = jobPostSnap.docs.map((d) => {
-          const data = d.data();
-          return {
-            type: "job",
-            id: d.id,
-            text: `${data.companyName || "An employer"} posted a new job: ${data.title || "Untitled"
-              }`,
-            time: data.createdAt,
-          };
-        });
-
-        const merged = [...appEvents, ...jobEvents]
-          .filter((e) => e.time)
-          .sort((a, b) => eventTimeMs(b.time) - eventTimeMs(a.time))
-          .slice(0, ACTIVITY_FETCH_LIMIT);
-
-        setRecentActivity(merged);
+        setRecentJobs(data.recentJobs || []);
+        setRecentActivity(data.recentActivity || []);
       } catch (err) {
         console.error("Error loading admin dashboard data:", err);
       } finally {

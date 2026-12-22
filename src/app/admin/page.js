@@ -1,20 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
 } from "firebase/auth";
-import {
-  doc,
-  getDoc,
-  collection,
-  query,
-  where,
-  getDocs,
-} from "firebase/firestore";
 import {
   Lock,
   Mail,
@@ -40,13 +33,11 @@ export default function AdminLoginPage() {
 
   const resolveEmail = async (input) => {
     if (input.includes("@")) return input.trim();
-    const q = query(
-      collection(db, "admin_staff"),
-      where("employee_id", "==", input.trim()),
+    const res = await fetch(
+      `/api/admin/resolve-email?employeeId=${encodeURIComponent(input.trim())}`
     );
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    return snap.docs[0].data().email || null;
+    const data = await res.json().catch(() => ({}));
+    return data?.email || null;
   };
 
   const handleLogin = async (e) => {
@@ -69,7 +60,6 @@ export default function AdminLoginPage() {
       }
 
       const cred = await signInWithEmailAndPassword(auth, email, password);
-      const uid = cred.user.uid;
 
       if (!cred.user.emailVerified) {
         await signOut(auth);
@@ -80,15 +70,15 @@ export default function AdminLoginPage() {
         return;
       }
 
-      const staffSnap = await getDoc(doc(db, "admin_staff", uid));
-      if (!staffSnap.exists()) {
+      const res = await api("/api/admin/me");
+      if (!res?.exists || !res.staff) {
         await signOut(auth);
         setError("This account does not have admin access.");
         setLoading(false);
         return;
       }
 
-      const staffData = staffSnap.data();
+      const staffData = res.staff;
       if (staffData.status !== "active") {
         await signOut(auth);
         setError("This admin account is suspended. Contact the super admin.");
@@ -104,11 +94,7 @@ export default function AdminLoginPage() {
       router.replace("/admin/dashboard");
     } catch (err) {
       console.error("Admin login error:", err);
-      if (err.code === "permission-denied") {
-        setError(
-          "Server permission error. Check Firestore rules for admin_staff.",
-        );
-      } else if (
+      if (
         err.code === "auth/wrong-password" ||
         err.code === "auth/invalid-credential"
       ) {
@@ -118,7 +104,7 @@ export default function AdminLoginPage() {
       } else if (err.code === "auth/too-many-requests") {
         setError("Too many attempts. Please wait a moment and try again.");
       } else {
-        setError("Login failed. Please try again.");
+        setError(err.message || "Login failed. Please try again.");
       }
       setLoading(false);
     }
@@ -144,11 +130,7 @@ export default function AdminLoginPage() {
       setResetSent(true);
     } catch (err) {
       console.error(err);
-      if (err.code === "permission-denied") {
-        setError(
-          "Server permission error. Check Firestore rules for admin_staff.",
-        );
-      } else if (err.code === "auth/too-many-requests") {
+      if (err.code === "auth/too-many-requests") {
         setError(
           "Too many reset attempts. Please wait 15-30 minutes and try again.",
         );

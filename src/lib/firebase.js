@@ -9,7 +9,6 @@ import {
   signInWithPopup,
   sendPasswordResetEmail,
 } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
 import { getAnalytics, isSupported as analyticsIsSupported } from "firebase/analytics";
 import { getMessaging, isSupported as messagingIsSupported } from "firebase/messaging";
 
@@ -36,7 +35,6 @@ if (typeof window !== "undefined") {
 }
 
 export const googleProvider = new GoogleAuthProvider();
-export const db = getFirestore(app);
 
 export let analytics = null;
 export let messaging = null;

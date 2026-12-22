@@ -1,25 +1,5 @@
-import { db, auth } from "./firebase";
-import {
-  collection,
-  addDoc,
-  updateDoc,
-  doc,
-  onSnapshot,
-  query,
-  where,
-  serverTimestamp,
-  getDoc,
-} from "firebase/firestore";
-
-const COLLECTION = "helpMessages";
-
-function sortByCreatedAtDesc(docs) {
-  return docs.sort((a, b) => {
-    const aTime = a.createdAt?.toMillis?.() ?? 0;
-    const bTime = b.createdAt?.toMillis?.() ?? 0;
-    return bTime - aTime;
-  });
-}
+import { auth } from "./firebase";
+import { api } from "@/lib/apiClient";
 
 export async function submitHelpMessage({
   type,
@@ -32,84 +12,66 @@ export async function submitHelpMessage({
   const user = auth.currentUser;
   if (!user) throw new Error("You must be signed in to submit this.");
 
-  let name = "Someone";
-  const email = contactEmail || user.email || "";
-
-  try {
-    const userDoc = await getDoc(doc(db, "users", user.uid));
-    if (userDoc.exists()) {
-      const d = userDoc.data();
-      name = `${d.firstName || ""} ${d.lastName || ""}`.trim() || name;
-    } else {
-      const empDoc = await getDoc(doc(db, "employers", user.uid));
-      if (empDoc.exists()) {
-        const d = empDoc.data();
-        name =
-          `${d.firstName || ""} ${d.lastName || ""}`.trim() ||
-          d.company ||
-          d.companyName ||
-          name;
-      }
-    }
-  } catch (err) {
-    console.error("Could not resolve sender profile for help message:", err);
-  }
-
-  await addDoc(collection(db, COLLECTION), {
-    ...extra,
-    uid: user.uid,
-    role: role || "unknown",
-    name,
-    email,
-    type,
-    subject,
-    message,
-    status: "open",
-    reply: "",
-    repliedAt: null,
-    repliedBy: "",
-    createdAt: serverTimestamp(),
+  await api("/api/help", {
+    method: "POST",
+    body: JSON.stringify({
+      type,
+      subject,
+      message,
+      role: role || "unknown",
+      email: contactEmail || user.email || "",
+      extra,
+    }),
   });
 }
 
+function pollHelp(url, onData) {
+  let active = true;
+
+  const load = async () => {
+    try {
+      const data = await api(url);
+      if (active) onData(Array.isArray(data?.messages) ? data.messages : []);
+    } catch {
+      if (active) onData([]);
+    }
+  };
+
+  load();
+  const timer = setInterval(load, 15000);
+
+  return () => {
+    active = false;
+    clearInterval(timer);
+  };
+}
+
 export function listenToMyHelpMessages(uid, onData) {
-  const q = query(collection(db, COLLECTION), where("uid", "==", uid));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      onData(sortByCreatedAtDesc(docs));
-    },
-    (err) => {
-      console.error("listenToMyHelpMessages failed:", err);
-      onData([]);
-    },
-  );
+  if (!uid) {
+    onData([]);
+    return () => { };
+  }
+  return pollHelp("/api/help?mine=true", onData);
 }
 
 export function listenToHelpMessages(type, onData) {
-  const q = query(collection(db, COLLECTION), where("type", "==", type));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      onData(sortByCreatedAtDesc(docs));
-    },
-    (err) => {
-      console.error("listenToHelpMessages failed:", err);
-      onData([]);
-    },
-  );
+  const qs = type ? `?type=${encodeURIComponent(type)}` : "";
+  return pollHelp(`/api/help${qs}`, onData);
 }
 
 export async function markHelpMessageStatus(id, status) {
-  await updateDoc(doc(db, COLLECTION, id), { status });
+  await api(`/api/help/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
 }
 
 export async function replyToHelpMessage(id, replyText, adminName) {
-  await updateDoc(doc(db, COLLECTION, id), {
-    reply: replyText,
-    repliedAt: serverTimestamp(),
-    repliedBy: adminName || "Support Team",
+  await api(`/api/help/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      reply: replyText,
+      repliedBy: adminName || "Support Team",
+    }),
   });
 }

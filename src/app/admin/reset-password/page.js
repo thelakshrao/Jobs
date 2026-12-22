@@ -1,14 +1,14 @@
 "use client";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import {
   verifyPasswordResetCode,
   confirmPasswordReset,
   updatePassword,
   signOut,
 } from "firebase/auth";
-import { doc, updateDoc } from "firebase/firestore";
 import {
   Lock,
   Eye,
@@ -107,9 +107,9 @@ function AdminResetPasswordInner() {
         setTimeout(() => router.replace("/admin"), 2000);
       } else {
         await updatePassword(auth.currentUser, newPassword);
-        await updateDoc(doc(db, "admin_staff", auth.currentUser.uid), {
-          mustResetPassword: false,
-          updatedAt: new Date().toISOString(),
+        await api("/api/admin/me", {
+          method: "PATCH",
+          body: JSON.stringify({ mustResetPassword: false }),
         });
         setSuccess(true);
         setTimeout(() => router.replace("/admin/dashboard"), 1200);

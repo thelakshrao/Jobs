@@ -1,18 +1,9 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { signOut } from "firebase/auth";
-import {
-  doc,
-  getDoc,
-  updateDoc,
-  deleteDoc,
-  collection,
-  query,
-  orderBy,
-  getDocs,
-} from "firebase/firestore";
 import AdminSidebar, {
   getStoredSidebarCollapsed,
   TOGGLE_EVENT,
@@ -107,13 +98,11 @@ function RoleSelector({
   const [customInput, setCustomInput] = useState("");
   const [focused, setFocused] = useState(false);
 
-  // Build suggestion pool from existing staff roles + built-in custom role suggestions
   const suggestionPool = useMemo(() => {
     const merged = new Set([
       ...allExistingRoles,
       ...SUGGESTED_CUSTOM_ROLES,
     ]);
-    // Exclude unique roles already held by someone else
     return Array.from(merged).filter(
       (r) =>
         r &&
@@ -142,7 +131,6 @@ function RoleSelector({
     const formatted = normalizeRoleLabel(rawValue || customInput);
     if (!formatted) return;
 
-    // Prevent assigning a unique role already held by someone else
     if (
       UNIQUE_ROLES.includes(formatted) &&
       takenUniqueRoles.includes(formatted) &&
@@ -166,7 +154,6 @@ function RoleSelector({
     }
   };
 
-  // Custom roles currently selected that aren't in presetOptions
   const extraSelectedRoles = selectedRoles.filter(
     (r) => !presetOptions.includes(r),
   );
@@ -297,7 +284,6 @@ function AddStaffModal({
   currentRoles,
   takenUniqueRoles,
   allExistingRoles,
-  existingIds,
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -312,8 +298,6 @@ function AddStaffModal({
 
   const available = assignableRoles(currentRoles, takenUniqueRoles);
 
-  // Talks to the server route, which creates the login account with the
-  // Firebase Admin SDK (so the account is already email-verified).
   const callCreateStaff = async (confirmExisting = false) => {
     const idToken = await auth.currentUser.getIdToken();
     const res = await fetch("/api/admin/create-staff", {
@@ -565,11 +549,7 @@ function AddStaffModal({
                 disabled={checking || submitting}
                 className="w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#000000] text-[#FCFCFA] hover:bg-black/85 disabled:opacity-60 cursor-pointer"
               >
-                {checking
-                  ? "Creating…"
-                  : submitting
-                    ? "Creating…"
-                    : "Create Account"}
+                {checking || submitting ? "Creating…" : "Create Account"}
               </button>
             )}
           </form>
@@ -610,12 +590,15 @@ function EditStaffModal({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateDoc(doc(db, "admin_staff", staff.id), {
-        name: name.trim(),
-        phone: phone.trim(),
-        roles: isMidActor ? staff.roles : roles.length ? roles : ["Staff"],
-        status: isSelf ? "active" : status,
-        updatedAt: new Date().toISOString(),
+      await api("/api/admin/staff", {
+        method: "PATCH",
+        body: JSON.stringify({
+          id: staff.id,
+          name: name.trim(),
+          phone: phone.trim(),
+          roles: isMidActor ? staff.roles : roles.length ? roles : ["Staff"],
+          status: isSelf ? "active" : status,
+        }),
       });
       onSaved();
     } catch (err) {
@@ -628,7 +611,9 @@ function EditStaffModal({
   const handleDelete = async () => {
     setSaving(true);
     try {
-      await deleteDoc(doc(db, "admin_staff", staff.id));
+      await api(`/api/admin/staff?id=${encodeURIComponent(staff.id)}`, {
+        method: "DELETE",
+      });
       onDeleted();
     } catch (err) {
       console.error(err);
@@ -777,13 +762,13 @@ export default function StaffPage() {
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "admin_staff", user.uid));
-        if (!snap.exists() || snap.data().status !== "active") {
+        const res = await api("/api/admin/me");
+        if (!res?.exists || !res.staff || res.staff.status !== "active") {
           await signOut(auth);
           router.replace("/admin");
           return;
         }
-        setMe({ id: user.uid, ...snap.data() });
+        setMe(res.staff);
         setChecking(false);
       } catch (err) {
         console.error(err);
@@ -796,13 +781,11 @@ export default function StaffPage() {
   const loadStaff = async () => {
     setLoading(true);
     try {
-      const snap = await getDocs(
-        query(collection(db, "admin_staff"), orderBy("createdAt", "desc")),
-      );
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const res = await api("/api/admin/staff");
+      const list = res.staff || [];
       setStaff(list);
       if (auth.currentUser) {
-        const freshMe = list.find((item) => item.id === auth.currentUser.uid);
+        const freshMe = list.find((item) => item.uid === auth.currentUser.uid);
         if (freshMe) setMe(freshMe);
       }
     } catch (err) {
@@ -825,7 +808,6 @@ export default function StaffPage() {
     [staff],
   );
 
-  // Every unique role currently held by any team member (drives dynamic filter tabs & autocomplete)
   const activeRoleFilters = useMemo(() => {
     const set = new Set();
     staff.forEach((s) => {
@@ -840,8 +822,6 @@ export default function StaffPage() {
     () => activeRoleFilters.filter((r) => r !== "All"),
     [activeRoleFilters],
   );
-
-  const existingIds = useMemo(() => staff.map((s) => s.employee_id), [staff]);
 
   const filteredStaff = useMemo(() => {
     return staff.filter((s) => {
@@ -1224,7 +1204,6 @@ export default function StaffPage() {
           currentRoles={myRoles}
           takenUniqueRoles={takenUniqueRoles}
           allExistingRoles={allExistingRoles}
-          existingIds={existingIds}
           onClose={() => setShowAdd(false)}
           onCreated={loadStaff}
         />

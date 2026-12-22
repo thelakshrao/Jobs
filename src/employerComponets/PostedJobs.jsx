@@ -2,8 +2,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import DetailSectionsView from "@/components/jobs/DetailSectionsView";
-import { auth, db } from "@/lib/firebase";
-import { collection, query, where, getDocs, deleteDoc, doc, updateDoc, getDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { canDeleteJob, canUpdateJobStatus } from "@/lib/employerRoles";
 import {
   Plus, MapPin, ChevronDown, X, Star, Trash2, FileEdit, Pencil, Search, Briefcase, HardHat, Eye,
@@ -24,39 +24,25 @@ const TRACKS = [
   { id: "professional", label: "Office & Professional", hint: "Corporate roles", icon: Briefcase },
   { id: "skilled", label: "Skilled Workers", hint: "Drivers, cooks, labour…", icon: HardHat },
 ];
-const today = new Date().toISOString().split("T")[0];
-const toIso = (v) => (v?.toDate ? v.toDate().toISOString() : v);
-const grab = (col, field, id) =>
-  getDocs(query(collection(db, col), where(field, "==", id))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })));
 
-const fromProject = (p) => ({
-  ...p, legacy: true, hiringTrack: "skilled", createdAt: toIso(p.createdAt),
-  status: p.deadline && p.deadline < today ? "Closed" : "Open",
-  location: [p.location, p.state].filter(Boolean).join(", "), workType: "On-site", type: p.workType,
-  vacancies: p.workersRequired, department: p.work, industry: p.projectType, targetCountry: p.country,
-  payStructure: p.rateType === "On Discussion" ? "Negotiable" : "Fixed", fixedSalary: p.rateAmount, salaryUnit: p.rateType,
-  applicationDeadline: p.deadline, urgency: p.urgent ? "Urgent" : "Medium",
-});
-
-function formatDateWithYear(val) {
+const formatDateWithYear = (val) => {
   if (!val) return "—";
   const d = val?.toDate ? val.toDate() : new Date(val);
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
+};
 
-function getDeadlineMeta(str) {
+const getDeadlineMeta = (str) => {
   if (!str) return { formatted: "No deadline", badge: null };
   const target = new Date(str);
   if (Number.isNaN(target.getTime())) return { formatted: str, badge: null };
-  const formatted = formatDateWithYear(target);
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   target.setHours(0, 0, 0, 0);
   const d = Math.ceil((target - now) / 864e5);
-  return { formatted, badge: d < 0 ? "Expired" : d === 0 ? "Closes today" : d === 1 ? "1 day left" : `${d} days left` };
-}
+  return { formatted: formatDateWithYear(target), badge: d < 0 ? "Expired" : d === 0 ? "Closes today" : d === 1 ? "1 day left" : `${d} days left` };
+};
 
-function buildPipelineStats(apps = []) {
+const buildPipelineStats = (apps = []) => {
   const c = { Applied: 0, Shortlisted: 0, Interview: 0, Hired: 0 };
   apps.forEach((a) => {
     const st = (a.status || "Applied").toLowerCase();
@@ -67,7 +53,7 @@ function buildPipelineStats(apps = []) {
   });
   const avatars = apps.slice(0, 4).map((a) => ({ name: a.applicantName || a.name || "Applicant", photo: a.applicantPhoto || a.photoURL || "" }));
   return { ...c, total: apps.length, avatars };
-}
+};
 
 function PostingTypeBadge({ job }) {
   const mode = job.legacy ? "legacy" : job.postingMode;
@@ -124,35 +110,10 @@ export default function PostedJobs() {
     if (!user) return;
     setCurrentUser(user);
     try {
-      const emp = (await getDoc(doc(db, "employers", user.uid))).data() || null;
-      const companyId = emp?.companyId || user.uid;
-      setCompanyRole(emp?.companyRole || "Owner");
-
-      const [jobDocs, projDocs] = await Promise.all([grab("jobs", "employerUid", companyId), grab("projects", "employerUid", companyId)]);
-      const loaded = [...jobDocs.map((j) => ({ ...j, hiringTrack: j.hiringTrack || "professional" })), ...projDocs.map(fromProject)];
-
-      const by = (col, field, id) => grab(col, field, id).catch(() => []);
-
-      const [poolA, poolP] = await Promise.all([
-        by("applications", "employerUid", companyId),
-        by("projectApplications", "employerUid", companyId),
-      ]);
-      const pool = [...poolA, ...poolP];
-
-      const apps = await Promise.all(loaded.map(async (j) => {
-        const direct = j.legacy
-          ? (await Promise.all([by("applications", "projectId", j.id), by("applications", "jobId", j.id), by("projectApplications", "projectId", j.id)])).flat()
-          : await by("applications", "jobId", j.id);
-        const fromPool = pool.filter((a) => a.jobId === j.id || a.projectId === j.id);
-        return [j.id, [...new Map([...direct, ...fromPool].map((a) => [a.id, a])).values()]];
-      }));
-      setAppsByJob(Object.fromEntries(apps));
-
-      const expired = (j) => !j.legacy && j.status === "Open" && j.applicationDeadline && j.applicationDeadline < today;
-      await Promise.all(loaded.filter(expired).map((j) =>
-        updateDoc(doc(db, "jobs", j.id), { status: "Closed", updatedAt: new Date().toISOString() }).catch(() => { })));
-
-      setJobs(loaded.map((j) => (expired(j) ? { ...j, status: "Closed" } : j)).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      const res = await api("/api/employer/jobs");
+      setCompanyRole(res?.companyRole || "Owner");
+      setJobs(res?.jobs || []);
+      setAppsByJob(res?.appsByJob || {});
     } catch (err) {
       console.error("Error fetching jobs:", err);
     } finally {
@@ -168,7 +129,6 @@ export default function PostedJobs() {
   useEffect(() => {
     setSelectedJob(list.find((j) => j.status === "Open") || list[0] || null);
     setActiveTab("All");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, jobs.length]);
 
   useEffect(() => {
@@ -182,7 +142,7 @@ export default function PostedJobs() {
     if (!canDeleteJob(companyRole)) { alert("Only Owners and Admins have permission to delete jobs."); setDeleteConfirm(null); return; }
     setDeleting(true);
     try {
-      await deleteDoc(doc(db, job.legacy ? "projects" : "jobs", job.id));
+      await api(`/api/employer/jobs/${encodeURIComponent(job.id)}`, { method: "DELETE" });
       setJobs((prev) => prev.filter((j) => j.id !== job.id));
       setSheetJob(null);
       setDeleteConfirm(null);
@@ -194,11 +154,15 @@ export default function PostedJobs() {
   const handleStatusChange = async (jobId, newStatus) => {
     const job = jobs.find((j) => j.id === jobId);
     if (!canUpdateJobStatus(companyRole, job, currentUser?.uid)) { alert("You only have permission to change status for jobs you posted."); setStatusDropdown(null); return; }
-    await updateDoc(doc(db, "jobs", jobId), { status: newStatus, updatedAt: new Date().toISOString(), ...(newStatus === "Open" ? { publishedAt: new Date().toISOString() } : {}) });
-    const patch = (j) => (j?.id === jobId ? { ...j, status: newStatus } : j);
-    setJobs((prev) => prev.map(patch));
-    setSelectedJob(patch);
-    setSheetJob(patch);
+    try {
+      await api(`/api/employer/jobs/${encodeURIComponent(jobId)}`, { method: "PATCH", body: JSON.stringify({ status: newStatus }) });
+      const patch = (j) => (j?.id === jobId ? { ...j, status: newStatus } : j);
+      setJobs((prev) => prev.map(patch));
+      setSelectedJob(patch);
+      setSheetJob(patch);
+    } catch (e) {
+      console.error(e);
+    }
     setStatusDropdown(null);
   };
 
@@ -212,7 +176,7 @@ export default function PostedJobs() {
   });
 
   const handleFilterOpen = (name, btnEl, width) => {
-    if (openFilter === name) { setOpenFilter(null); return; }
+    if (openFilter === name) return setOpenFilter(null);
     const r = btnEl.getBoundingClientRect();
     setDropdownStyle(window.innerWidth - r.left < width
       ? { position: "fixed", top: r.bottom + 8, right: window.innerWidth - r.right, left: "auto" }
@@ -302,16 +266,12 @@ export default function PostedJobs() {
           </div>
           <div className="rounded-xl bg-[#FCFCFA] border border-[#ECECE7] p-3.5 flex flex-col justify-between">
             <span className={label}>Next Action</span>
-            <Link
-              href={job.legacy
-                ? `/employer/dashboard/applicants?tab=projects&projectId=${job.id}`
-                : `/employer/dashboard/applicants?jobId=${job.id}`}
+            <Link href={job.legacy ? `/employer/dashboard/applicants?tab=projects&projectId=${job.id}` : `/employer/dashboard/applicants?jobId=${job.id}`}
               className="mt-2 inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 rounded-lg bg-[#3B82F6] hover:bg-[#0A0A0A] text-white text-xs font-semibold transition-colors no-underline">
               View applicants ({n}) <ArrowUpRight size={13} />
             </Link>
           </div>
         </div>
-
         <div className="rounded-xl bg-[#FCFCFA] border border-[#ECECE7] p-4 mb-6">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#0A0A0A]">Hiring Pipeline</span>
@@ -329,7 +289,6 @@ export default function PostedJobs() {
             ))}
           </div>
         </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           <div>
             <h4 className="text-[11.5px] font-semibold text-[#0A0A0A] uppercase tracking-wider mb-2.5">{isSk ? "Work Details" : "Role Details"}</h4>
@@ -348,7 +307,6 @@ export default function PostedJobs() {
             )}
           </div>
         </div>
-
         {!job.legacy && (
           <div className="text-[#0A0A0A] [&_h1]:!text-[#0A0A0A] [&_h2]:!text-[#0A0A0A] [&_h3]:!text-[#0A0A0A] [&_h4]:!text-[#0A0A0A] [&_p]:!text-[#0A0A0A] [&_li]:!text-[#0A0A0A] [&_span]:!text-[#0A0A0A]">
             <DetailSectionsView job={job} variant="posted" />
@@ -387,8 +345,7 @@ export default function PostedJobs() {
         {TRACKS.map((t) => {
           const on = track === t.id;
           return (
-            <button key={t.id} onClick={() => setTrack(t.id)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap ${on ? "bg-[#0A0A0A] text-white" : "text-[#4A4A48] hover:text-[#0A0A0A]"}`}>
+            <button key={t.id} onClick={() => setTrack(t.id)} className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap ${on ? "bg-[#0A0A0A] text-white" : "text-[#4A4A48] hover:text-[#0A0A0A]"}`}>
               <t.icon size={16} />
               <span>
                 <span className="block text-[13px] font-semibold leading-tight">{t.label}</span>
@@ -417,8 +374,7 @@ export default function PostedJobs() {
         <div className="flex items-center gap-2.5">
           <div className="inline-flex items-center bg-white border border-[#ECECE7] rounded-xl p-1">
             {[["list", LayoutList, "List"], ["board", Columns3, "Board"]].map(([m, Icon, text]) => (
-              <button key={m} type="button" onClick={() => { setViewMode(m); setActiveTab("All"); }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${viewMode === m ? "bg-[#0A0A0A] text-white" : "text-[#4A4A48] hover:text-[#0A0A0A]"}`}>
+              <button key={m} type="button" onClick={() => { setViewMode(m); setActiveTab("All"); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${viewMode === m ? "bg-[#0A0A0A] text-white" : "text-[#4A4A48] hover:text-[#0A0A0A]"}`}>
                 <Icon size={13} />{text}
               </button>
             ))}
@@ -434,8 +390,7 @@ export default function PostedJobs() {
           {TABS.map((tab) => {
             const on = activeTab === tab, cfg = STATUS_CONFIG[tab];
             return (
-              <button key={tab} onClick={() => setActiveTab(tab)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] border transition-colors whitespace-nowrap cursor-pointer ${on ? "bg-[#0A0A0A] text-white border-[#0A0A0A] font-semibold" : "bg-white text-[#4A4A48] border-[#ECECE7] hover:text-[#0A0A0A]"}`}>
+              <button key={tab} onClick={() => setActiveTab(tab)} className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] border transition-colors whitespace-nowrap cursor-pointer ${on ? "bg-[#0A0A0A] text-white border-[#0A0A0A] font-semibold" : "bg-white text-[#4A4A48] border-[#ECECE7] hover:text-[#0A0A0A]"}`}>
                 {cfg?.dot && <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />}
                 <span>{tab}</span>
                 <span className={`text-[11px] px-1.5 py-0.2 rounded-md ${on ? "bg-white/20 text-white" : "bg-[#FCFCFA] text-[#0A0A0A]"}`}>{tab === "All" ? list.length : countBy(tab)}</span>
@@ -449,25 +404,16 @@ export default function PostedJobs() {
         {[[Search, "Search job title…", titleSearch, setTitleSearch, "w-56"], [MapPin, "Location…", locationSearch, setLocationSearch, "w-44"]].map(([Icon, ph, val, fn, w]) => (
           <div key={ph} className="relative shrink-0">
             <Icon size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#4A4A48]" />
-            <input type="text" placeholder={ph} value={val} onChange={(e) => fn(e.target.value)}
-              className={`pl-8.5 pr-3.5 py-2 text-[13px] text-[#0A0A0A] bg-white border border-[#ECECE7] focus:border-[#3B82F6] rounded-xl outline-none ${w} placeholder:text-[#4A4A48]`} />
+            <input type="text" placeholder={ph} value={val} onChange={(e) => fn(e.target.value)} className={`pl-8.5 pr-3.5 py-2 text-[13px] text-[#0A0A0A] bg-white border border-[#ECECE7] focus:border-[#3B82F6] rounded-xl outline-none ${w} placeholder:text-[#4A4A48]`} />
           </div>
         ))}
-        <button onClick={(e) => handleFilterOpen("date", e.currentTarget, 176)}
-          className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[13px] transition-colors cursor-pointer ${openFilter === "date" || dateFilter ? "border-[#0A0A0A] text-[#0A0A0A] bg-white font-medium" : "border-[#ECECE7] text-[#4A4A48] bg-white hover:text-[#0A0A0A]"}`}>
-          <Filter size={12} />{dateFilter || "Date"}
-          <ChevronDown size={12} className={openFilter === "date" ? "rotate-180 transition-transform" : "transition-transform"} />
+        <button onClick={(e) => handleFilterOpen("date", e.currentTarget, 176)} className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[13px] cursor-pointer ${openFilter === "date" || dateFilter ? "border-[#0A0A0A] text-[#0A0A0A] bg-white font-medium" : "border-[#ECECE7] text-[#4A4A48] bg-white hover:text-[#0A0A0A]"}`}>
+          <Filter size={12} />{dateFilter || "Date"}<ChevronDown size={12} className={openFilter === "date" ? "rotate-180 transition-transform" : "transition-transform"} />
         </button>
-        <button onClick={() => setStarredOnly((p) => !p)}
-          className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[13px] transition-colors cursor-pointer ${starredOnly ? "border-amber-400 text-amber-800 bg-amber-50 font-medium" : "border-[#ECECE7] text-[#4A4A48] bg-white hover:text-[#0A0A0A]"}`}>
+        <button onClick={() => setStarredOnly((p) => !p)} className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[13px] cursor-pointer ${starredOnly ? "border-amber-400 text-amber-800 bg-amber-50 font-medium" : "border-[#ECECE7] text-[#4A4A48] bg-white hover:text-[#0A0A0A]"}`}>
           <Star size={12} className={starredOnly ? "fill-amber-400 text-amber-400" : "text-[#4A4A48]"} />Starred
         </button>
-        {hasFilters && (
-          <button onClick={() => { setTitleSearch(""); setLocationSearch(""); setDateFilter(""); setStarredOnly(false); }}
-            className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl text-[13px] text-red-600 bg-white border border-red-200 hover:bg-red-50 cursor-pointer">
-            <X size={12} /> Clear
-          </button>
-        )}
+        {hasFilters && <button onClick={() => { setTitleSearch(""); setLocationSearch(""); setDateFilter(""); setStarredOnly(false); }} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl text-[13px] text-red-600 bg-white border border-red-200 hover:bg-red-50 cursor-pointer"><X size={12} /> Clear</button>}
         <span className="shrink-0 text-xs font-medium text-[#4A4A48] ml-auto">{filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>
       </div>
 
@@ -483,16 +429,14 @@ export default function PostedJobs() {
       )}
       {(openFilter || statusDropdown) && <div className="fixed inset-0 z-40" onClick={() => { setOpenFilter(null); setStatusDropdown(null); }} />}
 
-      {list.length === 0 ? (
+      {!list.length ? (
         <div className="bg-white rounded-2xl border border-[#ECECE7] flex flex-col items-center justify-center py-20 px-6 text-center">
           <div className="w-12 h-12 rounded-xl bg-[#FCFCFA] border border-[#ECECE7] flex items-center justify-center mb-4">
             {track === "skilled" ? <HardHat size={22} className="text-[#0A0A0A]" /> : <Briefcase size={22} className="text-[#0A0A0A]" />}
           </div>
           <h3 className="text-lg font-semibold text-[#0A0A0A] mb-1">{track === "skilled" ? "Post your first skilled-worker job" : "Post your first job"}</h3>
-          <p className="text-[13.5px] text-[#4A4A48] max-w-xs mb-6">
-            {track === "skilled" ? "Find drivers, cooks, labour, delivery partners and more." : "Reach qualified candidates and manage applications in one workspace."}
-          </p>
-          <Link href={postHref} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#3B82F6] hover:bg-[#0A0A0A] text-white text-[13px] font-semibold transition-colors no-underline"><Plus size={15} /> Post a Job</Link>
+          <p className="text-[13.5px] text-[#4A4A48] max-w-xs mb-6">{track === "skilled" ? "Find drivers, cooks, labour, delivery partners and more." : "Reach qualified candidates and manage applications in one workspace."}</p>
+          <Link href={postHref} className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#3B82F6] hover:bg-[#0A0A0A] text-white text-[13px] font-semibold no-underline"><Plus size={15} /> Post a Job</Link>
         </div>
       ) : viewMode === "board" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -506,9 +450,8 @@ export default function PostedJobs() {
                   <span className="text-xs font-semibold text-[#4A4A48]">{colJobs.length}</span>
                 </div>
                 <div className="space-y-2.5 overflow-y-auto flex-1">
-                  {colJobs.length === 0 ? <p className="text-xs text-[#4A4A48] text-center py-8">No {col.toLowerCase()} jobs</p> : colJobs.map((job) => (
-                    <div key={job.id} onClick={() => { setSelectedJob(job); setSheetJob(job); }}
-                      className="rounded-xl bg-[#FCFCFA] hover:bg-white border border-[#ECECE7] hover:border-[#3B82F6] p-3.5 cursor-pointer transition-colors">
+                  {!colJobs.length ? <p className="text-xs text-[#4A4A48] text-center py-8">No {col.toLowerCase()} jobs</p> : colJobs.map((job) => (
+                    <div key={job.id} onClick={() => { setSelectedJob(job); setSheetJob(job); }} className="rounded-xl bg-[#FCFCFA] hover:bg-white border border-[#ECECE7] hover:border-[#3B82F6] p-3.5 cursor-pointer transition-colors">
                       <h4 className="text-[13.5px] font-semibold text-[#0A0A0A] line-clamp-1">{job.title || "Untitled"}</h4>
                       <p className="text-xs text-[#4A4A48] mt-1 flex items-center gap-1"><MapPin size={11} /> {job.location || "—"}</p>
                       <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#ECECE7] text-[11.5px]">
@@ -529,7 +472,7 @@ export default function PostedJobs() {
               <span className="text-[11px] font-semibold text-[#4A4A48] uppercase tracking-wider">Job Listings</span>
               <span className="text-[11px] text-[#0A0A0A] font-semibold">{filtered.length} shown</span>
             </div>
-            {filtered.length === 0 ? (
+            {!filtered.length ? (
               <div className="flex-1 flex items-center justify-center text-center px-6 py-16">
                 <div><p className="text-[13.5px] font-semibold text-[#0A0A0A] mb-1">No jobs found</p><p className="text-xs text-[#4A4A48]">Try adjusting your filters</p></div>
               </div>
@@ -539,8 +482,7 @@ export default function PostedJobs() {
                   const cfg = STATUS_CONFIG[job.status] || STATUS_CONFIG.Draft;
                   const sel = selectedJob?.id === job.id, n = appCount(job);
                   return (
-                    <div key={job.id} onClick={() => { setSelectedJob(job); setSheetJob(job); }}
-                      className={`px-4 py-3.5 cursor-pointer transition-colors border-l-3 ${sel ? "bg-[#FCFCFA] border-l-[#3B82F6]" : "border-l-transparent hover:bg-[#FCFCFA]"}`}>
+                    <div key={job.id} onClick={() => { setSelectedJob(job); setSheetJob(job); }} className={`px-4 py-3.5 cursor-pointer transition-colors border-l-3 ${sel ? "bg-[#FCFCFA] border-l-[#3B82F6]" : "border-l-transparent hover:bg-[#FCFCFA]"}`}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className={`w-9 h-9 rounded-xl border border-[#ECECE7] flex items-center justify-center shrink-0 ${sel ? "bg-[#0A0A0A] text-white" : "bg-[#FCFCFA] text-[#0A0A0A]"}`}>
@@ -574,10 +516,7 @@ export default function PostedJobs() {
           <div className="hidden lg:flex flex-1 flex-col bg-white rounded-2xl border border-[#ECECE7] overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
             {!selectedJob ? (
               <div className="flex-1 flex items-center justify-center text-center px-6">
-                <div>
-                  <div className="w-11 h-11 bg-[#FCFCFA] border border-[#ECECE7] rounded-xl flex items-center justify-center mx-auto mb-3"><Eye size={18} className="text-[#0A0A0A]" /></div>
-                  <p className="text-[13.5px] font-semibold text-[#0A0A0A]">Select a job to view details</p>
-                </div>
+                <div><div className="w-11 h-11 bg-[#FCFCFA] border border-[#ECECE7] rounded-xl flex items-center justify-center mx-auto mb-3"><Eye size={18} className="text-[#0A0A0A]" /></div><p className="text-[13.5px] font-semibold text-[#0A0A0A]">Select a job to view details</p></div>
               </div>
             ) : (
               <>
@@ -599,7 +538,7 @@ export default function PostedJobs() {
                         {selectedJob.status === "Draft" ? <><FileEdit size={13} /> Continue</> : <><Pencil size={13} /> Edit</>}
                       </Link>
                     )}
-                    <button onClick={() => setDeleteConfirm(selectedJob.id)} title="Delete job" className="w-8 h-8 flex items-center justify-center rounded-xl text-[#4A4A48] hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-[#ECECE7] bg-white cursor-pointer transition-colors"><Trash2 size={13} /></button>
+                    <button onClick={() => setDeleteConfirm(selectedJob.id)} title="Delete job" className="w-8 h-8 flex items-center justify-center rounded-xl text-[#4A4A48] hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-[#ECECE7] bg-white cursor-pointer"><Trash2 size={13} /></button>
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto p-6">{renderDetailBody(selectedJob)}</div>

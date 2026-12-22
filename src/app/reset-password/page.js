@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { IoLockClosedOutline, IoChevronBackOutline } from "react-icons/io5";
 import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
 import AuthShell, { AuthSpinner, Field, Item, PrivacyNote, SubmitButton } from "@/components/auth/AuthShell";
 
 function ResetPasswordInner() {
@@ -25,8 +24,9 @@ function ResetPasswordInner() {
       try {
         const email = await verifyPasswordResetCode(auth, oobCode);
         if (cancelled) return;
-        const snap = await getDocs(query(collection(db, "admin_staff"), where("email", "==", email)));
-        if (!snap.empty) return router.replace(`/admin/reset-password?oobCode=${encodeURIComponent(oobCode)}`);
+        const res = await fetch(`/api/auth/is-admin?email=${encodeURIComponent(email)}`);
+        const data = await res.json().catch(() => ({}));
+        if (data?.isAdmin) return router.replace(`/admin/reset-password?oobCode=${encodeURIComponent(oobCode)}`);
       } catch (err) {
         console.error("Admin check failed:", err);
       }

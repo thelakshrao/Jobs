@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { auth, db } from "@/lib/firebase";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
+import { fetchOpenJobs } from "@/lib/jobData";
 import { buildProfile, getRecommendedJobs } from "@/lib/jobRecommendations";
 
 const RECOMMENDED_PATH = "/dashboard/jobs/recommended";
@@ -43,26 +44,19 @@ export default function useNewRecommendedJobs(pathname) {
 
     useEffect(() => {
         if (!uid) return;
-        const unsubUser = onSnapshot(
-            doc(db, "users", uid),
-            (snap) => setUserData(snap.exists() ? snap.data() : {}),
-            (err) => console.error(err),
-        );
-        const unsubJobs = onSnapshot(
-            query(collection(db, "jobs"), where("status", "==", "Open")),
-            (snap) => {
-                const today = new Date().toISOString().split("T")[0];
-                setJobs(
-                    snap.docs
-                        .map((d) => ({ id: d.id, ...d.data() }))
-                        .filter((j) => !j.applicationDeadline || j.applicationDeadline >= today),
-                );
-            },
-            (err) => console.error(err),
-        );
+        let active = true;
+
+        Promise.all([api("/api/me"), fetchOpenJobs()])
+            .then(([me, openJobs]) => {
+                if (!active) return;
+                const profile = me?.user || me?.profile || me;
+                setUserData(profile || {});
+                setJobs(openJobs);
+            })
+            .catch((err) => console.error(err));
+
         return () => {
-            unsubUser();
-            unsubJobs();
+            active = false;
         };
     }, [uid]);
 
@@ -78,7 +72,7 @@ export default function useNewRecommendedJobs(pathname) {
         const current = new Set(recommendedIds);
         const stillOpen = new Set(jobs.map((j) => j.id));
         const next = new Set(
-            [...seen].filter((id) => stillOpen.has(id)).concat(recommendedIds),
+            [...seen].filter((id) => stillOpen.has(id)).concat(recommendedIds)
         );
         const changed =
             next.size !== seen.size || [...current].some((id) => !seen.has(id));

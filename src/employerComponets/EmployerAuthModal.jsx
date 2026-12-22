@@ -9,8 +9,8 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, sendPasswordResetEmail, updateProfile,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { auth, googleProvider, db } from "@/lib/firebase";
+import { auth, googleProvider } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 
 const INPUT_WRAP = "flex items-center gap-3 bg-[#FCFCFA] border border-[#EFEFEA] rounded-full px-4 py-3 focus-within:border-[#3B82F6] focus-within:bg-white transition-all";
 
@@ -48,11 +48,14 @@ export default function EmployerAuthModal({ open, onClose, onAuthed }) {
   };
 
   const syncUser = (user, extra = {}) =>
-    setDoc(
-      doc(db, "users", user.uid),
-      { name: user.displayName || extra.name || "", email: user.email || "", phone: extra.phone || user.phoneNumber || "", createdAt: new Date().toISOString() },
-      { merge: true }
-    ).catch(() => { });
+    api("/api/users/sync", {
+      method: "POST",
+      body: JSON.stringify({
+        name: user.displayName || extra.name || "",
+        email: user.email || "",
+        phone: extra.phone || user.phoneNumber || "",
+      }),
+    }).catch(() => { });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -129,16 +132,11 @@ export default function EmployerAuthModal({ open, onClose, onAuthed }) {
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-md bg-white border border-[#EFEFEA] rounded-3xl shadow-2xl px-6 py-8 sm:px-8 max-h-[90vh] overflow-y-auto"
         >
-          <button
-            type="button" onClick={onClose} aria-label="Close"
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#FCFCFA] border border-[#EFEFEA] flex items-center justify-center text-black hover:border-black transition-colors cursor-pointer"
-          >
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#FCFCFA] border border-[#EFEFEA] flex items-center justify-center text-black hover:border-black transition-colors cursor-pointer">
             <IoClose size={18} />
           </button>
 
-          <h2 className="text-2xl font-bold text-black mb-1">
-            {isSignup ? "Create your account" : "Welcome back"}
-          </h2>
+          <h2 className="text-2xl font-bold text-black mb-1">{isSignup ? "Create your account" : "Welcome back"}</h2>
           <p className="text-[#4A4A48] text-sm mb-6">
             {isSignup ? "One account works for both applying to jobs and hiring." : "Log in to continue to your employer dashboard."}
           </p>
@@ -152,10 +150,7 @@ export default function EmployerAuthModal({ open, onClose, onAuthed }) {
                 <label className="block text-black text-xs font-bold mb-1.5">{label}</label>
                 <div className={INPUT_WRAP}>
                   <Icon className="text-[#4A4A48] shrink-0" size={17} />
-                  <input
-                    type={type} value={form[key]} onChange={setField(key)} required={req} placeholder={ph}
-                    className="flex-1 bg-transparent text-sm text-black outline-none placeholder-[#8A8A86]"
-                  />
+                  <input type={type} value={form[key]} onChange={setField(key)} required={req} placeholder={ph} className="flex-1 bg-transparent text-sm text-black outline-none placeholder-[#8A8A86]" />
                   {toggle && (
                     <button type="button" onClick={() => setShowPwd((s) => !s)} className="text-[#4A4A48] hover:text-black cursor-pointer">
                       {showPwd ? <IoEyeOutline size={17} /> : <IoEyeOffOutline size={17} />}
@@ -167,16 +162,11 @@ export default function EmployerAuthModal({ open, onClose, onAuthed }) {
 
             {!isSignup && (
               <div className="flex justify-end">
-                <button type="button" onClick={handleReset} className="text-[#3B82F6] text-xs font-bold hover:underline cursor-pointer">
-                  Forgot password?
-                </button>
+                <button type="button" onClick={handleReset} className="text-[#3B82F6] text-xs font-bold hover:underline cursor-pointer">Forgot password?</button>
               </div>
             )}
 
-            <button
-              type="submit" disabled={loading}
-              className="w-full bg-[#3B82F6] hover:bg-black text-white font-bold text-sm py-3.5 rounded-full transition-colors disabled:opacity-60 cursor-pointer"
-            >
+            <button type="submit" disabled={loading} className="w-full bg-[#3B82F6] hover:bg-black text-white font-bold text-sm py-3.5 rounded-full transition-colors disabled:opacity-60 cursor-pointer">
               {loading ? "Please wait..." : isSignup ? "Create Account & Continue" : "Login & Continue"}
             </button>
 
@@ -186,10 +176,7 @@ export default function EmployerAuthModal({ open, onClose, onAuthed }) {
               <div className="flex-1 h-px bg-[#EFEFEA]" />
             </div>
 
-            <button
-              type="button" onClick={handleGoogle} disabled={loading}
-              className="w-full flex items-center justify-center gap-3 bg-[#FCFCFA] hover:bg-[#EFEFEA] border border-[#EFEFEA] rounded-full py-3 transition-colors disabled:opacity-50 cursor-pointer"
-            >
+            <button type="button" onClick={handleGoogle} disabled={loading} className="w-full flex items-center justify-center gap-3 bg-[#FCFCFA] hover:bg-[#EFEFEA] border border-[#EFEFEA] rounded-full py-3 transition-colors disabled:opacity-50 cursor-pointer">
               <GoogleIcon />
               <span className="text-black text-sm font-bold">{isSignup ? "Sign up with Google" : "Continue with Google"}</span>
             </button>

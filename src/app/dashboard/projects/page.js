@@ -2,20 +2,8 @@
 import { useEffect, useState, useRef, Suspense } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { db, auth } from "@/lib/firebase";
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  addDoc,
-  doc,
-  getDoc,
-  updateDoc,
-  serverTimestamp,
-  increment,
-} from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { onAuthStateChanged } from "firebase/auth";
 import sideimage from "@/images/projectpage2.webp";
 import { MapPin, Zap, ChevronDown, X, Check, CalendarX } from "lucide-react";
@@ -122,22 +110,11 @@ function ApplicantProjectsPageInner() {
       setFormData((f) => ({ ...f, email: user.email || "" }));
 
       try {
-        const userSnap = await getDoc(doc(db, "users", user.uid));
-        const userData = userSnap.exists() ? userSnap.data() : {};
-
-        let slug = "";
-        try {
-          const slugSnap = await getDocs(
-            query(collection(db, "slugs"), where("uid", "==", user.uid)),
-          );
-          if (!slugSnap.empty) slug = slugSnap.docs[0].id;
-        } catch (slugErr) {
-          console.error("Slug lookup error:", slugErr);
-        }
-
+        const me = await api("/api/me");
+        const userData = me?.user || me?.profile || me || {};
         setProfileInfo({
           photoURL: userData.photoURL || "",
-          slug,
+          slug: userData.slug || "",
         });
       } catch (err) {
         console.error("User profile fetch error:", err);
@@ -147,26 +124,14 @@ function ApplicantProjectsPageInner() {
   }, []);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const snap = await getDocs(
-          query(collection(db, "projects"), orderBy("createdAt", "desc")),
-        );
-
+    api("/api/projects")
+      .then((data) => {
+        const list = Array.isArray(data?.projects) ? data.projects : [];
         const today = new Date().toISOString().split("T")[0];
-
-        const visible = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((p) => !p.deadline || p.deadline >= today);
-
-        setProjects(visible);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+        setProjects(list.filter((p) => !p.deadline || p.deadline >= today));
+      })
+      .catch((err) => console.error(err))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -175,7 +140,7 @@ function ApplicantProjectsPageInner() {
     if (!exists) return;
 
     setSelected((prev) =>
-      prev.includes(targetProjectId) ? prev : [...prev, targetProjectId],
+      prev.includes(targetProjectId) ? prev : [...prev, targetProjectId]
     );
     setHasAppliedDeepLink(true);
 
@@ -216,7 +181,7 @@ function ApplicantProjectsPageInner() {
 
   const toggleSelect = (id) =>
     setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
 
   const selectedProjects = projects.filter((p) => selected.includes(p.id));
@@ -244,64 +209,18 @@ function ApplicantProjectsPageInner() {
     setFormError("");
     setSubmitting(true);
     try {
-      const user = auth.currentUser;
+      await api("/api/projects/apply", {
+        method: "POST",
+        body: JSON.stringify({
+          projectIds: selected,
+          fullName: formData.fullName,
+          mobile: formData.mobile,
+          email: formData.email,
+          photoURL: profileInfo.photoURL || "",
+          slug: profileInfo.slug || "",
+        }),
+      });
 
-      const dupChecks = await Promise.all(
-        selectedProjects.map((p) =>
-          getDocs(
-            query(
-              collection(db, "applications"),
-              where("projectId", "==", p.id),
-              where("applicantUid", "==", user?.uid || ""),
-            ),
-          ),
-        ),
-      );
-      const alreadyApplied = selectedProjects.filter(
-        (_, i) => !dupChecks[i].empty,
-      );
-      if (alreadyApplied.length > 0) {
-        setFormError(
-          `Already applied to: ${alreadyApplied.map((p) => p.title).join(", ")}`,
-        );
-        setSubmitting(false);
-        return;
-      }
-
-      await Promise.all(
-        selectedProjects.map((p) =>
-          addDoc(collection(db, "applications"), {
-            type: "project",
-            projectId: p.id,
-            projectTitle: p.title,
-            employerUid: p.employerUid || null,
-            companyId: p.companyId || p.employerUid || null,
-            applicantUid: user?.uid || null,
-            applicantName: formData.fullName,
-            applicantEmail: formData.email,
-            applicantPhone: formData.mobile,
-            applicantLocation: p.state
-              ? `${p.location}, ${p.state}`
-              : p.location || "",
-            applicantPhotoURL: profileInfo.photoURL || "",
-            applicantSlug: profileInfo.slug || "",
-            status: "Applied",
-            appliedAt: serverTimestamp(),
-          }),
-        ),
-      );
-
-      try {
-        await Promise.all(
-          selectedProjects.map((p) =>
-            updateDoc(doc(db, "projects", p.id), {
-              applicants: increment(1),
-            }),
-          ),
-        );
-      } catch (e) {
-        console.error("Applicant counter failed:", e);
-      }
       await fetch("https://formspree.io/f/your-form-id", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -311,13 +230,13 @@ function ApplicantProjectsPageInner() {
             .map((p) => `${p.title} — ${p.company} (${p.location}, ${p.state})`)
             .join(", "),
         }),
-      });
+      }).catch(() => { });
 
       setSubmitted(true);
       setSelected([]);
     } catch (err) {
       console.error(err);
-      setFormError("Submission failed. Please try again.");
+      setFormError(err.message || "Submission failed. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -334,14 +253,13 @@ function ApplicantProjectsPageInner() {
 
   const daysUntilDeadline = (deadline) => {
     if (!deadline) return null;
-    const diff = Math.ceil(
-      (new Date(deadline) - new Date()) / (1000 * 60 * 60 * 24),
+    return Math.ceil(
+      (new Date(deadline) - new Date()) / (1000 * 60 * 60 * 24)
     );
-    return diff;
   };
 
   return (
-    <div className="min-h-screen bg-[##ffffff] pt-3 md:pt-5">
+    <div className="min-h-screen bg-[#ffffff] pt-3 md:pt-5">
       <div className="relative bg-white border border-slate-200 rounded-3xl mx-3 md:mx-6 mb-4 md:mb-6 overflow-hidden shadow-sm">
         <div className="absolute inset-0">
           <Image
@@ -399,11 +317,7 @@ function ApplicantProjectsPageInner() {
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:flex-wrap gap-3 md:items-center">
           <span className="text-xs font-black text-slate-700">Filters</span>
           {[
-            {
-              label: "Project type",
-              key: "projectType",
-              options: PROJECT_TYPES,
-            },
+            { label: "Project type", key: "projectType", options: PROJECT_TYPES },
             { label: "Work type", key: "workType", options: WORK_TYPES },
             { label: "Company", key: "company", options: companies },
             { label: "Work", key: "work", options: WORKS },

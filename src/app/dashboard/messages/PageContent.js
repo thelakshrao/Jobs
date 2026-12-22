@@ -2,13 +2,13 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { doc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import {
   IoChatbubbleOutline, IoSendOutline, IoArrowBackOutline, IoMailOutline, IoArchiveOutline, IoWarningOutline,
   IoEllipsisVertical, IoTrashOutline, IoSearchOutline, IoCloseCircle, IoSparklesOutline, IoBriefcaseOutline,
   IoLocationOutline, IoCheckmarkCircle, IoArrowForwardOutline,
 } from "react-icons/io5";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { listenToConversations, listenToMessages, sendMessage, markConversationRead } from "@/lib/messaging";
 import DashboardFooterLinks from "@/dashboardComponents/DashboardFooterLinks";
 
@@ -39,7 +39,7 @@ const timeAgo = (ts) => {
 };
 const formatTime = (ts) => toDate(ts)?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) || "";
 const formatDate = (ts) => (toDate(ts) ? dayLabel(toDate(ts)) : "");
-const photoOf = (d) => d.profilePicture || d.profilePhoto || d.photo || d.photoURL || "";
+const photoOf = (d) => d?.profilePicture || d?.profilePhoto || d?.photo || d?.photoURL || "";
 
 function Avatar({ name, photoURL, uid, size = 44 }) {
   const [broken, setBroken] = useState(false);
@@ -50,36 +50,6 @@ function Avatar({ name, photoURL, uid, size = 44 }) {
   ) : (
     <div className="rounded-full flex items-center justify-center font-bold shrink-0 bg-black text-white" style={{ ...box, fontSize: size * 0.34 }}>{initials}</div>
   );
-}
-
-async function fetchSenderInfo(uid, conv) {
-  let name = conv?.companyName || "";
-  let photoURL = "";
-  let company = name;
-  let role = conv?.jobTitle || "Hiring Team";
-  try {
-    if (conv?.companyId) {
-      const snap = await getDoc(doc(db, "companies", conv.companyId));
-      if (snap.exists()) {
-        const d = snap.data();
-        company = d.company || company;
-        name = company || name;
-        photoURL = d.logo || d.logoURL || "";
-      }
-    }
-    if (!name || !photoURL) {
-      const snap = await getDoc(doc(db, "users", uid));
-      if (snap.exists()) {
-        const d = snap.data();
-        name = name || `${d.firstName || ""} ${d.lastName || ""}`.trim() || d.name || d.displayName || "";
-        photoURL = photoURL || photoOf(d);
-        role = d.role || d.title || role;
-      }
-    }
-  } catch (e) {
-    console.error("fetchSenderInfo error:", e);
-  }
-  return { name: name || "Employer", photoURL, company, role };
 }
 
 function ActionMenu({ folder, mobile, x, y, onMove, onDelete, onClose }) {
@@ -231,7 +201,6 @@ export default function ApplicantMessagesPage() {
   const [sending, setSending] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [currentUserData, setCurrentUserData] = useState(null);
-  const [otherUserData, setOtherUserData] = useState({});
   const [loading, setLoading] = useState(true);
   const [menu, setMenu] = useState(null);
   const [sheet, setSheet] = useState(null);
@@ -239,13 +208,18 @@ export default function ApplicantMessagesPage() {
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
-  const fetchedUids = useRef(new Set());
   const longPress = useRef(null);
   const autoSelected = useRef(false);
 
   const uid = currentUser?.uid;
   const unreadOf = (c) => c.unreadCount?.[uid] || 0;
   const otherUidOf = (c) => c?.participants?.find((p) => p !== uid);
+  const otherOf = (c) => ({
+    name: c?.otherName || c?.companyName || "Employer",
+    photoURL: c?.otherPhotoURL || "",
+    company: c?.companyName || "",
+    role: c?.otherRole || c?.jobTitle || "Hiring Team",
+  });
   const closeConv = () => {
     setSelectedConv(null);
     setMessages([]);
@@ -257,10 +231,14 @@ export default function ApplicantMessagesPage() {
         setCurrentUser(user);
         if (!user) return;
         try {
-          const snap = await getDoc(doc(db, "users", user.uid));
-          if (snap.exists()) {
-            const d = snap.data();
-            setCurrentUserData({ ...d, name: `${d.firstName || ""} ${d.lastName || ""}`.trim(), photoURL: photoOf(d) || user.photoURL || "" });
+          const me = await api("/api/me");
+          const d = me?.user || me?.profile || me;
+          if (d) {
+            setCurrentUserData({
+              ...d,
+              name: `${d.firstName || ""} ${d.lastName || ""}`.trim() || d.name || "",
+              photoURL: photoOf(d) || user.photoURL || "",
+            });
           }
         } catch (e) {
           console.error(e);
@@ -271,7 +249,7 @@ export default function ApplicantMessagesPage() {
 
   useEffect(() => {
     if (!currentUser) return;
-    return listenToConversations(currentUser.uid, async (convs) => {
+    return listenToConversations(currentUser.uid, (convs) => {
       const mine = convs.filter((c) => c.participantRoles?.[currentUser.uid] === "applicant" || !c.participantRoles);
       setConversations(mine);
       setLoading(false);
@@ -287,13 +265,6 @@ export default function ApplicantMessagesPage() {
           setSelectedConv(target);
         }
       }
-
-      const todo = mine
-        .map((conv) => ({ uid: conv.participants.find((p) => p !== currentUser.uid), conv }))
-        .filter((t) => t.uid && !fetchedUids.current.has(t.uid));
-      todo.forEach((t) => fetchedUids.current.add(t.uid));
-      const results = await Promise.all(todo.map((t) => fetchSenderInfo(t.uid, t.conv).then((info) => [t.uid, info])));
-      if (results.length) setOtherUserData((prev) => ({ ...prev, ...Object.fromEntries(results) }));
     });
   }, [currentUser, initialConvId]);
 
@@ -303,7 +274,7 @@ export default function ApplicantMessagesPage() {
       setMessages(msgs);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
     });
-    markConversationRead(selectedConv.id, currentUser.uid).catch(() => { });
+    markConversationRead(selectedConv.id).catch(() => { });
     setConversations((prev) =>
       prev.map((c) => (c.id === selectedConv.id ? { ...c, unreadCount: { ...(c.unreadCount || {}), [currentUser.uid]: 0 } } : c))
     );
@@ -327,7 +298,10 @@ export default function ApplicantMessagesPage() {
 
   const moveConv = async (id, folder) => {
     try {
-      await updateDoc(doc(db, "conversations", id), { folder });
+      await api(`/api/messages/conversations/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ folder }),
+      });
     } catch (e) {
       console.error("updateConversationFolder error:", e);
     }
@@ -337,7 +311,9 @@ export default function ApplicantMessagesPage() {
 
   const deleteConv = async (id) => {
     try {
-      await deleteDoc(doc(db, "conversations", id));
+      await api(`/api/messages/conversations/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
       setConversations((prev) => prev.filter((c) => c.id !== id));
       if (selectedConv?.id === id) closeConv();
     } catch (e) {
@@ -364,15 +340,15 @@ export default function ApplicantMessagesPage() {
       const folder = c.folder || "inbox";
       if (tab === "unread" ? folder !== "inbox" || !unreadOf(c) : folder !== tab) return false;
       if (!q) return true;
-      const other = otherUserData[otherUidOf(c)] || {};
-      return `${other.name || ""} ${other.company || ""} ${c.lastMessage || ""}`.toLowerCase().includes(q);
+      const o = otherOf(c);
+      return `${o.name || ""} ${o.company || ""} ${c.lastMessage || ""}`.toLowerCase().includes(q);
     });
-  }, [conversations, tab, searchQuery, uid, otherUserData]);
+  }, [conversations, tab, searchQuery, uid]);
 
   const unreadInbox = conversations.filter((c) => (c.folder || "inbox") === "inbox" && unreadOf(c) > 0).length;
   const myName = currentUserData?.name || currentUser?.displayName || currentUser?.email?.split("@")[0] || "You";
   const otherUid = selectedConv ? otherUidOf(selectedConv) : null;
-  const other = (otherUid && otherUserData[otherUid]) || {};
+  const other = selectedConv ? otherOf(selectedConv) : {};
 
   const searchBar = (h, size, text, clearable) => (
     <>
@@ -403,7 +379,7 @@ export default function ApplicantMessagesPage() {
       ) : (
         filtered.map((conv) => {
           const ouid = otherUidOf(conv);
-          const o = otherUserData[ouid] || {};
+          const o = otherOf(conv);
           const unread = unreadOf(conv);
           const selected = selectedConv?.id === conv.id;
           return (

@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { fetchOpenJobs } from "@/lib/jobData";
 import {
     buildProfile,
     getRecommendedJobs,
@@ -20,29 +19,18 @@ export default function RecommendedJobsWidget({ profile, about }) {
     useEffect(() => {
         let active = true;
 
-        const loadOpenJobs = async () => {
-            try {
-                const snap = await getDocs(
-                    query(collection(db, "jobs"), where("status", "==", "Open"))
-                );
-                const today = new Date().toISOString().split("T")[0];
-                const validJobs = snap.docs
-                    .map((d) => ({ id: d.id, ...d.data() }))
-                    .filter(
-                        (j) => !j.applicationDeadline || j.applicationDeadline >= today
-                    );
-
+        fetchOpenJobs()
+            .then((validJobs) => {
                 if (active) {
                     setJobs(validJobs);
                     setLoading(false);
                 }
-            } catch (err) {
+            })
+            .catch((err) => {
                 console.error("Failed to fetch recommended jobs:", err);
                 if (active) setLoading(false);
-            }
-        };
+            });
 
-        loadOpenJobs();
         return () => {
             active = false;
         };

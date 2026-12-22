@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
 import { Briefcase } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { fetchOpenJobs, fetchSavedJobIds } from "@/lib/jobData";
 import JobsSplitView, { EmptyState } from "@/dashboardComponents/jobs/JobsSplitView";
 import { Spinner } from "@/dashboardComponents/ui";
@@ -51,9 +51,13 @@ export default function JobsContent() {
       auth.onAuthStateChanged(async (user) => {
         if (!user) return;
         try {
-          const [ids, snap] = await Promise.all([fetchSavedJobIds(user.uid), getDoc(doc(db, "users", user.uid))]);
+          const [ids, me] = await Promise.all([
+            fetchSavedJobIds(),
+            api("/api/me"),
+          ]);
           setSaved(ids);
-          if (snap.exists()) setUserData(snap.data());
+          const profile = me?.user || me?.profile || me;
+          if (profile) setUserData(profile);
         } catch (err) {
           console.error(err);
         }

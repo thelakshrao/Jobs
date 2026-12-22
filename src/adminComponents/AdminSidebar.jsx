@@ -3,8 +3,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import logoFull from "@/images/mainlogo.png";
 import logoIcon from "@/images/logo.png";
 import { canAdd } from "@/lib/adminRoles";
@@ -151,8 +151,8 @@ export default function AdminSidebar() {
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "admin_staff", user.uid));
-        if (snap.exists()) setStaffData(snap.data());
+        const res = await api("/api/admin/me");
+        if (res?.exists && res.staff) setStaffData(res.staff);
       } catch (err) {
         console.error("Error fetching admin staff data:", err);
       }

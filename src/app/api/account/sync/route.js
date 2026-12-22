@@ -3,8 +3,6 @@ import { query } from "@/lib/azureDb";
 import { requireUser } from "@/lib/authServer";
 import { ensureSlug } from "@/lib/slugServer";
 
-// Called after signup and login. Keeps the accounts row up to date and,
-// for job seekers, makes sure an applicants row and slug exist.
 export async function POST(req) {
     const user = await requireUser(req);
     if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

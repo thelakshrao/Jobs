@@ -1,9 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { signOut } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
 import AdminSidebar, {
   getStoredSidebarCollapsed,
   TOGGLE_EVENT,
@@ -47,13 +47,13 @@ export default function AdminSettingsPage() {
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "admin_staff", user.uid));
-        if (!snap.exists() || snap.data().status !== "active") {
+        const res = await api("/api/admin/me");
+        if (!res?.exists || !res.staff || res.staff.status !== "active") {
           await signOut(auth);
           router.replace("/admin");
           return;
         }
-        setStaffData(snap.data());
+        setStaffData(res.staff);
         setChecking(false);
       } catch (err) {
         console.error(err);

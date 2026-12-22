@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from "@/lib/supportStore";
+import { auth } from "@/lib/firebase";
 import mainlogo from "@/images/mainlogo.png";
 import helpSupportImg from "@/images/help-support.png";
 import {
@@ -43,7 +42,7 @@ const RATING_LABELS = {
 };
 
 export default function HelpPanel({ open, onClose, role = "applicant" }) {
-  const [activeTab, setActiveTab] = useState("query"); // "query" | "feedback" | "meet"
+  const [activeTab, setActiveTab] = useState("query");
   const [user, setUser] = useState(null);
 
   const [querySubject, setQuerySubject] = useState("");
@@ -51,6 +50,7 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
   const [queryMessage, setQueryMessage] = useState("");
 
   const [rating, setRating] = useState(5);
+  const [submittedRating, setSubmittedRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
@@ -98,6 +98,23 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
     setErrorMsg("");
   };
 
+  const postSupport = async (payload) => {
+    const headers = { "Content-Type": "application/json" };
+    const idToken = user ? await user.getIdToken().catch(() => "") : "";
+    if (idToken) headers.Authorization = `Bearer ${idToken}`;
+
+    const res = await fetch("/api/support", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || "Could not submit request.");
+    }
+    return data;
+  };
+
   const handleSubmitQuery = async (e) => {
     e.preventDefault();
     if (!queryMessage.trim()) {
@@ -107,22 +124,19 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
     setSubmitting(true);
     setErrorMsg("");
     try {
-      await addDoc(collection(db, "supportQueries"), {
+      await postSupport({
         type: "query",
         role,
-        uid: user?.uid || null,
         email: queryEmail.trim() || user?.email || "",
         subject: querySubject.trim() || "General Support Query",
         message: queryMessage.trim(),
-        status: "open",
-        createdAt: serverTimestamp(),
       });
       setQuerySubject("");
       setQueryMessage("");
       setSubmittedType("query");
     } catch (err) {
       console.error("Query submit error:", err);
-      setErrorMsg("Could not send query. Please try again.");
+      setErrorMsg(err.message || "Could not send query. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -137,21 +151,20 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
     setSubmitting(true);
     setErrorMsg("");
     try {
-      await addDoc(collection(db, "supportFeedback"), {
+      await postSupport({
         type: "feedback",
         role,
-        uid: user?.uid || null,
         email: user?.email || queryEmail.trim() || "",
         rating,
         message: feedbackMessage.trim(),
-        createdAt: serverTimestamp(),
       });
+      setSubmittedRating(rating);
       setFeedbackMessage("");
       setRating(5);
       setSubmittedType("feedback");
     } catch (err) {
       console.error("Feedback submit error:", err);
-      setErrorMsg("Could not submit feedback. Please try again.");
+      setErrorMsg(err.message || "Could not submit feedback. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -166,23 +179,20 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
     setSubmitting(true);
     setErrorMsg("");
     try {
-      await addDoc(collection(db, "googleMeetRequests"), {
+      await postSupport({
         type: "google_meet",
         role,
-        uid: user?.uid || null,
         name: meetName.trim() || "User",
         email: meetEmail.trim(),
         preferredDate: meetDate,
         preferredTime: meetTime,
         topic: meetTopic.trim() || "1-on-1 Support Call",
-        status: "pending",
-        createdAt: serverTimestamp(),
       });
       setMeetTopic("");
       setSubmittedType("meet");
     } catch (err) {
       console.error("Google Meet request error:", err);
-      setErrorMsg("Could not request Google Meet. Please try again.");
+      setErrorMsg(err.message || "Could not request Google Meet. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -252,8 +262,8 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                     setActiveTab("query");
                   }}
                   className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "query"
-                    ? "bg-black text-white border-black"
-                    : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
+                      ? "bg-black text-white border-black"
+                      : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
                     }`}
                 >
                   <IoChatbubbleEllipsesOutline size={13} />
@@ -267,8 +277,8 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                     setActiveTab("feedback");
                   }}
                   className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "feedback"
-                    ? "bg-black text-white border-black"
-                    : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
+                      ? "bg-black text-white border-black"
+                      : "bg-[#FCFCFA] text-black border-[#EFEFEA] hover:border-black"
                     }`}
                 >
                   <IoStar size={13} />
@@ -282,8 +292,8 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                     setActiveTab("meet");
                   }}
                   className={`px-3 sm:px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${activeTab === "meet"
-                    ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                    : "bg-[#FCFCFA] text-[#3B82F6] border-[#3B82F6]/40 hover:border-[#3B82F6]"
+                      ? "bg-[#3B82F6] text-white border-[#3B82F6]"
+                      : "bg-[#FCFCFA] text-[#3B82F6] border-[#3B82F6]/40 hover:border-[#3B82F6]"
                     }`}
                 >
                   <IoVideocamOutline size={14} />
@@ -313,7 +323,7 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                     {submittedType === "query"
                       ? "Our team at support@thejobsabroad.com has received your query and will respond shortly."
                       : submittedType === "feedback"
-                        ? "Your 5-star rating and message have been recorded to help us improve."
+                        ? `Your ${submittedRating}-star rating and message have been recorded to help us improve.`
                         : "We will email your Google Meet link shortly during our Monday – Saturday support hours."}
                   </p>
                   <button
@@ -381,10 +391,7 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                   </div>
                 </form>
               ) : activeTab === "feedback" ? (
-                <form
-                  onSubmit={handleSubmitFeedback}
-                  className="mt-4 space-y-3.5"
-                >
+                <form onSubmit={handleSubmitFeedback} className="mt-4 space-y-3.5">
                   <div className="rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-3.5">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10.5px] font-bold uppercase tracking-wider text-black">
@@ -411,10 +418,7 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                             {filled ? (
                               <IoStar size={22} className="text-amber-400" />
                             ) : (
-                              <IoStarOutline
-                                size={22}
-                                className="text-[#8A8A86]"
-                              />
+                              <IoStarOutline size={22} className="text-[#8A8A86]" />
                             )}
                           </button>
                         );
@@ -537,9 +541,7 @@ export default function HelpPanel({ open, onClose, role = "applicant" }) {
                       className="px-6 py-2.5 rounded-full bg-[#3B82F6] text-white border border-[#3B82F6] hover:bg-black hover:border-black text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <IoVideocamOutline size={14} />
-                      {submitting
-                        ? "Requesting..."
-                        : "Request a Google Meet"}
+                      {submitting ? "Requesting..." : "Request a Google Meet"}
                     </button>
                   </div>
                 </form>

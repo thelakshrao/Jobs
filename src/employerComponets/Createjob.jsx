@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, updateDoc, doc, getDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { canPostJob, canEditJob } from "@/lib/employerRoles";
 import { Briefcase, HardHat, Car, Bike, Hammer, Zap, Wrench, Utensils, Sparkles, Shield, Package, Ruler, UserPlus, AlertCircle, Check } from "lucide-react";
 import * as C from "@/app/employer/dashboard/create-job/constants";
@@ -18,9 +18,6 @@ const ICONS = { Car, Bike, HardHat, Hammer, Zap, Wrench, Utensils, Sparkles, Shi
 const SALARY_UNITS = ["LPA", "CTC", "Per Month", "Per Week", "Per Day", "Per Hour"];
 const TA = "w-full px-3.5 py-2.5 text-[14px] text-[#0A0A0A] bg-white rounded-[10px] border border-[#E8E8E3] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 focus:border-[#3B82F6]";
 const today = new Date().toISOString().split("T")[0];
-
-// Job title suggestions: every base title also as "Junior …" and "Senior …".
-// Titles of the chosen industry come first.
 const LEVELS = ["", "Junior ", "Senior "];
 const titleOptions = (industry) => [...new Set(
   [...(C.JOB_TITLES_BY_INDUSTRY[industry] || []), ...C.JOB_TITLE_SUGGESTIONS, "Software Developer", "Java Developer", "Python Developer"]
@@ -82,7 +79,7 @@ const check = (f, s) => {
 };
 
 const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-const api = (path, body) =>
+const geoApi = (path, body) =>
   fetch(`https://countriesnow.space/api/v0.1/countries/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => r.json()).then((d) => d?.data).catch(() => null);
 
@@ -112,10 +109,10 @@ function Pick({ opts, value, onChange, placeholder }) {
 function LocationFields({ f, setForm, remote }) {
   const [states, setStates] = useState([]), [cities, setCities] = useState([]);
   const up = (p) => setForm((x) => ({ ...x, ...p }));
-  useEffect(() => { api("states", { country: f.targetCountry }).then((d) => setStates(d?.states?.map((s) => s.name) || [])); }, [f.targetCountry]);
+  useEffect(() => { geoApi("states", { country: f.targetCountry }).then((d) => setStates(d?.states?.map((s) => s.name) || [])); }, [f.targetCountry]);
   useEffect(() => {
     if (!f.state) { setCities([]); return; }
-    api("state/cities", { country: f.targetCountry, state: f.state }).then((d) => setCities(d || []));
+    geoApi("state/cities", { country: f.targetCountry, state: f.state }).then((d) => setCities(d || []));
   }, [f.state, f.targetCountry]);
   return (
     <FieldCard title="Where is the work?">
@@ -152,24 +149,31 @@ export default function CreateJob({ draftId, initialTrack }) {
 
   useEffect(() => auth.onAuthStateChanged(async (u) => {
     if (!u) return;
-    const s = await getDoc(doc(db, "employers", u.uid)).catch(() => null);
-    if (s?.exists()) { const d = s.data(); setEmp(d); setForm((f) => ({ ...f, contactPhone: f.contactPhone || d.phone || "" })); }
+    try {
+      const res = await api("/api/employer/me");
+      if (res?.employer) {
+        setEmp(res.employer);
+        setForm((f) => ({ ...f, contactPhone: f.contactPhone || res.employer.phone || "" }));
+      }
+    } catch { }
   }), []);
 
   useEffect(() => {
     if (!draftId) return;
-    getDoc(doc(db, "jobs", draftId)).then((s) => {
-      if (!s.exists()) return;
-      const d = s.data();
-      setExisting({ id: s.id, ...d });
-      setForm({
-        ...INITIAL,
-        ...Object.fromEntries(Object.keys(INITIAL).filter((k) => k in d).map((k) => [k, d[k]])),
-        hiringTrack: d.hiringTrack || "professional",
-        skilled: { ...INITIAL.skilled, ...d.skilled },
-        detailSections: d.detailSections?.length ? d.detailSections : legacyToSections(d),
-      });
-    }).finally(() => setLoading(false));
+    api(`/api/employer/jobs/${encodeURIComponent(draftId)}`)
+      .then((res) => {
+        const d = res?.job;
+        if (!d) return;
+        setExisting(d);
+        setForm({
+          ...INITIAL,
+          ...Object.fromEntries(Object.keys(INITIAL).filter((k) => k in d).map((k) => [k, d[k]])),
+          hiringTrack: d.hiringTrack || "professional",
+          skilled: { ...INITIAL.skilled, ...d.skilled },
+          detailSections: d.detailSections?.length ? d.detailSections : legacyToSections(d),
+        });
+      })
+      .finally(() => setLoading(false));
   }, [draftId]);
 
   const sk = form.hiringTrack === "skilled", k = form.skilled, ps = form.payStructure;
@@ -177,34 +181,46 @@ export default function CreateJob({ draftId, initialTrack }) {
   const ev = (key) => (e) => set(key)(e.target.value);
   const setK = (key) => (v) => setForm((f) => ({ ...f, skilled: { ...f.skilled, [key]: v } }));
   const loc = (arr) => arr.map((o) => ({ id: o.id, label: hi ? o.hi : o.en }));
-  const keep = existing?.status || "Draft"; // never flip a live job back to Draft
+  const keep = existing?.status || "Draft";
   const issues = [1, 2, 3].flatMap((s) => check(form, s)).concat(sk ? [] : validateSections(form.detailSections));
   const errorSteps = step === 4 ? [1, 2, 3].filter((s) => check(form, s).length) : errs.length ? [step] : [];
-
   const go = (s) => { setErrs([]); setStep(s); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const persist = async (status) => {
     const u = auth.currentUser;
     if (!u) return false;
     const role = emp?.companyRole || "Owner";
-    if (!canPostJob(role) || (existing && !canEditJob(role, existing, u.uid))) { setErrs(["You don't have permission to edit this job."]); return false; }
-    const cid = emp?.companyId || u.uid, now = new Date().toISOString();
+    if (!canPostJob(role) || (existing && !canEditJob(role, existing, u.uid))) {
+      setErrs(["You don't have permission to edit this job."]);
+      return false;
+    }
     const sections = sk ? (form.description.trim() ? [{ id: "desc", title: "Job Description", body: form.description.trim() }] : []) : form.detailSections;
     const payload = {
       ...form,
       title: form.title.trim() || k.workerType,
       industry: sk ? C.SKILLED_WORKER_ROLES.find((r) => r.id === k.workerType)?.industry || "" : form.industry,
-      detailSections: sections, description: buildPlainDescription(sections), requirements: "", benefits: "",
-      companyName: emp?.company || "", status, companyId: cid, employerUid: cid, postedBy: existing?.postedBy || u.uid,
-      updatedAt: now, type: form.jobType,
+      detailSections: sections,
+      description: buildPlainDescription(sections),
+      requirements: "",
+      benefits: "",
+      companyName: emp?.company || "",
+      status,
+      type: form.jobType,
       location: form.workType === "Remote" ? "Remote" : [form.city, form.state].filter(Boolean).join(", "),
-      ...(status === "Open" ? { publishedAt: now } : {}),
     };
     try {
-      if (id) await updateDoc(doc(db, "jobs", id), payload);
-      else setId((await addDoc(collection(db, "jobs"), { ...payload, createdAt: now, applicants: 0, starred: false })).id);
+      if (id) {
+        await api(`/api/employer/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) });
+      } else {
+        const res = await api("/api/employer/jobs", { method: "POST", body: JSON.stringify(payload) });
+        if (res?.id) setId(res.id);
+      }
       return true;
-    } catch (err) { console.error(err); setErrs(["Could not save. Please try again."]); return false; }
+    } catch (err) {
+      console.error(err);
+      setErrs([err.message || "Could not save. Please try again."]);
+      return false;
+    }
   };
 
   const next = async () => {
@@ -363,7 +379,6 @@ export default function CreateJob({ draftId, initialTrack }) {
                 </FieldCard>
               </>
             )}
-
             {errs.length > 0 && (
               <div className="flex gap-2 bg-red-50 border border-red-200 text-[#DC2626] text-[13px] font-medium px-4 py-3 rounded-xl">
                 <AlertCircle size={15} className="shrink-0 mt-0.5" />
@@ -371,12 +386,10 @@ export default function CreateJob({ draftId, initialTrack }) {
               </div>
             )}
           </div>
-
           <aside className="hidden xl:block w-80 shrink-0 sticky top-20">
             <LivePreviewCard form={form} companyName={emp?.company} tip={STEPS[step - 1].tip} />
           </aside>
         </div>
-
         <StickyFooter step={step} totalSteps={4} onSaveDraft={saveDraft} onBack={() => go(step - 1)} onNext={next} onPublish={publish}
           saving={busy === "save"} publishing={busy === "publish"} canPublish={!issues.length && !busy} publishNote={issues[0]} />
       </div>

@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { IoCameraOutline, IoCheckmarkOutline, IoArrowForwardOutline, IoAlertCircleOutline } from "react-icons/io5";
 import EmpNavbar from "@/employerComponets/EmpNavbar";
 import PolicyPanel from "@/components/Policypanel";
@@ -11,10 +11,14 @@ import authAvatar from "@/images/login-team.png";
 import { GLOBAL_DIAL_CODES, EMPLOYER_HIGHLIGHTS } from "@/employerComponets/employersGlobalData";
 
 const INPUT = "w-full px-4 py-3 rounded-xl border border-[#EFEFEA] bg-[#FCFCFA] focus:bg-white text-sm text-black outline-none focus:border-[#3B82F6] transition-colors placeholder-[#8A8A86]";
+const Spinner = () => (
+  <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
+    <div className="w-6 h-6 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
-function normalizeWebsite(raw = "") {
-  return raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
-}
+const normalizeWebsite = (raw = "") =>
+  raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
 function EmployerOnboardingInner() {
   const router = useRouter();
@@ -36,38 +40,33 @@ function EmployerOnboardingInner() {
 
   useEffect(() => {
     return auth.onAuthStateChanged(async (user) => {
-      if (!user) {
-        router.replace("/employer");
-        return;
-      }
+      if (!user) return router.replace("/employer");
       try {
-        const empSnap = await getDoc(doc(db, "employers", user.uid));
-        if (empSnap.exists() && !isSwitchMode) {
-          router.replace("/employer/dashboard");
-          return;
-        }
-        if (empSnap.exists()) {
-          const d = empSnap.data();
+        const empRes = await api("/api/employer/me").catch(() => null);
+        if (empRes?.exists && !isSwitchMode) return router.replace("/employer/dashboard");
+
+        if (empRes?.exists && empRes.employer) {
+          const d = empRes.employer;
           setForm((f) => ({
             ...f,
-            company: d.company || "", website: d.website || "", logoURL: d.logoURL || "",
-            firstName: d.firstName || "", lastName: d.lastName || "",
-            email: d.email || user.email || "", phone: d.phone || "", dialCode: d.dialCode || "+91",
+            company: d.company || "", website: d.website || "", logoURL: d.logo_url || d.logoURL || "",
+            firstName: d.first_name || d.firstName || "", lastName: d.last_name || d.lastName || "",
+            email: d.email || user.email || "", phone: d.phone || "", dialCode: d.dial_code || d.dialCode || "+91",
           }));
           setPrefilled(true);
         } else {
-          const userSnap = await getDoc(doc(db, "users", user.uid));
-          const d = userSnap.exists() ? userSnap.data() : {};
-          const parts = (d.name || user.displayName || "").trim().split(/\s+/);
+          const me = await api("/api/me").catch(() => null);
+          const d = me?.user || me?.profile || me || {};
+          const parts = (d.name || d.fullName || user.displayName || "").trim().split(/\s+/);
           setForm((f) => ({
             ...f,
             firstName: d.firstName || parts[0] || "",
             lastName: d.lastName || parts.slice(1).join(" ") || "",
             email: d.email || user.email || "",
-            phone: d.phone || d.phoneNumber || "",
-            dialCode: d.dialCode || d.countryCode || "+91",
+            phone: d.phone || "",
+            dialCode: d.dialCode || "+91",
           }));
-          setPrefilled(userSnap.exists());
+          setPrefilled(Boolean(me));
         }
       } catch (e) {
         console.error(e);
@@ -87,16 +86,19 @@ function EmployerOnboardingInner() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      fd.append("upload_preset", process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET);
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`, {
+      fd.append("folder", "employer-logos");
+
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+      const res = await fetch("/api/upload", {
         method: "POST",
+        headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
         body: fd,
       });
-      const data = await res.json();
-      if (!data.secure_url) throw new Error("Upload failed");
-      set("logoURL")(data.secure_url);
-    } catch {
-      setError("Logo upload failed. Try again.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.message || "Upload failed");
+      set("logoURL")(data.url);
+    } catch (err) {
+      setError(err.message || "Logo upload failed. Try again.");
     } finally {
       setUploadingLogo(false);
     }
@@ -104,75 +106,34 @@ function EmployerOnboardingInner() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const user = auth.currentUser;
-    if (!user) return;
-
     const website = normalizeWebsite(form.website);
     if (!website) return setError("Please enter your company website.");
 
     setError("");
     setSubmitting(true);
     try {
-      const empRef = doc(db, "employers", user.uid);
-      const existing = await getDoc(empRef);
-      const payload = {
-        company: form.company.trim(),
-        website,
-        logoURL: form.logoURL || "",
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        dialCode: form.dialCode,
-        dataConsent: form.dataConsent,
-        termsConsent: form.termsConsent,
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (existing.exists()) {
-        await updateDoc(empRef, payload);
-        const { companyId = user.uid, companyRole = "Owner" } = existing.data();
-        if (companyRole === "Owner" || companyRole === "Admin") {
-          await setDoc(doc(db, "companies", companyId), { company: payload.company, website, logoURL: payload.logoURL, updatedAt: payload.updatedAt }, { merge: true });
-        }
-      } else {
-        await setDoc(empRef, {
-          ...payload,
-          uid: user.uid,
-          companyId: user.uid,
-          companyRole: "Owner",
-          verified: false,
-          banned: false,
-          status: "active",
-          createdAt: new Date().toISOString(),
-        });
-        await setDoc(doc(db, "companies", user.uid), {
-          company: payload.company,
+      await api("/api/employer/onboarding", {
+        method: "POST",
+        body: JSON.stringify({
+          ...form,
+          company: form.company.trim(),
           website,
-          logoURL: payload.logoURL,
-          verified: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        });
-      }
-
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+        }),
+      });
       sessionStorage.removeItem("empLoggedOut");
       router.replace("/employer/dashboard");
-    } catch {
-      setError("Something went wrong while saving. Please try again.");
+    } catch (err) {
+      setError(err.message || "Something went wrong while saving. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]">
-        <div className="w-6 h-6 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
+  if (loading) return <Spinner />;
   const initials = (form.company || "JA").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
@@ -188,7 +149,6 @@ function EmployerOnboardingInner() {
             <h1 className="text-2xl sm:text-3xl font-bold text-black">
               {isSwitchMode ? "Update employer profile" : "Create an employer account"}
             </h1>
-
             <a href="/dashboard/jobs" className="inline-flex items-center gap-1.5 mt-2.5 mb-6 text-[#3B82F6] hover:text-black text-xs font-bold transition-colors">
               I&apos;m looking for a job <IoArrowForwardOutline size={14} />
             </a>
@@ -199,9 +159,7 @@ function EmployerOnboardingInner() {
                   {form.logoURL ? (
                     <img src={form.logoURL} alt="Company logo" className="w-16 h-16 rounded-2xl object-cover bg-white border border-[#EFEFEA]" />
                   ) : (
-                    <div className="w-16 h-16 rounded-2xl bg-black text-white flex items-center justify-center text-lg font-bold tracking-wider">
-                      {initials}
-                    </div>
+                    <div className="w-16 h-16 rounded-2xl bg-black text-white flex items-center justify-center text-lg font-bold tracking-wider">{initials}</div>
                   )}
                   <button
                     type="button" onClick={() => logoRef.current?.click()} disabled={uploadingLogo} aria-label="Upload company logo"
@@ -213,9 +171,7 @@ function EmployerOnboardingInner() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-black">Company Logo</p>
-                  <p className="text-xs text-[#6B7280] mt-0.5">
-                    {uploadingLogo ? "Uploading to Cloudinary…" : "Displayed on all your job listings (PNG/JPG, max 3 MB)."}
-                  </p>
+                  <p className="text-xs text-[#6B7280] mt-0.5">{uploadingLogo ? "Uploading to Cloudinary…" : "Displayed on all your job listings (PNG/JPG, max 3 MB)."}</p>
                 </div>
               </div>
 
@@ -252,13 +208,8 @@ function EmployerOnboardingInner() {
               <div>
                 <label className="block text-xs font-bold text-black mb-1.5">Phone number <span className="text-red-500">*</span></label>
                 <div className="flex rounded-xl border border-[#EFEFEA] bg-[#FCFCFA] focus-within:border-[#3B82F6] focus-within:bg-white overflow-hidden">
-                  <select
-                    value={form.dialCode} onChange={(e) => set("dialCode")(e.target.value)}
-                    className="max-w-[130px] px-2.5 py-3 bg-transparent text-sm font-bold text-black border-r border-[#EFEFEA] outline-none cursor-pointer truncate"
-                  >
-                    {GLOBAL_DIAL_CODES.map(([flag, dial, name]) => (
-                      <option key={flag + name} value={dial}>{flag} {dial} ({name})</option>
-                    ))}
+                  <select value={form.dialCode} onChange={(e) => set("dialCode")(e.target.value)} className="max-w-[130px] px-2.5 py-3 bg-transparent text-sm font-bold text-black border-r border-[#EFEFEA] outline-none cursor-pointer truncate">
+                    {GLOBAL_DIAL_CODES.map(([flag, dial, name]) => <option key={flag + name} value={dial}>{flag} {dial} ({name})</option>)}
                   </select>
                   <input type="tel" value={form.phone} onChange={(e) => set("phone")(e.target.value)} required placeholder="9876543210" className="flex-1 px-4 py-3 text-sm text-black bg-transparent outline-none placeholder-[#8A8A86]" />
                 </div>
@@ -275,24 +226,16 @@ function EmployerOnboardingInner() {
               ))}
 
               {error && <p className="text-xs font-bold text-red-600">{error}</p>}
-
-              <button
-                type="submit" disabled={!form.termsConsent || submitting || uploadingLogo}
-                className="w-full py-3.5 rounded-full text-sm font-bold text-white bg-[#3B82F6] hover:bg-black transition-colors disabled:bg-[#EFEFEA] disabled:text-[#8A8A86] disabled:cursor-not-allowed cursor-pointer mt-2"
-              >
+              <button type="submit" disabled={!form.termsConsent || submitting || uploadingLogo} className="w-full py-3.5 rounded-full text-sm font-bold text-white bg-[#3B82F6] hover:bg-black transition-colors disabled:bg-[#EFEFEA] disabled:text-[#8A8A86] disabled:cursor-not-allowed cursor-pointer mt-2">
                 {submitting ? "Saving…" : "Continue to Employer Dashboard"}
               </button>
             </form>
           </div>
+
           <div className="lg:col-span-5 lg:sticky lg:top-28 flex flex-col justify-between bg-white rounded-3xl border border-[#EFEFEA] p-6 sm:p-8 overflow-hidden">
             <div>
-              <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#3B82F6]/10 text-[#3B82F6]">
-                Employer Workspace
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold text-black mt-3 leading-snug">
-                Hire verified global talent, faster.
-              </h2>
-
+              <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#3B82F6]/10 text-[#3B82F6]">Employer Workspace</span>
+              <h2 className="text-xl sm:text-2xl font-bold text-black mt-3 leading-snug">Hire verified global talent, faster.</h2>
               <div className="mt-4 space-y-2.5">
                 {prefilled && (
                   <div className="flex items-start gap-2 text-xs font-semibold text-[#3B82F6] bg-[#3B82F6]/10 rounded-xl px-3.5 py-2.5">
@@ -300,22 +243,15 @@ function EmployerOnboardingInner() {
                     <span>{isSwitchMode ? "Loaded your existing employer details." : "Imported from your profile — you can customize your work email on the left."}</span>
                   </div>
                 )}
-
                 <div className="flex items-start gap-2 text-xs text-[#4A4A48] bg-[#FCFCFA] border border-[#EFEFEA] rounded-xl px-3.5 py-2.5 leading-relaxed">
                   <IoAlertCircleOutline size={16} className="text-black shrink-0 mt-0.5" />
                   <span>After submission, our team reviews your company details. Job posting unlocks once <b className="text-black">verified</b>.</span>
                 </div>
               </div>
             </div>
-
             <div className="hidden lg:flex my-6 rounded-2xl bg-[#FCFCFA] border border-[#EFEFEA] p-4 items-center justify-center">
-              <img
-                src={authAvatar.src || authAvatar}
-                alt="Hiring team"
-                className="w-full max-h-64 object-contain"
-              />
+              <img src={authAvatar.src || authAvatar} alt="Hiring team" className="w-full max-h-64 object-contain" />
             </div>
-
             <div className="hidden lg:grid grid-cols-2 gap-3 pt-4 border-t border-[#EFEFEA]">
               {EMPLOYER_HIGHLIGHTS.map(([title, desc]) => (
                 <div key={title}>
@@ -334,9 +270,5 @@ function EmployerOnboardingInner() {
 }
 
 export default function EmployerOnboarding() {
-  return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#FCFCFA]"><div className="w-6 h-6 border-2 border-[#3B82F6] border-t-transparent rounded-full animate-spin" /></div>}>
-      <EmployerOnboardingInner />
-    </Suspense>
-  );
+  return <Suspense fallback={<Spinner />}><EmployerOnboardingInner /></Suspense>;
 }

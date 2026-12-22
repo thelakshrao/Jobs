@@ -4,13 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { collection, query, where, onSnapshot, doc, getDoc } from "firebase/firestore";
 import {
   IoNotificationsOutline, IoChatbubbleOutline, IoPersonCircleOutline, IoLogOutOutline, IoSearchOutline,
   IoLocationOutline, IoMailOutline, IoChevronDown, IoCloseCircle, IoCashOutline, IoFunnelOutline,
   IoMenuOutline, IoCloseOutline, IoCheckmark, IoBriefcaseOutline,
 } from "react-icons/io5";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import mainlogo from "@/images/mainlogo.png";
 import HelpPanel from "@/employerComponets/HelpPanel";
 import useNewRecommendedJobs from "@/dashboardComponents/useNewRecommendedJobs";
@@ -107,19 +107,6 @@ function timeAgo(ts) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-async function loadSender(c, uid) {
-  try {
-    if (c.companyName || c.companyId) {
-      const name = c.companyName || (await getDoc(doc(db, "companies", c.companyId)).catch(() => null))?.data()?.company || "";
-      return { name: name || "Employer", company: name };
-    }
-    const d = (await getDoc(doc(db, "users", uid))).data();
-    return { name: d ? `${d.firstName || ""} ${d.lastName || ""}`.trim() || d.name || "User" : "Employer", company: "" };
-  } catch {
-    return { name: "Employer", company: "" };
-  }
-}
-
 function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
   useEffect(() => {
     if (!open) return;
@@ -214,12 +201,11 @@ function DashNavbarInner() {
   const [loadingSug, setLoadingSug] = useState(false);
 
   const newRecCount = useNewRecommendedJobs(pathname);
-  const senders = useRef({});
   const refs = { loc: useRef(null), profile: useRef(null), salary: useRef(null), sort: useRef(null), jobs: useRef(null) };
 
   const set = (patch) => setUi((s) => ({ ...s, ...patch }));
   const toggleMenu = (key) => set({ currency: false, salary: false, sort: false, [key]: !ui[key] });
-  const totalUnread = notifs.reduce((s, n) => s + n.unread, 0);
+  const totalUnread = notifs.reduce((s, n) => s + (n.unread || 0), 0);
   const inJobs = pathname.startsWith("/dashboard/jobs") || pathname === "/dashboard/saved-jobs" || pathname.startsWith("/dashboard/saved-jobs/");
   const ranges = useMemo(() => rangesFor(currency), [currency]);
   const unit = currency === "INR" ? "LPA" : "/ mo";
@@ -228,46 +214,46 @@ function DashNavbarInner() {
   useEffect(() => set({ jobs: false, mobile: false, mobileSearch: false, alerts: false }), [pathname, searchParams]);
 
   useEffect(() => {
-    let unsubConvs = null;
+    let active = true;
+    let pollTimer = null;
+
+    const loadUnread = async () => {
+      try {
+        const data = await api("/api/notifications/unread");
+        if (active && Array.isArray(data?.notifications)) {
+          setNotifs(data.notifications);
+        }
+      } catch {
+        if (active) setNotifs([]);
+      }
+    };
+
     const unsub = auth.onAuthStateChanged(async (user) => {
-      unsubConvs?.();
-      unsubConvs = null;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
       if (!user) {
-        setNotifs([]);
-        return setTags(DEFAULT_TAGS);
+        if (active) {
+          setNotifs([]);
+          setTags(DEFAULT_TAGS);
+        }
+        return;
       }
       try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (snap.exists()) setTags(buildTags(snap.data()));
+        const me = await api("/api/me");
+        const profile = me?.user || me?.profile || me;
+        if (active && profile) setTags(buildTags(profile));
       } catch (err) {
         console.error("Failed to fetch user profile tags:", err);
       }
-      unsubConvs = onSnapshot(query(collection(db, "conversations"), where("participants", "array-contains", user.uid)), async (snap) => {
-        const unread = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((c) => c.participantRoles?.[user.uid] === "applicant" || !c.participantRoles)
-          .filter((c) => (c.unreadCount?.[user.uid] || 0) > 0);
-        const list = await Promise.all(
-          unread.map(async (c) => {
-            const other = c.participants?.find((p) => p !== user.uid);
-            if (!other) return null;
-            const sender = (senders.current[other] ||= await loadSender(c, other));
-            return {
-              convId: c.id,
-              senderName: sender.name,
-              company: sender.company,
-              lastMessage: c.lastMessage || "",
-              lastMessageAt: c.lastMessageAt,
-              unread: c.unreadCount?.[user.uid] || 0,
-            };
-          })
-        );
-        const time = (n) => n.lastMessageAt?.toDate?.() || new Date(0);
-        setNotifs(list.filter(Boolean).sort((a, b) => time(b) - time(a)));
-      });
+      loadUnread();
+      pollTimer = setInterval(loadUnread, 30000);
     });
+
     return () => {
-      unsubConvs?.();
+      active = false;
+      if (pollTimer) clearInterval(pollTimer);
       unsub();
     };
   }, []);

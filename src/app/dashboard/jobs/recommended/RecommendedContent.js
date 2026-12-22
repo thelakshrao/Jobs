@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
 import { Sparkles, UserCog } from "lucide-react";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import { api } from "@/lib/apiClient";
 import { fetchOpenJobs, fetchSavedJobIds } from "@/lib/jobData";
 import { buildProfile, getRecommendedJobs, profileHasSignal } from "@/lib/jobRecommendations";
 import JobsSplitView, { EmptyState } from "@/dashboardComponents/jobs/JobsSplitView";
@@ -22,12 +22,13 @@ export default function RecommendedContent() {
       auth.onAuthStateChanged(async (user) => {
         try {
           if (!user) return;
-          const [snap, openJobs, ids] = await Promise.all([
-            getDoc(doc(db, "users", user.uid)),
+          const [me, openJobs, ids] = await Promise.all([
+            api("/api/me"),
             fetchOpenJobs(),
-            fetchSavedJobIds(user.uid),
+            fetchSavedJobIds(),
           ]);
-          setUserData(snap.exists() ? snap.data() : {});
+          const profile = me?.user || me?.profile || me;
+          setUserData(profile || {});
           setJobs(openJobs);
           setSaved(ids);
         } catch (err) {
