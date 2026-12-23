@@ -21,6 +21,7 @@ export async function GET(request) {
          m.id,
          m.chat_id AS "conversationId",
          a.firebase_uid AS "senderId",
+         m.sender_side AS "senderSide",
          m.body AS "text",
          m.is_read AS "read",
          m.created_at AS "createdAt"
@@ -45,7 +46,7 @@ export async function POST(request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const { conversationId, text } = await request.json();
+        const { conversationId, text, senderSide: requestedSide } = await request.json();
         if (!conversationId || !text?.trim()) {
             return NextResponse.json({ error: "Missing conversationId or text" }, { status: 400 });
         }
@@ -66,14 +67,20 @@ export async function POST(request) {
         if (chatRes.rows.length === 0) {
             return NextResponse.json({ error: "Chat not found" }, { status: 404 });
         }
-        const isApplicant = chatRes.rows[0].applicant_id === accountId;
-        const senderSide = isApplicant ? "applicant" : "employer";
+
+        const chat = chatRes.rows[0];
+        let senderSide = requestedSide;
+        if (senderSide !== "applicant" && senderSide !== "employer") {
+            senderSide = chat.applicant_id === accountId ? "applicant" : "employer";
+        }
+        const isApplicant = senderSide === "applicant";
 
         const id = crypto.randomUUID();
-        await query(
+        const inserted = await query(
             `INSERT INTO chat_messages
          (id, chat_id, sender_account_id, sender_side, body, is_read, created_at)
-       VALUES ($1, $2, $3, $4, $5, false, NOW())`,
+       VALUES ($1, $2, $3, $4, $5, false, NOW())
+       RETURNING id, chat_id AS "conversationId", sender_side AS "senderSide", body AS "text", is_read AS "read", created_at AS "createdAt"`,
             [id, conversationId, accountId, senderSide, text.trim()]
         );
 
@@ -84,9 +91,67 @@ export async function POST(request) {
             [text.trim(), conversationId]
         );
 
-        return NextResponse.json({ ok: true, id });
+        return NextResponse.json({
+            ok: true,
+            id,
+            message: {
+                ...inserted.rows[0],
+                senderId: user.uid,
+            },
+        });
     } catch (err) {
         console.error("messages POST error:", err);
         return NextResponse.json({ error: "Could not send message" }, { status: 500 });
+    }
+}
+
+export async function PATCH(request) {
+    try {
+        const user = await requireUser(request);
+        if (!user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const { conversationId, readerSide } = await request.json();
+        if (!conversationId || !readerSide) {
+            return NextResponse.json({ error: "Missing conversationId or readerSide" }, { status: 400 });
+        }
+
+        const otherSide = readerSide === "employer" ? "applicant" : "employer";
+
+        await query(
+            `UPDATE chat_messages
+       SET is_read = true
+       WHERE chat_id = $1 AND sender_side = $2 AND is_read = false`,
+            [conversationId, otherSide]
+        );
+
+        await query(
+            readerSide === "employer"
+                ? `UPDATE chats SET unread_employer = 0 WHERE id = $1`
+                : `UPDATE chats SET unread_applicant = 0 WHERE id = $1`,
+            [conversationId]
+        );
+
+        await query(
+            readerSide === "employer"
+                ? `UPDATE chats SET unread_employer = 0 WHERE id = $1`
+                : `UPDATE chats SET unread_applicant = 0 WHERE id = $1`,
+            [conversationId]
+        );
+
+        await query(
+            `UPDATE notifications
+             SET is_read = true
+             WHERE is_read = false
+               AND type = 'message'
+               AND link LIKE $1`,
+            [`%${conversationId}%`]
+        );
+
+        return NextResponse.json({ ok: true });
+    } catch (err) {
+        console.error("messages PATCH error:", err);
+        return NextResponse.json({ error: "Could not mark as read" }, { status: 500 });
     }
 }

@@ -107,6 +107,46 @@ function timeAgo(ts) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
+function formatEmployerTitle(n) {
+  const company = (n.company || n.companyName || "").trim();
+  const rawName = (n.senderFirstName || n.firstName || n.senderName || "").trim();
+  const firstName = rawName && rawName.toLowerCase() !== "employer" ? rawName.split(/\s+/)[0] : "";
+  if (company && firstName) return `${company} (${firstName})`;
+  if (company) return company;
+  if (firstName) return firstName;
+  return "Employer";
+}
+
+function groupNotifs(raw) {
+  if (!Array.isArray(raw)) return [];
+  const map = new Map();
+  raw.forEach((n, i) => {
+    const key = n.convId || n.conversationId || n.chat_id || `${n.company || ""}-${n.senderName || i}`;
+    const existing = map.get(key);
+    const count = n.read === true ? 0 : Math.max(0, Number(n.unread) || 0);
+    if (!existing) {
+      map.set(key, {
+        ...n,
+        key,
+        convId: n.convId || n.conversationId || n.chat_id || "",
+        unread: count,
+      });
+    } else {
+      const nTime = new Date(n.lastMessageAt || n.createdAt || 0).getTime();
+      const eTime = new Date(existing.lastMessageAt || existing.createdAt || 0).getTime();
+      map.set(key, {
+        ...(nTime >= eTime ? n : existing),
+        key,
+        convId: existing.convId || n.convId || "",
+        unread: existing.unread + count,
+      });
+    }
+  });
+  return [...map.values()].sort(
+    (a, b) => new Date(b.lastMessageAt || b.createdAt || 0).getTime() - new Date(a.lastMessageAt || a.createdAt || 0).getTime()
+  );
+}
+
 function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
   useEffect(() => {
     if (!open) return;
@@ -116,6 +156,7 @@ function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
   }, [open, onClose]);
 
   if (!open) return null;
+  const totalCount = notifications.reduce((s, n) => s + (n.unread || 0), 0);
   const has = notifications.length > 0;
 
   return (
@@ -125,7 +166,7 @@ function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#E5E5DF] shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-semibold text-black">Alerts</span>
-            {has && <span className="px-2 py-0.5 rounded-full bg-[#3B82F6]/10 text-[#3B82F6] text-[11px] font-semibold">{notifications.length} unread</span>}
+            {totalCount > 0 && <span className="px-2 py-0.5 rounded-full bg-[#3B82F6]/10 text-[#3B82F6] text-[11px] font-semibold">{totalCount} unread</span>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close alerts" className="w-8 h-8 rounded-[10px] border border-[#E5E5DF] bg-white hover:bg-[#FCFCFA] flex items-center justify-center text-[#333332] hover:text-black cursor-pointer transition-colors">
             <IoCloseOutline size={18} />
@@ -135,30 +176,44 @@ function AlertsDrawer({ open, notifications, onClose, onNotifClick }) {
         <div className="flex-1 overflow-y-auto">
           {has ? (
             <div className="divide-y divide-[#FCFCFA]">
-              {notifications.map((n) => (
-                <button
-                  key={n.convId}
-                  type="button"
-                  onClick={() => {
-                    onNotifClick(n.convId);
-                    onClose();
-                  }}
-                  className="w-full flex items-start gap-3 px-4 py-3.5 hover:bg-[#FCFCFA] border-none bg-transparent cursor-pointer text-left transition-colors font-normal"
-                >
-                  <div className="w-8 h-8 rounded-full bg-[#3B82F6]/10 flex items-center justify-center shrink-0 mt-0.5">
-                    <IoMailOutline size={15} className="text-[#3B82F6]" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-black truncate">
-                      {n.senderName || "Employer"}
-                      {n.company && <span className="text-[12px] font-normal text-[#3B82F6] ml-1">· {n.company}</span>}
-                    </p>
-                    <p className="text-[12px] font-normal text-[#4A4A48] line-clamp-2 mt-0.5">{n.lastMessage || "Sent you a message"}</p>
-                    <p className="text-[11px] font-normal text-[#5A5A58] mt-1">{timeAgo(n.lastMessageAt)}</p>
-                  </div>
-                  <Badge n={n.unread} cls="shrink-0 min-w-[18px] h-[18px] px-1 text-[10px] mt-0.5" />
-                </button>
-              ))}
+              {notifications.map((n, idx) => {
+                const isUnread = (n.unread || 0) > 0;
+                return (
+                  <button
+                    key={n.key || n.convId || idx}
+                    type="button"
+                    onClick={() => {
+                      onNotifClick(n);
+                      onClose();
+                    }}
+                    className={`w-full flex items-start gap-3 px-4 py-3.5 border-none cursor-pointer text-left transition-colors font-normal ${isUnread ? "bg-[#3B82F6]/5 hover:bg-[#3B82F6]/10" : "bg-transparent hover:bg-[#FCFCFA]"
+                      }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${isUnread ? "bg-[#3B82F6]/15" : "bg-[#F3F4F6]"}`}>
+                      <IoMailOutline size={15} className={isUnread ? "text-[#3B82F6]" : "text-[#6B7280]"} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-[13px] truncate ${isUnread ? "font-semibold text-black" : "font-normal text-[#4A4A48]"}`}>
+                        {formatEmployerTitle(n)}
+                      </p>
+                      <p className="text-[12px] font-normal text-[#4A4A48] line-clamp-2 mt-0.5">
+                        Sent you a message
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="text-[11px] font-normal text-[#5A5A58]">
+                          {timeAgo(n.lastMessageAt || n.createdAt)}
+                        </p>
+                        <span className={`text-[10.5px] font-medium ${isUnread ? "text-[#3B82F6]" : "text-[#9CA3AF]"}`}>
+                          • {isUnread ? "Unread" : "Read"}
+                        </span>
+                      </div>
+                    </div>
+                    {isUnread && (
+                      <Badge n={n.unread} cls="shrink-0 min-w-[18px] h-[18px] px-1 text-[10px] mt-0.5" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           ) : (
             <div className="h-full flex flex-col items-center justify-center py-16 px-6 text-center gap-2.5">
@@ -221,7 +276,7 @@ function DashNavbarInner() {
       try {
         const data = await api("/api/notifications/unread");
         if (active && Array.isArray(data?.notifications)) {
-          setNotifs(data.notifications);
+          setNotifs(groupNotifs(data.notifications));
         }
       } catch {
         if (active) setNotifs([]);
@@ -248,7 +303,7 @@ function DashNavbarInner() {
         console.error("Failed to fetch user profile tags:", err);
       }
       loadUnread();
-      pollTimer = setInterval(loadUnread, 30000);
+      pollTimer = setInterval(loadUnread, 15000);
     });
 
     return () => {
@@ -344,6 +399,20 @@ function DashNavbarInner() {
     const max = customMax.trim();
     if (!min && !max) return;
     pick(setSalary, "salary", min && max ? `${currency} ${min} - ${max} ${unit}` : min ? `${currency} ${min}+ ${unit}` : `${currency} up to ${max} ${unit}`);
+  };
+
+  const handleNotifClick = (n) => {
+    setNotifs((prev) =>
+      prev.map((item) =>
+        item.key === n.key ? { ...item, unread: 0, read: true } : item
+      )
+    );
+    if (n.convId) {
+      api("/api/messages", { method: "PATCH", body: JSON.stringify({ conversationId: n.convId, readerSide: "applicant" }) }).catch(() => { });
+      router.push(`/dashboard/messages?conv=${n.convId}`);
+    } else {
+      router.push("/dashboard/messages");
+    }
   };
 
   const isActive = (href) => (href === "/dashboard" ? pathname === href : href === "/dashboard/jobs" ? inJobs : pathname === href || pathname.startsWith(`${href}/`));
@@ -648,7 +717,7 @@ function DashNavbarInner() {
         )}
       </header>
 
-      <AlertsDrawer open={!!ui.alerts} notifications={notifs} onClose={() => set({ alerts: false })} onNotifClick={(id) => router.push(`/dashboard/messages?conv=${id}`)} />
+      <AlertsDrawer open={!!ui.alerts} notifications={notifs} onClose={() => set({ alerts: false })} onNotifClick={handleNotifClick} />
 
       {ui.mobile && (
         <div className="fixed inset-0 z-60 lg:hidden flex justify-end">

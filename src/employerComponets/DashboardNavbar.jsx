@@ -44,6 +44,82 @@ async function uploadToAzure(file) {
   return data.url;
 }
 
+function EmployerAlertsDrawer({ open, notifications, onClose, onNotifClick }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const totalCount = notifications.reduce((s, n) => s + (n.unread || 0), 0);
+  const has = notifications.length > 0;
+
+  return (
+    <div className="fixed inset-0 z-60 flex justify-end">
+      <div className="fixed inset-0 bg-black/40" onClick={onClose} />
+      <aside className="relative z-10 w-80 sm:w-96 max-w-[88vw] h-full bg-white border-l border-[#E5E5DF] flex flex-col justify-between overflow-hidden shadow-2xl text-black" style={{ fontFamily: FONT_STACK }}>
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#E5E5DF] shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] font-semibold text-black">Alerts</span>
+            {totalCount > 0 && <span className="px-2 py-0.5 rounded-full bg-[#3B82F6]/10 text-[#3B82F6] text-[11px] font-semibold">{totalCount} unread</span>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close alerts" className="w-8 h-8 rounded-[10px] border border-[#E5E5DF] bg-white hover:bg-[#FCFCFA] flex items-center justify-center text-[#333332] hover:text-black cursor-pointer transition-colors">
+            <IoCloseOutline size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {has ? (
+            <div className="divide-y divide-[#FCFCFA]">
+              {notifications.map((n, idx) => (
+                <button
+                  key={n.convId || idx}
+                  type="button"
+                  onClick={() => {
+                    onNotifClick(n.convId);
+                    onClose();
+                  }}
+                  className="w-full flex items-start gap-3 px-4 py-3.5 hover:bg-[#FCFCFA] border-none bg-transparent cursor-pointer text-left transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#3B82F6]/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <IoMailOutline size={15} className="text-[#3B82F6]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] font-medium text-black truncate">{n.senderName}</p>
+                    <p className="text-[12px] font-normal text-[#4A4A48] line-clamp-2 mt-0.5">Sent you a message</p>
+                    <p className="text-[11px] font-normal text-[#5A5A58] mt-1">{timeAgo(n.lastMessageAt)}</p>
+                  </div>
+                  {n.unread > 0 && (
+                    <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[#3B82F6] text-white text-[10px] font-medium flex items-center justify-center mt-0.5">
+                      {n.unread > 9 ? "9+" : n.unread}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center py-16 px-6 text-center gap-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#FCFCFA] border border-[#E5E5DF] flex items-center justify-center">
+                <IoNotificationsOutline size={22} className="text-[#4A4A48]" />
+              </div>
+              <p className="text-[13.5px] font-medium text-black">No new alerts</p>
+              <p className="text-[12px] text-[#4A4A48]">Unread applicant messages and updates will appear here.</p>
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 border-t border-[#E5E5DF] bg-white shrink-0">
+          <Link href="/employer/dashboard/empmessages" onClick={onClose} className="flex items-center justify-center w-full py-2.5 rounded-[10px] bg-[#3B82F6] hover:bg-black text-[13px] font-normal text-white transition-colors">
+            View all messages →
+          </Link>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
 export default function DashboardNavbar() {
   const router = useRouter();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -59,9 +135,34 @@ export default function DashboardNavbar() {
   const [form, setForm] = useState({});
   const senderCache = useRef({});
   const dropRef = useRef(null);
+  const openModalRef = useRef(null);
+
+  const openModal = (type) => {
+    setMenuOpen(false);
+    setModal(type);
+    if (type === "company") {
+      setForm({ company: emp?.company || "", email: emp?.email || "", website: emp?.website || "", logoURL: emp?.logoURL || "" });
+    } else if (type === "settings") {
+      setForm({ dataConsent: emp?.dataConsent ?? true, emailAlerts: emp?.emailAlerts ?? true, instantMessages: emp?.instantMessages ?? true });
+    } else {
+      setForm({
+        firstName: emp?.firstName || applicant?.firstName || "",
+        lastName: emp?.lastName || applicant?.lastName || "",
+        personalEmail: emp?.personalEmail || applicant?.email || auth.currentUser?.email || "",
+        phone: emp?.phone || applicant?.phone || "",
+        photoURL: emp?.photoURL || applicant?.photoURL || "",
+        bio: emp?.bio || applicant?.bio || "",
+        location: emp?.location || [applicant?.city, applicant?.country].filter(Boolean).join(", ") || "",
+        linkedin: emp?.linkedin || applicant?.linkedin || "",
+        github: emp?.github || applicant?.github || "",
+      });
+    }
+  };
+
+  openModalRef.current = openModal;
 
   useEffect(() => {
-    const onOpenModal = (e) => openModal(e.detail || "settings");
+    const onOpenModal = (e) => openModalRef.current?.(e.detail || "settings");
     const onOpenHelp = () => setHelpOpen(true);
     window.addEventListener("emp-open-modal", onOpenModal);
     window.addEventListener("emp-open-help", onOpenHelp);
@@ -69,12 +170,11 @@ export default function DashboardNavbar() {
       window.removeEventListener("emp-open-modal", onOpenModal);
       window.removeEventListener("emp-open-help", onOpenHelp);
     };
-  });
+  }, []);
 
   useEffect(() => {
     const closeOnOutside = (e) => {
       if (dropRef.current && !dropRef.current.contains(e.target)) {
-        setNotifOpen(false);
         setMenuOpen(false);
       }
     };
@@ -119,7 +219,7 @@ export default function DashboardNavbar() {
           if (!otherUid) return null;
           return {
             convId: c.id,
-            senderName: senderCache.current[otherUid] || "Applicant",
+            senderName: c.otherName || senderCache.current[otherUid] || "Applicant",
             lastMessage: c.lastMessage || "Sent you a message",
             lastMessageAt: c.lastMessageAt,
             unread: c.unreadCount?.[user.uid] || 0,
@@ -134,26 +234,14 @@ export default function DashboardNavbar() {
     return () => { if (unsubConvs) unsubConvs(); unsubAuth(); };
   }, []);
 
-  const openModal = (type) => {
-    setMenuOpen(false);
-    setModal(type);
-    if (type === "company") {
-      setForm({ company: emp?.company || "", email: emp?.email || "", website: emp?.website || "", logoURL: emp?.logoURL || "" });
-    } else if (type === "settings") {
-      setForm({ dataConsent: emp?.dataConsent ?? true, emailAlerts: emp?.emailAlerts ?? true, instantMessages: emp?.instantMessages ?? true });
-    } else {
-      setForm({
-        firstName: emp?.firstName || applicant?.firstName || "",
-        lastName: emp?.lastName || applicant?.lastName || "",
-        personalEmail: emp?.personalEmail || applicant?.email || auth.currentUser?.email || "",
-        phone: emp?.phone || applicant?.phone || "",
-        photoURL: emp?.photoURL || applicant?.photoURL || "",
-        bio: emp?.bio || applicant?.bio || "",
-        location: emp?.location || [applicant?.city, applicant?.country].filter(Boolean).join(", ") || "",
-        linkedin: emp?.linkedin || applicant?.linkedin || "",
-        github: emp?.github || applicant?.github || "",
-      });
-    }
+  const handleNotifClick = (convId) => {
+    setMsgNotifs((prev) => {
+      const next = prev.filter((n) => n.convId !== convId);
+      setTotalUnread(next.reduce((sum, n) => sum + n.unread, 0));
+      return next;
+    });
+    api("/api/messages", { method: "PATCH", body: JSON.stringify({ conversationId: convId, readerSide: "employer" }) }).catch(() => { });
+    router.push(`/employer/dashboard/empmessages?conv=${convId}`);
   };
 
   const handleImage = async (file, field) => {
@@ -220,36 +308,19 @@ export default function DashboardNavbar() {
 
           <div className="flex items-center gap-2.5" ref={dropRef}>
             <div className="h-11 px-1.5 rounded-xl bg-white border border-[#ECECE7] shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex items-center gap-1">
-              <div className="relative">
-                <button type="button" aria-label="Notifications" onClick={() => { setNotifOpen((o) => !o); setMenuOpen(false); }} className={`relative w-8.5 h-8.5 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${notifOpen ? "bg-[#FCFCFA] text-[#0A0A0A]" : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"}`}>
-                  <IoNotificationsOutline size={18} />
-                  {totalUnread > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#3B82F6] text-white text-[9px] font-medium flex items-center justify-center border-2 border-white">
-                      {totalUnread > 9 ? "9+" : totalUnread}
-                    </span>
-                  )}
-                </button>
-
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-[#ECECE7] overflow-hidden z-50" style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}>
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-[#ECECE7] bg-[#FCFCFA]">
-                      <span className="text-[13px] font-semibold text-[#0A0A0A]">Notifications</span>
-                      <button type="button" onClick={() => setNotifOpen(false)} className="text-[#4A4A48] hover:text-[#0A0A0A] cursor-pointer"><IoCloseOutline size={18} /></button>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto divide-y divide-[#ECECE7]">
-                      {!msgNotifs.length ? (
-                        <p className="py-10 text-center text-[12.5px] text-[#4A4A48]">No new notifications</p>
-                      ) : msgNotifs.map((n) => (
-                        <button key={n.convId} type="button" onClick={() => { setNotifOpen(false); router.push(`/employer/dashboard/empmessages?conv=${n.convId}`); }} className="w-full px-4 py-3 text-left hover:bg-[#FCFCFA] transition-colors cursor-pointer">
-                          <p className="text-[13px] font-medium text-[#0A0A0A] truncate">{n.senderName}</p>
-                          <p className="text-[12px] text-[#4A4A48] truncate mt-0.5">{n.lastMessage}</p>
-                          <p className="text-[11px] text-[#4A4A48] mt-1">{timeAgo(n.lastMessageAt)}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <button
+                type="button"
+                aria-label="Notifications"
+                onClick={() => { setNotifOpen((o) => !o); setMenuOpen(false); }}
+                className={`relative w-8.5 h-8.5 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${notifOpen ? "bg-[#FCFCFA] text-[#3B82F6]" : "text-[#4A4A48] hover:bg-[#FCFCFA] hover:text-[#0A0A0A]"}`}
+              >
+                <IoNotificationsOutline size={18} />
+                {totalUnread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#3B82F6] text-white text-[9px] font-medium flex items-center justify-center border-2 border-white">
+                    {totalUnread > 9 ? "9+" : totalUnread}
+                  </span>
                 )}
-              </div>
+              </button>
 
               <Link href="/employer/dashboard/empmessages" aria-label="Messages" className="w-8.5 h-8.5 rounded-lg hover:bg-[#FCFCFA] text-[#4A4A48] hover:text-[#0A0A0A] transition-colors flex items-center justify-center">
                 <IoChatbubbleOutline size={17} />
@@ -264,8 +335,8 @@ export default function DashboardNavbar() {
                   <div className="w-7.5 h-7.5 rounded-lg bg-[#0A0A0A] text-white flex items-center justify-center shrink-0"><IoPersonCircleOutline size={19} /></div>
                 )}
                 <div className="hidden sm:block text-left max-w-[145px]">
-                  <p className="text-[13px] font-semibold text-[#0A0A0A] truncate leading-tight">{fullName}</p>
-                  <p className="text-[11px] text-[#4A4A48] truncate leading-tight mt-0.5">{displayEmail}</p>
+                  <p suppressHydrationWarning className="text-[13px] font-semibold text-[#0A0A0A] truncate leading-tight">{fullName}</p>
+                  <p suppressHydrationWarning className="text-[11px] text-[#4A4A48] truncate leading-tight mt-0.5">{displayEmail}</p>
                 </div>
                 <IoChevronDown className={`w-3.5 h-3.5 text-[#4A4A48] transition-transform ${menuOpen ? "rotate-180" : ""}`} />
               </button>
@@ -274,10 +345,10 @@ export default function DashboardNavbar() {
                 <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white border border-[#ECECE7] p-1.5 z-50" style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}>
                   <div className="px-3 py-2.5 border-b border-[#ECECE7] mb-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-[#0A0A0A] truncate">{fullName}</p>
+                      <p suppressHydrationWarning className="text-[13px] font-semibold text-[#0A0A0A] truncate">{fullName}</p>
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#FCFCFA] border border-[#ECECE7] text-[#0A0A0A] shrink-0">Admin #1</span>
                     </div>
-                    <p className="text-[11.5px] text-[#4A4A48] truncate mt-0.5">{emp?.company || displayEmail}</p>
+                    <p suppressHydrationWarning className="text-[11.5px] text-[#4A4A48] truncate mt-0.5">{emp?.company || displayEmail}</p>
                   </div>
                   <button type="button" onClick={() => openModal("profile")} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-[#0A0A0A] hover:bg-[#FCFCFA] transition-colors cursor-pointer"><IoPersonCircleOutline size={16} className="text-[#4A4A48]" /><span>My Profile</span></button>
                   <button type="button" onClick={() => openModal("company")} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] text-[#0A0A0A] hover:bg-[#FCFCFA] transition-colors cursor-pointer"><IoBusinessOutline size={16} className="text-[#4A4A48]" /><span>Company Details</span></button>
@@ -291,6 +362,13 @@ export default function DashboardNavbar() {
           </div>
         </div>
       </header>
+
+      <EmployerAlertsDrawer
+        open={notifOpen}
+        notifications={msgNotifs}
+        onClose={() => setNotifOpen(false)}
+        onNotifClick={handleNotifClick}
+      />
 
       {modal && (
         <div className="fixed inset-0 z-100 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setModal(null)}>

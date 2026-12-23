@@ -250,10 +250,18 @@ export default function AdminDashboardPage() {
 
   const latestActivityMs = useMemo(() => {
     if (recentActivity.length === 0) return 0;
-    return eventTimeMs(recentActivity[0].time);
+    return Math.max(
+      ...recentActivity
+        .map((e) => eventTimeMs(e.time))
+        .filter((t) => !Number.isNaN(t))
+    );
   }, [recentActivity]);
 
-  const hasUnreadActivity = latestActivityMs > lastSeenActivityMs;
+  const unreadActivityCount = useMemo(() => {
+    if (recentActivity.length === 0) return 0;
+    return recentActivity.filter((e) => eventTimeMs(e.time) > lastSeenActivityMs)
+      .length;
+  }, [recentActivity, lastSeenActivityMs]);
 
   const handleOpenActivity = () => {
     if (latestActivityMs > 0) {
@@ -278,7 +286,7 @@ export default function AdminDashboardPage() {
         month: "short",
         year: "numeric",
       }),
-    [],
+    []
   );
 
   const filteredJobs = useMemo(() => {
@@ -287,7 +295,7 @@ export default function AdminDashboardPage() {
     return recentJobs.filter((job) =>
       [job.title, job.companyName, job.department]
         .filter(Boolean)
-        .some((field) => field.toLowerCase().includes(term)),
+        .some((field) => field.toLowerCase().includes(term))
     );
   }, [recentJobs, search]);
 
@@ -356,18 +364,21 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={handleOpenActivity}
               title={
-                hasUnreadActivity
-                  ? "New Activity Notifications"
+                unreadActivityCount > 0
+                  ? `${unreadActivityCount} new notification${unreadActivityCount > 1 ? "s" : ""
+                  }`
                   : "All caught up"
               }
               className="relative w-9 h-9 rounded-full bg-white border border-black/12 flex items-center justify-center text-[#000000] hover:border-black/30 transition cursor-pointer"
             >
               <Bell size={16} />
-              {hasUnreadActivity && (
+              {unreadActivityCount > 0 && (
                 <span
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white"
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white"
                   style={{ backgroundColor: BRAND_BLUE }}
-                />
+                >
+                  {unreadActivityCount > 9 ? "9+" : unreadActivityCount}
+                </span>
               )}
             </button>
 

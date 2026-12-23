@@ -20,32 +20,36 @@ export async function GET(request) {
 
         const chatRes = await query(
             `SELECT
-         c.id AS "convId",
-         c.last_message AS "lastMessage",
-         c.last_message_at AS "lastMessageAt",
-         c.unread_applicant AS "unread",
-         COALESCE(TRIM(e.first_name || ' ' || e.last_name), 'Employer') AS "senderName"
-       FROM chats c
-       LEFT JOIN employers e ON e.account_id = c.employer_id
-       WHERE c.applicant_id = $1 AND c.unread_applicant > 0
-       ORDER BY c.last_message_at DESC NULLS LAST
-       LIMIT 20`,
+                c.id AS "convId",
+                c.last_message AS "lastMessage",
+                c.last_message_at AS "lastMessageAt",
+                COALESCE(c.unread_applicant, 0) AS "unread",
+                COALESCE(NULLIF(TRIM(comp.name), ''), '') AS "company",
+                COALESCE(NULLIF(TRIM(e.first_name), ''), '') AS "senderFirstName",
+                COALESCE(NULLIF(TRIM(CONCAT_WS(' ', e.first_name, e.last_name)), ''), 'Employer') AS "senderName"
+            FROM chats c
+            LEFT JOIN companies comp ON comp.id = c.company_id
+            LEFT JOIN employers e ON e.account_id = c.employer_id
+            WHERE c.applicant_id = $1
+            ORDER BY c.last_message_at DESC NULLS LAST
+            LIMIT 20`,
             [accountId]
         );
 
         const notifRes = await query(
             `SELECT
-         id,
-         type,
-         title,
-         body,
-         link,
-         is_read AS "read",
-         created_at AS "createdAt"
-       FROM notifications
-       WHERE recipient_account_id = $1 AND is_read = false
-       ORDER BY created_at DESC
-       LIMIT 20`,
+                id,
+                type,
+                title,
+                body,
+                link,
+                is_read AS "read",
+                created_at AS "createdAt"
+            FROM notifications
+            WHERE recipient_account_id = $1
+              AND type <> 'message'
+            ORDER BY created_at DESC
+            LIMIT 20`,
             [accountId]
         );
 
@@ -53,9 +57,15 @@ export async function GET(request) {
             id: `chat-${r.convId}`,
             convId: r.convId,
             type: "message",
-            title: r.senderName || "New message",
+            company: r.company,
+            senderFirstName: r.senderFirstName,
+            senderName: r.senderName,
+            title: r.company && r.senderFirstName
+                ? `${r.company} (${r.senderFirstName})`
+                : r.company || r.senderName || "Employer",
             body: r.lastMessage || "",
-            unread: r.unread || 1,
+            unread: Number(r.unread) || 0,
+            read: Number(r.unread) === 0,
             link: `/dashboard/messages?conv=${r.convId}`,
             createdAt: r.lastMessageAt,
         }));
