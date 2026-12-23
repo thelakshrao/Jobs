@@ -5,17 +5,8 @@ import { auth } from "@/lib/firebase";
 import { api } from "@/lib/apiClient";
 import EmployerSidebar, { useSidebarPad } from "@/employerComponets/EmployerSidebar";
 import DashboardNavbar from "@/employerComponets/DashboardNavbar";
-import {
-  listenToEmployerConversations,
-  listenToMessages,
-  sendMessage,
-  getOrCreateConversation,
-  markConversationRead,
-} from "@/lib/messaging";
-import {
-  MessageSquare, Send, Search, X, ArrowLeft, Briefcase, Trash2,
-  MoreVertical, Star, UserPlus, CheckCircle2, Sparkles,
-} from "lucide-react";
+import { listenToEmployerConversations, listenToMessages, getOrCreateConversation, markConversationRead } from "@/lib/messaging";
+import { MessageSquare, Send, Search, X, ArrowLeft, Briefcase, Trash2, MoreVertical, Star, UserPlus, CheckCircle2, Sparkles, Clock, Check, CheckCheck, AlertCircle } from "lucide-react";
 
 const QUICK_REPLIES = [
   "Hi! We liked your profile and would love to connect.",
@@ -23,10 +14,7 @@ const QUICK_REPLIES = [
   "Could you share your expected salary and notice period?",
 ];
 
-const asText = (v) =>
-  v == null ? "" : typeof v === "string" || typeof v === "number" ? String(v)
-    : Array.isArray(v) ? v.map(asText).filter(Boolean).join(", ")
-      : v.text || v.label || v.name || v.title || v.value || v.summary || v.description || "";
+const asText = (v) => (v == null ? "" : typeof v === "string" || typeof v === "number" ? String(v) : Array.isArray(v) ? v.map(asText).filter(Boolean).join(", ") : v.text || v.label || v.name || v.title || v.value || v.summary || v.description || "");
 const norm = (s) => asText(s).toLowerCase().replace(/\s+/g, " ").trim();
 const toMs = (ts) => (!ts ? 0 : ts.toMillis ? ts.toMillis() : new Date(ts).getTime() || 0);
 const matchesQuery = (q, fields) => {
@@ -40,94 +28,40 @@ const timeAgo = (ts) => {
   const t = toMs(ts);
   if (!t) return "";
   const d = Math.floor((Date.now() - t) / 1000);
-  if (d < 60) return "just now";
-  if (d < 3600) return `${Math.floor(d / 60)}m ago`;
-  return d < 86400 ? `${Math.floor(d / 3600)}h ago` : `${Math.floor(d / 86400)}d ago`;
+  return d < 60 ? "just now" : d < 3600 ? `${Math.floor(d / 60)}m ago` : d < 86400 ? `${Math.floor(d / 3600)}h ago` : `${Math.floor(d / 86400)}d ago`;
 };
-const formatTime = (ts) => {
-  const t = toMs(ts);
-  return t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-};
-const getColorClass = (uid) => {
-  if (!uid) return { bg: "bg-neutral-900", text: "text-white" };
-  const c = [
-    { bg: "bg-blue-50", text: "text-[#3B82F6]" },
-    { bg: "bg-violet-50", text: "text-violet-600" },
-    { bg: "bg-emerald-50", text: "text-emerald-600" },
-    { bg: "bg-amber-50", text: "text-amber-600" },
-    { bg: "bg-neutral-900", text: "text-white" },
-  ];
-  return c[uid.charCodeAt(0) % c.length];
-};
+const formatTime = (ts) => (toMs(ts) ? new Date(toMs(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+const COLORS = [
+  { bg: "bg-blue-50", text: "text-[#3B82F6]" },
+  { bg: "bg-violet-50", text: "text-violet-600" },
+  { bg: "bg-emerald-50", text: "text-emerald-600" },
+  { bg: "bg-amber-50", text: "text-amber-600" },
+  { bg: "bg-neutral-900", text: "text-white" },
+];
+const colorOf = (uid) => (uid ? COLORS[uid.charCodeAt(0) % COLORS.length] : COLORS[4]);
 
-const Spinner = () => (
-  <div className="flex justify-center py-12">
-    <div className="w-5 h-5 rounded-full border-2 border-neutral-200 border-t-[#3B82F6] animate-spin" />
-  </div>
-);
+const Spinner = () => <div className="flex justify-center py-12"><div className="w-5 h-5 rounded-full border-2 border-neutral-200 border-t-[#3B82F6] animate-spin" /></div>;
 
 function SearchBox({ value, onChange, placeholder }) {
   return (
     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#FCFCFA] border border-[#ECECE7] focus-within:bg-white focus-within:border-[#3B82F6]">
       <Search size={13} className="text-neutral-400 shrink-0" />
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="flex-1 bg-transparent text-xs font-medium text-black outline-none placeholder:text-neutral-400"
-      />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="flex-1 bg-transparent text-xs font-medium text-black outline-none placeholder:text-neutral-400" />
       {value && <button onClick={() => onChange("")} className="text-neutral-400 hover:text-black"><X size={13} /></button>}
     </div>
   );
 }
 
 function Avatar({ name, photoURL, uid, size = 40 }) {
-  const [imgErr, setImgErr] = useState(false);
-  const safeName = asText(name);
-  const initials = safeName ? safeName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) : uid ? uid[0].toUpperCase() : "U";
-  const color = getColorClass(uid);
+  const [err, setErr] = useState(false);
+  const safe = asText(name);
+  const initials = safe ? safe.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2) : uid ? uid[0].toUpperCase() : "U";
+  const c = colorOf(uid);
   const px = `${size}px`;
-  if (photoURL && !imgErr) {
-    return <img src={photoURL} alt={safeName || "user"} onError={() => setImgErr(true)} className="rounded-xl object-cover border border-[#ECECE7] shrink-0" style={{ width: px, height: px }} />;
-  }
-  return (
-    <div className={`rounded-xl flex items-center justify-center font-black shrink-0 border border-[#ECECE7] ${color.bg} ${color.text}`} style={{ width: px, height: px, fontSize: Math.round(size * 0.35) }}>
-      {initials}
-    </div>
-  );
-}
-
-function MobileActionSheet({ onDelete, onClose }) {
-  return (
-    <>
-      <div className="fixed inset-0 bg-black/40 z-9998" onClick={onClose} />
-      <div className="fixed bottom-0 left-0 right-0 z-9999 bg-white rounded-t-2xl pb-8 pt-2 border-t border-[#ECECE7]">
-        <div className="w-10 h-1 bg-neutral-200 rounded-full mx-auto mb-4" />
-        <p className="text-xs font-black uppercase tracking-wider text-neutral-400 px-5 mb-2">Conversation</p>
-        <button onClick={() => { onDelete(); onClose(); }} className="w-full flex items-center gap-3 px-5 py-3.5 text-sm font-bold text-rose-600 hover:bg-rose-50 text-left">
-          <Trash2 size={16} /> Delete conversation
-        </button>
-      </div>
-    </>
-  );
-}
-
-function DeleteConfirmModal({ onConfirm, onCancel }) {
-  return (
-    <>
-      <div className="fixed inset-0 bg-black/40 z-9998" onClick={onCancel} />
-      <div className="fixed z-9999 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-2xl border border-[#ECECE7] shadow-2xl p-6 w-80">
-        <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center mb-3 mx-auto">
-          <Trash2 size={18} className="text-rose-500" />
-        </div>
-        <h3 className="text-sm font-black text-black text-center mb-1">Delete conversation?</h3>
-        <p className="text-xs font-medium text-neutral-500 text-center mb-5">This permanently removes the message history for both sides.</p>
-        <div className="flex gap-2">
-          <button onClick={onCancel} className="flex-1 py-2 rounded-xl border border-[#ECECE7] text-xs font-bold text-neutral-700 hover:bg-[#FCFCFA]">Cancel</button>
-          <button onClick={onConfirm} className="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-black hover:bg-rose-700">Delete</button>
-        </div>
-      </div>
-    </>
+  return photoURL && !err ? (
+    <img src={photoURL} alt={safe || "user"} onError={() => setErr(true)} className="rounded-xl object-cover border border-[#ECECE7] shrink-0" style={{ width: px, height: px }} />
+  ) : (
+    <div className={`rounded-xl flex items-center justify-center font-black shrink-0 border border-[#ECECE7] ${c.bg} ${c.text}`} style={{ width: px, height: px, fontSize: Math.round(size * 0.35) }}>{initials}</div>
   );
 }
 
@@ -145,7 +79,6 @@ function EmployerMessages() {
   const [selectedConv, setSelectedConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState("");
-  const [sending, setSending] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [currentUserData, setCurrentUserData] = useState(null);
   const [otherUserData, setOtherUserData] = useState({});
@@ -157,7 +90,7 @@ function EmployerMessages() {
   const [loadingApplicants, setLoadingApplicants] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [mobileSheet, setMobileSheet] = useState(null);
-  const [tabVisible, setTabVisible] = useState(true);
+  const [tabVisible, setTabVisible] = useState(false);
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -166,23 +99,22 @@ function EmployerMessages() {
   const getOtherUid = (conv) => {
     if (!conv) return null;
     if (conv._candidateUid) return conv._candidateUid;
-    const applicant = Object.entries(conv.participantRoles || {}).find(([, r]) => r === "applicant");
-    if (applicant) return applicant[0];
-    return conv.participants?.find((p) => p !== currentUser?.uid) || conv.participants?.[0] || null;
+    const app = Object.entries(conv.participantRoles || {}).find(([, r]) => r === "applicant");
+    return app ? app[0] : conv.participants?.find((p) => p !== currentUser?.uid) || conv.participants?.[0] || null;
   };
 
   const clearUnread = (convId) => {
     if (!currentUser) return;
     markConversationRead(convId, currentUser.uid).catch(() => { });
-    setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, unreadCount: { ...(c.unreadCount || {}), [currentUser.uid]: 0 } } : c))
-    );
+    api("/api/messages", { method: "PATCH", body: JSON.stringify({ conversationId: convId, readerSide: "employer" }) }).catch(() => { });
+    setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unreadCount: { ...(c.unreadCount || {}), [currentUser.uid]: 0 } } : c)));
   };
 
   useEffect(() => {
-    const onVis = () => setTabVisible(!document.hidden);
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    const sync = () => setTabVisible(!document.hidden && document.hasFocus());
+    sync();
+    ["visibilitychange", "focus", "blur"].forEach((ev) => (ev === "visibilitychange" ? document : window).addEventListener(ev, sync));
+    return () => ["visibilitychange", "focus", "blur"].forEach((ev) => (ev === "visibilitychange" ? document : window).removeEventListener(ev, sync));
   }, []);
 
   useEffect(() => {
@@ -205,16 +137,10 @@ function EmployerMessages() {
         setAllApplicants(applicants);
         setOtherUserData((prev) => {
           const next = { ...prev };
-          applicants.forEach((a) => {
-            next[a.uid] = { name: a.name, photoURL: a.photoURL, slug: a.slug, headline: a.headline, ...(next[a.uid] || {}) };
-          });
+          applicants.forEach((a) => { next[a.uid] = { name: a.name, photoURL: a.photoURL, slug: a.slug, headline: a.headline, ...(next[a.uid] || {}) }; });
           return next;
         });
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoadingApplicants(false);
-      }
+      } catch (e) { console.error(e); } finally { setLoadingApplicants(false); }
     });
   }, []);
 
@@ -225,7 +151,6 @@ function EmployerMessages() {
       const mine = convs.filter((c) => c.participantRoles?.[currentUser.uid] === "employer" || !c.participantRoles || c.companyId === companyId);
       setConversations(mine);
       setLoading(false);
-
       const uids = mine.map(getOtherUid).filter((u) => u && !fetchedUids.current.has(u) && !otherUserData[u]);
       if (!uids.length) return;
       uids.forEach((u) => fetchedUids.current.add(u));
@@ -246,8 +171,11 @@ function EmployerMessages() {
 
   const selectedUnread = conversations.find((c) => c.id === selectedConv?.id)?.unreadCount?.[currentUser?.uid] || 0;
   useEffect(() => {
-    if (selectedConv && tabVisible && selectedUnread > 0) clearUnread(selectedConv.id);
-  }, [selectedConv?.id, selectedUnread, tabVisible]);
+    if (!selectedConv || !tabVisible) return;
+    if (selectedUnread > 0 || messages.some((m) => m.senderSide === "applicant" && !m.read)) {
+      clearUnread(selectedConv.id);
+    }
+  }, [selectedConv?.id, selectedUnread, messages, tabVisible]);
 
   useEffect(() => {
     if (!convParam) return;
@@ -260,27 +188,39 @@ function EmployerMessages() {
   const handleQuickReply = (qr) => {
     setInputText(qr);
     requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "38px";
-        textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 108) + "px";
-        textareaRef.current.focus();
-      }
+      if (!textareaRef.current) return;
+      textareaRef.current.style.height = "38px";
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 108) + "px";
+      textareaRef.current.focus();
     });
+  };
+
+  const sendOptimistic = async (text, tempId) => {
+    try {
+      const res = await api("/api/messages", { method: "POST", body: JSON.stringify({ conversationId: selectedConv.id, text, senderSide: "employer" }) });
+      if (!res?.ok) throw new Error("Send failed");
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...res.message, status: "sent" } : m)));
+      setConversations((prev) => prev.map((c) => (c.id === selectedConv.id ? { ...c, lastMessage: text, lastMessageAt: new Date() } : c)));
+    } catch (e) {
+      console.error(e);
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, status: "failed" } : m)));
+    }
   };
 
   const handleSend = async () => {
     const text = inputText.trim();
-    if (!text || !selectedConv || sending) return;
-    setSending(true);
-    try {
-      await sendMessage(selectedConv.id, text, getOtherUid(selectedConv));
-      setInputText("");
-      if (textareaRef.current) textareaRef.current.style.height = "38px";
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setSending(false);
-    }
+    if (!text || !selectedConv) return;
+    const tempId = `temp-${Date.now()}`;
+    setInputText("");
+    if (textareaRef.current) textareaRef.current.style.height = "38px";
+    setMessages((prev) => [...prev, { id: tempId, conversationId: selectedConv.id, senderId: currentUser?.uid, senderSide: "employer", text, read: false, status: "sending", createdAt: new Date().toISOString() }]);
+    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 20);
+    await sendOptimistic(text, tempId);
+  };
+
+  const handleRetry = (msg) => {
+    setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, status: "sending" } : m)));
+    sendOptimistic(msg.text, msg.id);
   };
 
   const startConversation = async (applicant) => {
@@ -290,28 +230,19 @@ function EmployerMessages() {
       const convId = await getOrCreateConversation(currentUser.uid, "employer", applicant.uid, "applicant", { companyId, companyName: currentUserData?.company || "" });
       setOtherUserData((prev) => ({ ...prev, [applicant.uid]: { name: applicant.name, slug: applicant.slug, photoURL: applicant.photoURL, headline: applicant.headline } }));
       const existing = conversations.find((c) => c.id === convId);
-      const conv = existing
-        ? { ...existing, _candidateUid: applicant.uid }
-        : { id: convId, _candidateUid: applicant.uid, participants: [currentUser.uid, applicant.uid], participantRoles: { [currentUser.uid]: "employer", [applicant.uid]: "applicant" }, unreadCount: {}, lastMessage: "", lastMessageAt: new Date() };
+      const conv = existing ? { ...existing, _candidateUid: applicant.uid } : { id: convId, _candidateUid: applicant.uid, participants: [currentUser.uid, applicant.uid], participantRoles: { [currentUser.uid]: "employer", [applicant.uid]: "applicant" }, unreadCount: {}, lastMessage: "", lastMessageAt: new Date() };
       setSelectedConv(conv);
       setConversations((prev) => (prev.some((c) => c.id === convId) ? prev : [conv, ...prev]));
       setConvSearch("");
-    } catch (e) {
-      console.error("startConversation error:", e);
-    }
+    } catch (e) { console.error(e); }
   };
 
   const handleDeleteConv = async (convId) => {
     try {
       await api(`/api/conversations/${encodeURIComponent(convId)}`, { method: "DELETE" });
       setConversations((prev) => prev.filter((c) => c.id !== convId));
-      if (selectedConv?.id === convId) {
-        setSelectedConv(null);
-        setMessages([]);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+      if (selectedConv?.id === convId) { setSelectedConv(null); setMessages([]); }
+    } catch (e) { console.error(e); }
     setDeleteTarget(null);
   };
 
@@ -320,20 +251,17 @@ function EmployerMessages() {
   const convByUid = useMemo(() => {
     const mine = new Set([currentUser?.uid, currentUserData?.companyId]);
     const map = new Map();
-    conversations.forEach((c) => {
-      (c.participants || []).forEach((p) => {
-        if (mine.has(p)) return;
-        const prev = map.get(p);
-        if (!prev || toMs(c.lastMessageAt) > toMs(prev.lastMessageAt)) map.set(p, c);
-      });
-    });
+    conversations.forEach((c) => (c.participants || []).forEach((p) => {
+      if (mine.has(p)) return;
+      if (!map.get(p) || toMs(c.lastMessageAt) > toMs(map.get(p).lastMessageAt)) map.set(p, c);
+    }));
     return map;
   }, [conversations, currentUser?.uid, currentUserData?.companyId]);
 
   const messagedUids = useMemo(() => {
-    const set = new Set();
-    convByUid.forEach((c, uid) => asText(c.lastMessage).trim() && set.add(uid));
-    return set;
+    const s = new Set();
+    convByUid.forEach((c, uid) => asText(c.lastMessage).trim() && s.add(uid));
+    return s;
   }, [convByUid]);
 
   const searchPool = useMemo(() => {
@@ -359,10 +287,9 @@ function EmployerMessages() {
 
   const rightPanelCandidates = useMemo(() => {
     const byRecent = (a, b) => (b.latestMs || 0) - (a.latestMs || 0);
-    if (rightSearch.trim()) {
-      return searchPool.filter((a) => matchesQuery(rightSearch, [a.name, ...(a.aliases || []), a.slug, a.uid, a.jobTitle, ...(a.jobTitles || []), a.headline])).sort(byRecent);
-    }
-    return allApplicants.filter((a) => a.isShortlisted).sort(byRecent);
+    return rightSearch.trim()
+      ? searchPool.filter((a) => matchesQuery(rightSearch, [a.name, ...(a.aliases || []), a.slug, a.uid, a.jobTitle, ...(a.jobTitles || []), a.headline])).sort(byRecent)
+      : allApplicants.filter((a) => a.isShortlisted).sort(byRecent);
   }, [searchPool, allApplicants, rightSearch]);
 
   const myName = currentUserData?.name || currentUser?.displayName || currentUser?.email?.split("@")[0] || "You";
@@ -393,11 +320,7 @@ function EmployerMessages() {
             <MessageSquare size={24} className="text-neutral-300 mb-2" />
             <p className="text-xs font-black text-black">{convSearch ? "No matching chats" : "No conversations yet"}</p>
             <p className="text-[11px] font-medium text-neutral-400 mt-1">{convSearch ? "Not in your chats. Search all applicants to start one." : "Pick a shortlisted candidate on the right to send the first message."}</p>
-            {convSearch.trim() && (
-              <button type="button" onClick={() => { setRightSearch(convSearch); setConvSearch(""); setMobileTab("suggestions"); }} className="mt-3 text-[11px] font-black px-3 py-1.5 rounded-lg bg-[#3B82F6] text-white hover:bg-blue-600">
-                Search in All Applicants →
-              </button>
-            )}
+            {convSearch.trim() && <button type="button" onClick={() => { setRightSearch(convSearch); setConvSearch(""); setMobileTab("suggestions"); }} className="mt-3 text-[11px] font-black px-3 py-1.5 rounded-lg bg-[#3B82F6] text-white hover:bg-blue-600">Search in All Applicants →</button>}
           </div>
         ) : visibleConversations.map((conv) => {
           const otherUid = getOtherUid(conv);
@@ -418,9 +341,7 @@ function EmployerMessages() {
                   </div>
                 </div>
               </button>
-              <button onClick={(e) => { e.stopPropagation(); openMenu(conv); }} className="absolute right-2 top-1/2 -translate-y-1/2 md:opacity-0 md:group-hover:opacity-100 opacity-100 w-7 h-7 flex items-center justify-center rounded-lg bg-[#FCFCFA] border border-[#ECECE7] hover:bg-neutral-100 text-neutral-500">
-                <MoreVertical size={13} />
-              </button>
+              <button onClick={(e) => { e.stopPropagation(); openMenu(conv); }} className="absolute right-2 top-1/2 -translate-y-1/2 md:opacity-0 md:group-hover:opacity-100 opacity-100 w-7 h-7 flex items-center justify-center rounded-lg bg-[#FCFCFA] border border-[#ECECE7] hover:bg-neutral-100 text-neutral-500"><MoreVertical size={13} /></button>
             </div>
           );
         })}
@@ -502,14 +423,25 @@ function EmployerMessages() {
               <p className="text-[11px] font-medium text-neutral-400 max-w-xs">Use a quick reply below or type your message to reach out directly.</p>
             </div>
           ) : messages.map((msg, i) => {
-            const isMe = msg.senderId === currentUser?.uid;
-            const first = messages[i - 1]?.senderId !== msg.senderId;
+            const isMe = msg.senderSide ? msg.senderSide === "employer" : msg.senderId === currentUser?.uid;
+            const prev = messages[i - 1];
+            const prevIsMe = prev ? (prev.senderSide ? prev.senderSide === "employer" : prev.senderId === currentUser?.uid) : null;
+            const first = prevIsMe !== isMe;
             return (
               <div key={msg.id} className={`flex gap-2 items-end ${isMe ? "flex-row-reverse" : "flex-row"}`}>
-                <div className="shrink-0" style={{ width: 26 }}>{!isMe && first && <Avatar name={activeOtherProfile.name} photoURL={activeOtherProfile.photoURL} uid={otherUidForPanel} size={26} />}</div>
+                <div className="shrink-0" style={{ width: 26 }}>
+                  {!isMe && first && <Avatar name={activeOtherProfile.name} photoURL={activeOtherProfile.photoURL} uid={otherUidForPanel} size={26} />}
+                </div>
                 <div className={`flex flex-col max-w-[82%] md:max-w-[68%] gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
                   {first && <p className="text-[10px] font-bold text-neutral-400 px-1 mb-0.5">{isMe ? "You" : activeOtherProfile.name || "Applicant"} · {formatTime(msg.createdAt)}</p>}
-                  <div className={`px-3.5 py-2.5 text-xs font-medium leading-relaxed ${isMe ? "bg-black text-white rounded-2xl rounded-br-xs" : "bg-white text-black border border-[#ECECE7] rounded-2xl rounded-bl-xs shadow-2xs"}`}>{msg.text}</div>
+                  <div className={`px-3.5 py-2.5 text-xs font-medium leading-relaxed ${isMe ? `bg-black text-white rounded-2xl rounded-br-xs ${msg.status === "sending" ? "opacity-75" : ""}` : "bg-white text-black border border-[#ECECE7] rounded-2xl rounded-bl-xs shadow-2xs"}`}>{msg.text}</div>
+                  {isMe && (
+                    <div className="flex items-center gap-1 px-1 text-[10px] font-bold">
+                      {msg.status === "sending" ? <Clock size={11} className="text-neutral-400" />
+                        : msg.status === "failed" ? <button type="button" onClick={() => handleRetry(msg)} className="inline-flex items-center gap-1 text-rose-600 hover:underline cursor-pointer"><AlertCircle size={11} /> Failed · Retry</button>
+                          : msg.read ? <CheckCheck size={13} className="text-[#3B82F6]" /> : <Check size={12} className="text-neutral-400" />}
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -539,9 +471,7 @@ function EmployerMessages() {
               style={{ height: 38, maxHeight: 108, paddingTop: 4 }}
             />
           </div>
-          <button type="button" onClick={handleSend} disabled={!inputText.trim() || sending} className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${inputText.trim() && !sending ? "bg-[#3B82F6] text-white hover:bg-blue-600" : "bg-[#FCFCFA] border border-[#ECECE7] text-neutral-400"}`}>
-            {sending ? <div className="w-4 h-4 rounded-full border-2 border-neutral-400 border-t-transparent animate-spin" /> : <Send size={15} />}
-          </button>
+          <button type="button" onClick={handleSend} disabled={!inputText.trim()} className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${inputText.trim() ? "bg-[#3B82F6] text-white hover:bg-blue-600" : "bg-[#FCFCFA] border border-[#ECECE7] text-neutral-400"}`}><Send size={15} /></button>
         </div>
       </div>
     </>
@@ -589,8 +519,30 @@ function EmployerMessages() {
           </>
         ) : <div className="flex flex-col h-full">{MessagesArea}</div>}
       </div>
-      {mobileSheet && <MobileActionSheet onDelete={() => { setDeleteTarget(mobileSheet); setMobileSheet(null); }} onClose={() => setMobileSheet(null)} />}
-      {deleteTarget && <DeleteConfirmModal onConfirm={() => handleDeleteConv(deleteTarget.id)} onCancel={() => setDeleteTarget(null)} />}
+      {mobileSheet && (
+        <>
+          <div className="fixed inset-0 bg-black/40 z-9998" onClick={() => setMobileSheet(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-9999 bg-white rounded-t-2xl pb-8 pt-2 border-t border-[#ECECE7]">
+            <div className="w-10 h-1 bg-neutral-200 rounded-full mx-auto mb-4" />
+            <p className="text-xs font-black uppercase tracking-wider text-neutral-400 px-5 mb-2">Conversation</p>
+            <button onClick={() => { setDeleteTarget(mobileSheet); setMobileSheet(null); }} className="w-full flex items-center gap-3 px-5 py-3.5 text-sm font-bold text-rose-600 hover:bg-rose-50 text-left"><Trash2 size={16} /> Delete conversation</button>
+          </div>
+        </>
+      )}
+      {deleteTarget && (
+        <>
+          <div className="fixed inset-0 bg-black/40 z-9998" onClick={() => setDeleteTarget(null)} />
+          <div className="fixed z-9999 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-2xl border border-[#ECECE7] shadow-2xl p-6 w-80">
+            <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center mb-3 mx-auto"><Trash2 size={18} className="text-rose-500" /></div>
+            <h3 className="text-sm font-black text-black text-center mb-1">Delete conversation?</h3>
+            <p className="text-xs font-medium text-neutral-500 text-center mb-5">This permanently removes the message history for both sides.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2 rounded-xl border border-[#ECECE7] text-xs font-bold text-neutral-700 hover:bg-[#FCFCFA]">Cancel</button>
+              <button onClick={() => handleDeleteConv(deleteTarget.id)} className="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-black hover:bg-rose-700">Delete</button>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
