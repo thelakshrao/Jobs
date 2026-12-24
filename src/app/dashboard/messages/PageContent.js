@@ -137,9 +137,12 @@ export default function ApplicantMessagesPage() {
   const [tabVisible, setTabVisible] = useState(false);
 
   const bottomRef = useRef(null);
+  const desktopMessagesRef = useRef(null);
+  const mobileMessagesRef = useRef(null);
   const textareaRef = useRef(null);
   const longPress = useRef(null);
   const autoSelected = useRef(false);
+  const isInitialScroll = useRef(true);
 
   const uid = currentUser?.uid;
   const unreadOf = (c) => c.unreadCount?.[uid] || 0;
@@ -178,12 +181,31 @@ export default function ApplicantMessagesPage() {
   }, [currentUser, initialConvId]);
 
   useEffect(() => {
+    isInitialScroll.current = true;
+  }, [selectedConv?.id]);
+
+  useEffect(() => {
     if (!selectedConv || !currentUser) return;
     return listenToMessages(selectedConv.id, (msgs) => {
       setMessages(msgs);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
     });
   }, [selectedConv?.id, currentUser]);
+
+  useEffect(() => {
+    if (!messages.length) return;
+    const behavior = isInitialScroll.current ? "auto" : "smooth";
+    const scrollToBottom = () => {
+      [desktopMessagesRef.current, mobileMessagesRef.current].forEach((el) => {
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+      });
+    };
+    const id = requestAnimationFrame(() => {
+      scrollToBottom();
+      setTimeout(scrollToBottom, 50);
+    });
+    isInitialScroll.current = false;
+    return () => cancelAnimationFrame(id);
+  }, [messages.length, selectedConv?.id]);
 
   useEffect(() => {
     if (!selectedConv || !currentUser || !tabVisible) return;
@@ -223,7 +245,11 @@ export default function ApplicantMessagesPage() {
     setInputText("");
     if (textareaRef.current) textareaRef.current.style.height = "38px";
     setMessages((prev) => [...prev, { id: tempId, conversationId: selectedConv.id, senderId: uid, senderSide: "applicant", text, read: false, status: "sending", createdAt: new Date().toISOString() }]);
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 20);
+    requestAnimationFrame(() => {
+      [desktopMessagesRef.current, mobileMessagesRef.current].forEach((el) => {
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      });
+    });
     await sendOptimistic(text, tempId);
   };
 
@@ -347,8 +373,8 @@ export default function ApplicantMessagesPage() {
     </div>
   );
 
-  const messagesBody = (
-    <div className="flex-1 overflow-y-auto bg-white" style={{ minHeight: 0 }}>
+  const renderMessagesBody = (scrollRef) => (
+    <div ref={scrollRef} className="flex-1 overflow-y-auto bg-white" style={{ minHeight: 0 }}>
       <div className="flex flex-col gap-3 px-5 py-4">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 gap-2.5 text-center">
@@ -422,7 +448,7 @@ export default function ApplicantMessagesPage() {
                     <div className="flex items-center justify-between px-5 py-1.5 bg-[#FCFCFA] border-b border-[#EFEFEA] text-[11px] font-bold text-[#4A4A48] shrink-0">
                       <span>Direct Employer Message</span><span>{formatDate(selectedConv.lastMessageAt || selectedConv.createdAt)}</span>
                     </div>
-                    {messagesBody}{inputBar}
+                    {renderMessagesBody(desktopMessagesRef)}{inputBar}
                   </>
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-white p-8 text-center">
@@ -448,14 +474,14 @@ export default function ApplicantMessagesPage() {
                 <div className="max-h-[460px] overflow-y-auto">{conversationList}</div>
               </>
             ) : (
-              <div className="flex flex-col h-[540px] bg-white">
+              <div className="flex flex-col h-[calc(100dvh-130px)] min-h-[600px] bg-white">
                 <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[#EFEFEA] shrink-0">
                   <button type="button" onClick={closeConv} className={`${ROUND_BTN} w-8 h-8 bg-[#FCFCFA]`}><IoArrowBackOutline size={16} /></button>
                   <Avatar name={other.name} photoURL={other.photoURL} uid={otherUid} size={36} />
                   <div className="flex-1 min-w-0"><p className="text-[13.5px] font-bold text-black truncate">{other.name || "Employer"}</p>{other.company && <p className="text-[11px] font-bold text-[#3B82F6] truncate">{other.company}</p>}</div>
                   <button type="button" onClick={() => setSheet(selectedConv)} className={`${ROUND_BTN} w-8 h-8 bg-[#FCFCFA]`}><IoEllipsisVertical size={15} /></button>
                 </div>
-                {messagesBody}{inputBar}
+                {renderMessagesBody(mobileMessagesRef)}{inputBar}
               </div>
             )}
           </div>

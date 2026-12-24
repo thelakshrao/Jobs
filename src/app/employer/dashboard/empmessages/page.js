@@ -93,8 +93,11 @@ function EmployerMessages() {
   const [tabVisible, setTabVisible] = useState(false);
 
   const bottomRef = useRef(null);
+  const desktopMessagesRef = useRef(null);
+  const mobileMessagesRef = useRef(null);
   const textareaRef = useRef(null);
   const fetchedUids = useRef(new Set());
+  const isInitialScroll = useRef(true);
 
   const getOtherUid = (conv) => {
     if (!conv) return null;
@@ -162,12 +165,31 @@ function EmployerMessages() {
   }, [currentUser, currentUserData?.companyId]);
 
   useEffect(() => {
+    isInitialScroll.current = true;
+  }, [selectedConv?.id]);
+
+  useEffect(() => {
     if (!selectedConv || !currentUser) return;
     return listenToMessages(selectedConv.id, (msgs) => {
       setMessages(msgs);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
     });
   }, [selectedConv?.id, currentUser]);
+
+  useEffect(() => {
+    if (!messages.length) return;
+    const behavior = isInitialScroll.current ? "auto" : "smooth";
+    const scrollToBottom = () => {
+      [desktopMessagesRef.current, mobileMessagesRef.current].forEach((el) => {
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+      });
+    };
+    const id = requestAnimationFrame(() => {
+      scrollToBottom();
+      setTimeout(scrollToBottom, 50);
+    });
+    isInitialScroll.current = false;
+    return () => cancelAnimationFrame(id);
+  }, [messages.length, selectedConv?.id]);
 
   const selectedUnread = conversations.find((c) => c.id === selectedConv?.id)?.unreadCount?.[currentUser?.uid] || 0;
   useEffect(() => {
@@ -214,7 +236,11 @@ function EmployerMessages() {
     setInputText("");
     if (textareaRef.current) textareaRef.current.style.height = "38px";
     setMessages((prev) => [...prev, { id: tempId, conversationId: selectedConv.id, senderId: currentUser?.uid, senderSide: "employer", text, read: false, status: "sending", createdAt: new Date().toISOString() }]);
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 20);
+    requestAnimationFrame(() => {
+      [desktopMessagesRef.current, mobileMessagesRef.current].forEach((el) => {
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      });
+    });
     await sendOptimistic(text, tempId);
   };
 
@@ -399,7 +425,7 @@ function EmployerMessages() {
     </div>
   );
 
-  const MessagesArea = (
+  const renderMessagesArea = (scrollRef) => (
     <>
       <div className="flex items-center gap-3 px-4 md:px-5 py-3.5 border-b border-[#ECECE7] shrink-0 bg-white">
         <button onClick={() => { setSelectedConv(null); setMessages([]); }} className="md:hidden w-8 h-8 flex items-center justify-center rounded-xl bg-[#FCFCFA] border border-[#ECECE7] text-black shrink-0"><ArrowLeft size={16} /></button>
@@ -414,7 +440,7 @@ function EmployerMessages() {
         <button onClick={() => openMenu(selectedConv)} className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#FCFCFA] border border-[#ECECE7] hover:bg-neutral-100 text-neutral-600 shrink-0"><MoreVertical size={15} /></button>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-[#FCFCFA]" style={{ minHeight: 0 }}>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#FCFCFA]" style={{ minHeight: 0 }}>
         <div className="flex flex-col gap-2.5 px-4 md:px-6 py-4">
           {!messages.length ? (
             <div className="flex flex-col items-center justify-center py-16 gap-2 text-center">
@@ -490,7 +516,7 @@ function EmployerMessages() {
           <div className="h-full grid grid-cols-[290px_1fr_300px] rounded-2xl border border-[#ECECE7] bg-white overflow-hidden shadow-2xs">
             <div className="border-r border-[#ECECE7] overflow-hidden flex flex-col min-h-0">{LeftConversationsPanel}</div>
             <div className="flex flex-col min-w-0 overflow-hidden bg-[#FCFCFA]">
-              {selectedConv ? <div className="flex flex-col h-full">{MessagesArea}</div> : (
+              {selectedConv ? <div className="flex flex-col h-full">{renderMessagesArea(desktopMessagesRef)}</div> : (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
                   <div className="w-14 h-14 rounded-2xl bg-white border border-[#ECECE7] flex items-center justify-center shadow-2xs"><MessageSquare size={26} className="text-[#3B82F6]" /></div>
                   <div>
@@ -517,7 +543,7 @@ function EmployerMessages() {
             </div>
             <div className="flex-1 overflow-hidden min-h-0">{mobileTab === "chats" ? LeftConversationsPanel : RightSuggestionsPanel}</div>
           </>
-        ) : <div className="flex flex-col h-full">{MessagesArea}</div>}
+        ) : <div className="flex flex-col h-full">{renderMessagesArea(mobileMessagesRef)}</div>}
       </div>
       {mobileSheet && (
         <>
